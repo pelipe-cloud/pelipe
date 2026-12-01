@@ -840,13 +840,14 @@ import { Cloud } from './auth.js';
     if (!Cloud.enabled) { app.innerHTML = needCloud(); return; }
     loading();
     let list;
-    try { list = SER ? await seriesCat() : await catalog(); } catch (e) { return failCloud(e); }
     const p = parseQuery();
+    const mixto = !SER && !!p.q; // buscando desde el buscador: películas y series juntas
+    try { list = SER ? await seriesCat() : await catalog(); if (mixto) list = [...list, ...await seriesCat()]; } catch (e) { return failCloud(e); }
     const gm = [...genreMap(list).values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
     const years = [...new Set(list.map(x => String(x.anio || '')).filter(Boolean))].sort().reverse();
     const orden = p.orden || 'recientes';
     const items = list.filter(x =>
-      (!p.q || norm([x.titulo, x.sinopsis, x.generos].join(' ')).includes(norm(p.q))) &&
+      (!p.q || (h => norm(p.q).split(/\s+/).filter(Boolean).every(w => h.includes(w)))(norm([x.titulo, x.sinopsis, x.generos].join(' ')))) &&
       (!p.genero || norm(gensOf(x)[0] || '') === norm(p.genero)) &&
       (!p.anio || String(x.anio) === p.anio) &&
       (!p.hasta || (Number(x.anio) > 0 && Number(x.anio) <= Number(p.hasta))));
@@ -863,7 +864,7 @@ import { Cloud } from './auth.js';
         <input type="hidden" name="orden" value="${esc(orden === 'recientes' ? '' : orden)}">
         <div class="sorts" role="group" aria-label="Ordenar por">${[['recientes', SER ? 'Agregadas recientemente' : 'Publicadas recientemente'], ['az', 'Título A–Z']].map(([v, t]) => `<button type="button" class="sort ${orden === v ? 'on' : ''}" data-o="${v}" aria-pressed="${orden === v}">${t}</button>`).join('')}</div>
       </form>
-      <p class="muted">${items.length} ${SER ? 'serie' : 'película'}${items.length === 1 ? '' : 's'}</p>
+      <p class="muted">${mixto ? `${items.length} resultado${items.length === 1 ? '' : 's'} (películas y series)` : `${items.length} ${SER ? 'serie' : 'película'}${items.length === 1 ? '' : 's'}`}</p>
       ${items.length ? '<div class="grid" id="g"></div><div class="more" id="more"></div>' : `<p class="empty">${SER ? (p.q || p.genero || p.anio ? 'No hay series con esos criterios.' : 'Aún no hay series publicadas. Vuelve pronto.') : 'No hay películas con esos criterios.'}</p>`}</div>`;
     // Carga progresiva: 24 a la vez; el resto aparece al acercarte al final (o con el botón)
     if (items.length) {
@@ -2025,6 +2026,8 @@ import { Cloud } from './auth.js';
       if (ti.startsWith(q)) return 0;
       if (words.some(w => w.startsWith(q))) return 1;
       if (ti.includes(q)) return 2;
+      const ws = q.split(/\s+/).filter(Boolean);
+      if (ws.length > 1 && ws.every(w => ti.includes(w))) return 2.5; // todas las palabras, en cualquier orden
       if (norm(p.generos || '').includes(q)) return 3;
       return norm(p.sinopsis || '').includes(q) ? 4 : -1;
     };
@@ -2034,10 +2037,10 @@ import { Cloud } from './auth.js';
       let list = [];
       try { list = [...await catalog(), ...await seriesCat()]; } catch { }
       if (my !== seq) return;
-      items = list.map(p => ({ p, s: score(p, q) })).filter(x => x.s >= 0).sort((a, b) => a.s - b.s || (a.p.titulo || '').localeCompare(b.p.titulo || '', 'es')).slice(0, 6).map(x => x.p);
+      items = list.map(p => ({ p, s: score(p, q) })).filter(x => x.s >= 0).sort((a, b) => a.s - b.s || (a.p.titulo || '').localeCompare(b.p.titulo || '', 'es')).slice(0, 7).map(x => x.p);
       box.innerHTML = (items.length
-        ? items.map((p, i) => `<a class="sug" role="option" id="sug-${i}" aria-selected="false" href="#/ver/${encodeURIComponent(p.id)}">${httpsUrl(p.poster) ? `<img src="${esc(tmdbImg(p.poster, 154))}" alt="" loading="lazy">` : '<span class="sug-ph"></span>'}<span class="sug-t"><b>${esc(p.titulo)}</b><small>${esc([p.anio, gensOf(p)[0] && cap(gensOf(p)[0]), qualsOf(p).join(' · ')].filter(Boolean).join(' · '))}</small></span></a>`).join('')
-        : '<p class="sug-none">No hay películas con ese nombre en el catálogo.</p>')
+        ? items.map((p, i) => `<a class="sug" role="option" id="sug-${i}" aria-selected="false" href="#/ver/${encodeURIComponent(p.id)}">${httpsUrl(p.poster) ? `<img src="${esc(tmdbImg(p.poster, 154))}" alt="" loading="lazy">` : '<span class="sug-ph"></span>'}<span class="sug-t"><b>${esc(p.titulo)}</b><small>${esc([isSerie(p) ? 'Serie' : 'Película', p.anio, gensOf(p)[0] && cap(gensOf(p)[0]), qualsOf(p).join(' · ')].filter(Boolean).join(' · '))}</small></span></a>`).join('')
+        : '<p class="sug-none">No hay películas ni series con ese nombre en el catálogo.</p>')
         + `<a class="sug-all" href="#/catalogo?q=${encodeURIComponent(raw)}">Ver todos los resultados para “${esc(raw)}”</a>`;
       box.hidden = false; inp.setAttribute('aria-expanded', 'true'); act = -1;
     }
