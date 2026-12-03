@@ -743,6 +743,10 @@ import { Cloud } from './auth.js';
       return s ? { ...s, pct: m.sig ? 0 : m.t / m.d * 100, href: `#/ver/${encodeURIComponent(s.id)}?t=${m.ep.t}&e=${m.ep.e}`, tag: `T${m.ep.t} · E${m.ep.e}${m.sig ? ' · siguiente' : ''}` } : { ...x, pct: m.t / m.d * 100 };
     }).filter(Boolean);
     const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+    // LCP: el banner ya pintado por el HTML (#pre-slider) se conserva y se reutiliza en el carrusel real; si se creara un elemento nuevo con la misma imagen,
+    // el navegador contaría como "más grande" el momento en que app.js termina de cargar y el LCP subiría varios segundos.
+    const preBg = app.querySelector('#pre-slider .slide.on .hero-bg');
+    const preUrl = preBg ? getComputedStyle(preBg).backgroundImage : '';
     app.innerHTML = `
       <section data-nosnippet class="hero slider" id="slider" aria-roledescription="carrusel" aria-label="Películas y series recientes">
         ${slides.map((f, i) => { const bg = httpsUrl(f.fondo) ? tmdbImg(f.fondo, SMALL ? 780 : 1280) : httpsUrl(f.poster); return `<article class="slide ${i === 0 ? 'on' : ''}" ${i ? 'inert' : ''}>
@@ -770,6 +774,14 @@ import { Cloud } from './auth.js';
         <div id="rk2"></div>
         ${rowLocal('Te recomendamos… 👌', shuffle(list).slice(0, 10))}
       </div>`;
+    if (preBg && preUrl && preUrl !== 'none') {
+      const nb = app.querySelector('#slider .slide.on .hero-bg');
+      if (nb && nb.style.backgroundImage && getComputedStyle(nb).backgroundImage === preUrl) {
+        preBg.style.backgroundImage = nb.style.backgroundImage; // el <style> del HTML ya no existe: el fondo pasa a ir en línea
+        preBg.className = nb.className;
+        nb.replaceWith(preBg);
+      }
+    }
     initPedir([...list, ...serAll]);
     app.querySelectorAll('.cx').forEach(b => b.addEventListener('click', e => {
       e.preventDefault(); e.stopPropagation();
