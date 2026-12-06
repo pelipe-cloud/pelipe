@@ -127,59 +127,41 @@
   setInterval(guinarLogo, 40000);
   setTimeout(guinar, 15000);          // primer guiño poco después de abrir el video
   setInterval(guinar, 120000);        // luego cada 2 minutos
-  // Pantalla completa continua: si el episodio anterior estaba maximizado, el siguiente se maximiza solo.
-  // Si el navegador lo rechaza (p. ej. el episodio pasó solo, sin tocar nada, o iPhone), sale un botón para continuar con un toque.
-  const continuarFs = p => {
-    if (p.__fsc) return;
-    p.__fsc = true;
-    let t = 0;
-    try { t = Number(sessionStorage.getItem('pelipe:fsnext')) || 0; sessionStorage.removeItem('pelipe:fsnext'); } catch (_) { }
-    if (!t || Date.now() - t > 15000) return;
-    const v = p.querySelector('video');
-    const rq = p.requestFullscreen || p.webkitRequestFullscreen;
-    const ofrecer = () => {
-      if (!document.contains(p) || fsEl()) return;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'pfsgo';
-      b.textContent = '⛶ Seguir en pantalla completa';
-      p.appendChild(b);
-      b.addEventListener('click', e => {
-        e.preventDefault(); e.stopPropagation(); b.remove();
-        const f = p.querySelector('.pfs');
-        if (f) f.click(); else if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen();
-      });
-      setTimeout(() => b.remove(), 12000);
-    };
-    if (!rq) return ofrecer();
-    try {
-      const r = rq.call(p);
-      if (r && r.then) r.then(() => { try { screen.orientation.lock('landscape').catch(() => { }); } catch (_) { } }).catch(ofrecer);
-    } catch (_) { ofrecer(); }
-  };
-  const buscar = () => document.querySelectorAll('.player').forEach(p => { marca(p); mejorar(p); continuarFs(p); });
+  const buscar = () => document.querySelectorAll('.player').forEach(p => { marca(p); mejorar(p); });
   new MutationObserver(buscar).observe(document.documentElement, { childList: true, subtree: true });
   buscar();
 
+  // Pantalla completa "de página": se maximiza TODA la página (no solo el reproductor) y el reproductor se estira con CSS
+  // (html.pfs-on). Así, al cambiar de episodio y dibujarse un reproductor nuevo, la pantalla completa NO se pierde (como en Netflix).
+  const raiz = document.documentElement;
+  const bloquear = () => { try { screen.orientation.lock('landscape').catch(() => { }); } catch (_) { } };
+  const entrarFs = v => {
+    const rq = raiz.requestFullscreen || raiz.webkitRequestFullscreen;
+    if (!rq) { if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen(); return; } // iPhone: solo permite maximizar el video
+    raiz.classList.add('pfs-on');
+    let r;
+    try { r = rq.call(raiz); } catch (_) { r = null; }
+    if (r && r.then) r.then(bloquear).catch(() => { raiz.classList.remove('pfs-on'); if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
+    else if (!r && !fsEl()) setTimeout(() => { if (!fsEl()) raiz.classList.remove('pfs-on'); }, 600);
+  };
+  const salirFs = () => {
+    raiz.classList.remove('pfs-on');
+    if (fsEl()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (_) { } }
+  };
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('.pfs');
     if (!b) return;
     e.preventDefault();
     e.stopPropagation();
     const p = b.closest('.player'), v = p.querySelector('video');
-    if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
-    const rq = p.requestFullscreen || p.webkitRequestFullscreen;
-    if (rq) {
-      let r;
-      try { r = rq.call(p); } catch (_) { r = null; }
-      if (r && r.then) {
-        r.then(() => { try { screen.orientation.lock('landscape').catch(() => { }); } catch (_) { } })
-          .catch(() => { if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
-      }
-    } else if (v && v.webkitEnterFullscreen) {
-      v.webkitEnterFullscreen(); // iPhone: solo permite maximizar el video
-    }
+    if (fsEl() || raiz.classList.contains('pfs-on')) { salirFs(); return; }
+    entrarFs(v);
   }, true);
+  // Si se sale de la pantalla completa (Esc, gesto del celular) se quita el modo; si se deja la página del video, se sale también
+  const finFs = () => { if (!fsEl()) { raiz.classList.remove('pfs-on'); try { screen.orientation.unlock(); } catch (_) { } } };
+  document.addEventListener('fullscreenchange', finFs);
+  document.addEventListener('webkitfullscreenchange', finFs);
+  addEventListener('hashchange', () => { if (raiz.classList.contains('pfs-on') && !/^#\/ver\//.test(location.hash)) salirFs(); });
 
   // Doble clic sobre el video: el navegador maximiza solo el <video> (se pierden la P y la caja de siguiente episodio).
   // Lo desviamos a nuestro botón, que maximiza el reproductor completo.
@@ -192,17 +174,14 @@
     e.stopPropagation();
     b.click();
   }, true);
-  // Red de seguridad: si algo maximiza solo el <video> (menú del navegador, extensiones), se pasa al reproductor completo
+  // Red de seguridad: si algo maximiza solo el <video> (menú del navegador, extensiones), se pasa a pantalla completa de página
   document.addEventListener('fullscreenchange', () => {
     const f = fsEl();
     if (f && f.tagName === 'VIDEO' && f.closest && f.closest('.player')) {
-      const p = f.closest('.player');
-      const rq = p.requestFullscreen || p.webkitRequestFullscreen;
-      try { const r = rq.call(p); if (r && r.catch) r.catch(() => { }); } catch (_) { }
+      raiz.classList.add('pfs-on');
+      const rq = raiz.requestFullscreen || raiz.webkitRequestFullscreen;
+      try { const r = rq.call(raiz); if (r && r.catch) r.catch(() => { raiz.classList.remove('pfs-on'); }); } catch (_) { raiz.classList.remove('pfs-on'); }
     }
-  });
-  document.addEventListener('fullscreenchange', () => {
-    if (!fsEl()) { try { screen.orientation.unlock(); } catch (_) { } }
   });
 })();
 

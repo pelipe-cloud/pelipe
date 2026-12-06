@@ -534,13 +534,19 @@ footer a{display:inline-block;padding:5px 0}
 .phint.on{animation:phint .8s ease-out}
 @keyframes phint{0%{opacity:0;transform:translate(-50%,-50%) scale(.9)}15%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0}}
 .player:fullscreen .pskip{width:64px;height:64px}
+html.pfs-on .player .pskip{width:64px;height:64px}
 .player:fullscreen .pskip svg{width:36px;height:36px}
+html.pfs-on .player .pskip svg{width:36px;height:36px}
 /* Chrome/Edge: oculta el botón de maximizar del propio video (queda solo el nuestro, que conserva la P) */
 .player video::-webkit-media-controls-fullscreen-button{display:none}
 .player:fullscreen{max-width:none;width:100vw;height:100vh;aspect-ratio:auto;border-radius:0;border:0;background:#000}
+html.pfs-on .player{max-width:none;width:100vw;height:100vh;aspect-ratio:auto;border-radius:0;border:0;background:#000}
 .player:fullscreen video{object-fit:contain}
+html.pfs-on .player video{object-fit:contain}
 .player:fullscreen .pmark{top:3%;right:2.6%;width:clamp(28px,3.2vw,52px)}
+html.pfs-on .player .pmark{top:3%;right:2.6%;width:clamp(28px,3.2vw,52px)}
 .player:fullscreen .pfs{right:54px;bottom:76px;width:40px;height:40px;background:rgba(11,11,16,.55);border:1px solid rgba(255,255,255,.35)}
+html.pfs-on .player .pfs{right:54px;bottom:76px;width:40px;height:40px;background:rgba(11,11,16,.55);border:1px solid rgba(255,255,255,.35)}
 .player:-webkit-full-screen{max-width:none;width:100vw;height:100vh;aspect-ratio:auto;border-radius:0;border:0;background:#000}
 
 
@@ -652,12 +658,15 @@ footer>.apkbtn{margin-left:auto;align-self:center}
 
 /* Pantalla completa: capa casi invisible sobre el video para que el navegador no lo dibuje "por encima" de la P y del aviso (pasa con algunos videos 4:3) */
 .player:fullscreen::after,.player:-webkit-full-screen::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.012);pointer-events:none;z-index:1}
+html.pfs-on .player::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.012);pointer-events:none;z-index:1}
 
 /* Botón de pantalla completa más grande y un poco más arriba (el centro horizontal se mantiene) */
 .pfs{width:46px;height:46px;right:27px;bottom:44px}
 .pfs svg{width:25px;height:25px}
 .player:fullscreen .pfs,.player:-webkit-full-screen .pfs{right:46px;bottom:88px;width:54px;height:54px}
+html.pfs-on .player .pfs{right:46px;bottom:88px;width:54px;height:54px}
 .player:fullscreen .pfs svg{width:28px;height:28px}
+html.pfs-on .player .pfs svg{width:28px;height:28px}
 
 /* Play grande en el centro (estilo Netflix); se quita el play pequeño de abajo */
 .player video::-webkit-media-controls-play-button,.player video::-webkit-media-controls-overlay-play-button{display:none!important}
@@ -668,7 +677,9 @@ footer>.apkbtn{margin-left:auto;align-self:center}
 .player.paused .pplay,.player.act .pplay{opacity:1;pointer-events:auto}
 .pplay:hover,.pplay:focus-visible{background:var(--acc);border-color:var(--acc);transform:translate(-50%,-50%) scale(1.08);outline:0}
 .player:fullscreen .pplay{width:110px;height:110px}
+html.pfs-on .player .pplay{width:110px;height:110px}
 .player:fullscreen .pplay svg{width:52px;height:52px}
+html.pfs-on .player .pplay svg{width:52px;height:52px}
 @media(max-width:720px){.pplay{width:64px;height:64px}.pplay svg{width:30px;height:30px}}
 
 /* Saltar intro */
@@ -676,6 +687,7 @@ footer>.apkbtn{margin-left:auto;align-self:center}
 .pintro.on{display:inline-flex;animation:pedirIn .25s ease-out}
 .pintro:hover,.pintro:focus-visible{background:#fff;color:#111;border-color:#fff;outline:0}
 .player:fullscreen .pintro{bottom:160px;right:46px;font-size:1.1rem;padding:14px 26px}
+html.pfs-on .player .pintro{bottom:160px;right:46px;font-size:1.1rem;padding:14px 26px}
 @media(max-width:720px){.pintro{bottom:72px;padding:9px 14px;font-size:.85rem}}
 
 /* Botones de 10 s en naranja, igual que el play del centro */
@@ -695,7 +707,9 @@ footer>.apkbtn{margin-left:auto;align-self:center}
 .pfs{right:auto;bottom:auto;left:clamp(10px,2.6%,18px);top:clamp(10px,2.6%,18px);width:42px;height:42px;background:rgba(11,11,16,.55);border:1px solid rgba(255,255,255,.35)}
 .pfs svg{width:22px;height:22px}
 .player:fullscreen .pfs,.player:-webkit-full-screen .pfs{right:auto;bottom:auto;left:2.6%;top:3%;width:54px;height:54px}
+html.pfs-on .player .pfs{right:auto;bottom:auto;left:2.6%;top:3%;width:54px;height:54px}
 .player:fullscreen .pfs svg,.player:-webkit-full-screen .pfs svg{width:28px;height:28px}
+html.pfs-on .player .pfs svg{width:28px;height:28px}
 
 /* Navidad: luces, nieve y gorrito de nieve en el logo (se activa solo del 20 nov al 6 ene; ?navidad=1 la fuerza, ?navidad=0 la apaga) */
 .xm-cap{display:none}
@@ -742,6 +756,8 @@ html.navidad .logo{padding-top:20px}
 .cx:hover,.cx:focus-visible{background:var(--acc);border-color:var(--acc);outline:0}
 @media (max-width:900px){.scroller .cw{flex-basis:120px}}
 
-/* botón «Seguir en pantalla completa» (episodio siguiente cuando el navegador no deja maximizar solo) */
-.pfsgo{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);z-index:6;padding:12px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(11,11,16,.78);color:#fff;font-weight:600;font-size:15px;font-family:inherit;cursor:pointer;backdrop-filter:blur(6px)}
-.pfsgo:hover,.pfsgo:focus-visible{background:#ff5a3c;border-color:#ff5a3c;outline:none}
+
+/* Pantalla completa de página (html.pfs-on, ver marca.js): el reproductor llena la pantalla y sobrevive al cambio de episodio */
+html.pfs-on body{overflow:hidden}
+html.pfs-on .player{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;margin:0!important;z-index:2147483000!important;aspect-ratio:auto!important;border-radius:0!important;border:0!important;background:#000!important}
+html.pfs-on .player video{width:100%;height:100%}
