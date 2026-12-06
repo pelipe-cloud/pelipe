@@ -189,7 +189,7 @@ import { Cloud } from './auth.js';
   async function seriesCat(force) { return (await catalogRaw(force)).filter(visible).filter(isSerie); }
   // Temporadas y episodios de una serie, ordenados y sin vacíos
   const epsOf = p => (Array.isArray(p && p.temporadas) ? p.temporadas : [])
-    .map((t, i) => ({ n: Number(t.n) || i + 1, episodios: (Array.isArray(t.episodios) ? t.episodios : []).map((e, j) => ({ n: Number(e.n) || j + 1, titulo: String(e.titulo || ''), sinopsis: String(e.sinopsis || ''), servidores: e.servidores })).filter(e => serversOf(e).length).sort((a, b) => a.n - b.n) }))
+    .map((t, i) => ({ n: Number(t.n) || i + 1, episodios: (Array.isArray(t.episodios) ? t.episodios : []).map((e, j) => ({ n: Number(e.n) || j + 1, titulo: String(e.titulo || ''), sinopsis: String(e.sinopsis || ''), servidores: e.servidores, intro: e.intro, finalDesde: e.finalDesde, img: e.img, miniatura: e.miniatura })).filter(e => serversOf(e).length).sort((a, b) => a.n - b.n), intro: t.intro, finalDesde: t.finalDesde }))
     .filter(t => t.episodios.length).sort((a, b) => a.n - b.n);
   const countEps = p => epsOf(p).reduce((a, t) => a + t.episodios.length, 0);
   // El público lee catalogo.json (archivo estático que genera build.mjs): cero lecturas de Firestore por visita.
@@ -1698,6 +1698,21 @@ import { Cloud } from './auth.js';
           if (errs.length) return toast(errs[0]);
           let sin = {}; try { sin = JSON.parse(sf.elements.epsin.value || '{}') || {}; } catch { }
           temporadas.forEach(t => t.episodios.forEach(e => { const x = String(sin[t.n + 'x' + e.n] || '').trim(); if (x) e.sinopsis = x.slice(0, 400); }));
+          // Al editar, lo que no está en el cuadro de texto (miniatura manual del episodio, tiempos por temporada) se conserva
+          if (curSerie && Array.isArray(curSerie.temporadas)) {
+            temporadas.forEach(t => {
+              const ot = curSerie.temporadas.find(x => Number(x.n) === t.n);
+              if (!ot) return;
+              if (ot.intro !== undefined) t.intro = ot.intro;
+              if (ot.finalDesde !== undefined) t.finalDesde = ot.finalDesde;
+              t.episodios.forEach(e => {
+                const oe = (Array.isArray(ot.episodios) ? ot.episodios : []).find(x => Number(x.n) === e.n);
+                if (!oe) return;
+                if (oe.img) e.img = oe.img;
+                if (oe.miniatura) e.miniatura = oe.miniatura;
+              });
+            });
+          }
           if (!temporadas.length) return toast('Agrega al menos un episodio.');
           const intro = g('intro') ? parseIntro(g('intro')) : null;
           if (g('intro') && !intro) return toast('El intro va como inicio-fin, p. ej. 0:35-1:30.');
