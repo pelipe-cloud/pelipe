@@ -741,3 +741,7 @@ html.navidad .logo{padding-top:20px}
 .cx{position:absolute;top:6px;right:6px;z-index:3;width:26px;height:26px;padding:0;border-radius:50%;border:1px solid #fff6;background:#000c;color:#fff;font-size:13px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .cx:hover,.cx:focus-visible{background:var(--acc);border-color:var(--acc);outline:0}
 @media (max-width:900px){.scroller .cw{flex-basis:120px}}
+
+/* botón «Seguir en pantalla completa» (episodio siguiente cuando el navegador no deja maximizar solo) */
+.pfsgo{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);z-index:6;padding:12px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(11,11,16,.78);color:#fff;font-weight:600;font-size:15px;font-family:inherit;cursor:pointer;backdrop-filter:blur(6px)}
+.pfsgo:hover,.pfsgo:focus-visible{background:#ff5a3c;border-color:#ff5a3c;outline:none}

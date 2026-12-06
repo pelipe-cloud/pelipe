@@ -127,7 +127,37 @@
   setInterval(guinarLogo, 40000);
   setTimeout(guinar, 15000);          // primer guiño poco después de abrir el video
   setInterval(guinar, 120000);        // luego cada 2 minutos
-  const buscar = () => document.querySelectorAll('.player').forEach(p => { marca(p); mejorar(p); });
+  // Pantalla completa continua: si el episodio anterior estaba maximizado, el siguiente se maximiza solo.
+  // Si el navegador lo rechaza (p. ej. el episodio pasó solo, sin tocar nada, o iPhone), sale un botón para continuar con un toque.
+  const continuarFs = p => {
+    if (p.__fsc) return;
+    p.__fsc = true;
+    let t = 0;
+    try { t = Number(sessionStorage.getItem('pelipe:fsnext')) || 0; sessionStorage.removeItem('pelipe:fsnext'); } catch (_) { }
+    if (!t || Date.now() - t > 15000) return;
+    const v = p.querySelector('video');
+    const rq = p.requestFullscreen || p.webkitRequestFullscreen;
+    const ofrecer = () => {
+      if (!document.contains(p) || fsEl()) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pfsgo';
+      b.textContent = '⛶ Seguir en pantalla completa';
+      p.appendChild(b);
+      b.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation(); b.remove();
+        const f = p.querySelector('.pfs');
+        if (f) f.click(); else if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+      });
+      setTimeout(() => b.remove(), 12000);
+    };
+    if (!rq) return ofrecer();
+    try {
+      const r = rq.call(p);
+      if (r && r.then) r.then(() => { try { screen.orientation.lock('landscape').catch(() => { }); } catch (_) { } }).catch(ofrecer);
+    } catch (_) { ofrecer(); }
+  };
+  const buscar = () => document.querySelectorAll('.player').forEach(p => { marca(p); mejorar(p); continuarFs(p); });
   new MutationObserver(buscar).observe(document.documentElement, { childList: true, subtree: true });
   buscar();
 

@@ -518,7 +518,7 @@ import { Cloud } from './auth.js';
     let AV = AV0, fin = 0, marcado = false; // AV = duración de la cuenta, fin = segundo en que termina la cuenta
     let box = null, cancelado = false, ido = false;
     const quitar = () => { if (box) { box.remove(); box = null; } };
-    const ir = () => { if (ido) return; ido = true; quitar(); autoplayNext = true; opts.goNext(); };
+    const ir = () => { if (ido) return; ido = true; quitar(); autoplayNext = true; try { if (document.fullscreenElement || document.webkitFullscreenElement) sessionStorage.setItem('pelipe:fsnext', String(Date.now())); } catch (_) { } opts.goNext(); }; // si estaba en pantalla completa, el siguiente episodio sigue en pantalla completa (lo retoma marca.js)
     const mostrar = () => {
       box = document.createElement('div');
       box.className = 'pnext';
