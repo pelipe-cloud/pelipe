@@ -398,6 +398,7 @@ import { Cloud } from './auth.js';
     const bar = root.querySelector('#pbar');
     const ui = { subs: [], audios: [], sub: -1, aud: 0 };
 
+
     const setSub = i => {
       ui.sub = i;
       ui.subs.forEach((s, k) => { s.track.mode = k === i ? 'showing' : 'disabled'; });
@@ -1569,6 +1570,7 @@ import { Cloud } from './auth.js';
         <label>Tiempos distintos en episodios sueltos <small class="muted">opcional, una línea por episodio: <b>TEMPORADAxEPISODIO | intro | créditos</b>, p. ej. <b>1x05 | 0:20-1:10 | 40:00</b> (deja vacío el que no cambie)</small><textarea name="marcas" rows="3" spellcheck="false" placeholder="1x05 | 0:20-1:10 | 40:00">${esc(curSerie ? epsOf(curSerie).flatMap(t => t.episodios.filter(e => okIntro(e.intro) || okFin(e.finalDesde)).map(e => `${t.n}x${String(e.n).padStart(2, '0')} | ${fmtIntro(e.intro)} | ${okFin(e.finalDesde) ? fmtT(okFin(e.finalDesde)) : ''}`)).join('\n') : '')}</textarea></label>
         <label>Póster (enlace https a una imagen vertical) <small class="muted">si lo dejas vacío, se busca por título en TMDB</small><input name="poster" type="url" value="${esc(curSerie?.poster ?? '')}"></label>
         <label>Imagen de fondo para la portada <small class="muted">opcional, horizontal</small><input name="fondo" type="url" value="${esc(curSerie?.fondo ?? '')}"></label>
+        <label>Tráiler <small class="muted">opcional, enlace de YouTube o Vimeo; vacío = se usa el de TMDB si existe</small><input name="trailer" type="url" value="${esc(curSerie?.trailer ?? '')}"></label>
         <label>Licencia *<select name="licencia" required><option value="">Elige…</option>${Object.entries(LICENCIAS).map(([k, t]) => `<option value="${k}" ${curSerie?.licencia === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>Créditos / atribución / enlace a la licencia<input name="creditos" maxlength="300" value="${esc(curSerie?.creditos ?? '')}"></label>
         <label class="chk"><input type="checkbox" name="ok" required> <span>Confirmo que tengo los derechos para publicar esta serie o que es de dominio público / licencia libre.</span></label>
@@ -1728,12 +1730,13 @@ import { Cloud } from './auth.js';
             if (ii) epx.intro = ii;
             if (ff > 0) epx.finalDesde = ff;
           }
+          if (g('trailer')) { const s = parseSource(g('trailer')); if (!s || !['youtube', 'vimeo'].includes(s.tipo)) return toast('El tráiler debe ser un enlace de YouTube o Vimeo.'); }
           if (!g('poster') && !g('fondo') && hasTmdb()) {
             const t = await tmdbArt(g('titulo'), g('anio'), true);
             if (t) { sf.elements.poster.value = t.poster || ''; sf.elements.fondo.value = t.fondo || ''; toast(`Portada oficial tomada de TMDB: “${t.nombre}”. Si no es la serie correcta, cámbiala editando.`); }
           }
           const id = curSerie ? curSerie.id : 's' + Date.now().toString(36);
-          const d = { tipo: 'serie', titulo: g('titulo'), anio: g('anio'), calificacion: cal ? Number(Number(cal).toFixed(1)) : '', generos: g('generos'), sinopsis: g('sinopsis'), poster: g('poster'), fondo: g('fondo'), licencia: g('licencia'), creditos: g('creditos'), ...(intro ? { intro } : {}), ...(finD > 0 ? { finalDesde: finD } : {}), temporadas, calidad: 'HD', calidades: ['HD'], url: temporadas[0].episodios[0].servidores[0].u, creado: curSerie ? (curSerie.creado || Date.now()) : Date.now(), publicarEn: 0, actualizado: Date.now(), por: curSerie?.por || user.email };
+          const d = { tipo: 'serie', titulo: g('titulo'), anio: g('anio'), calificacion: cal ? Number(Number(cal).toFixed(1)) : '', generos: g('generos'), sinopsis: g('sinopsis'), poster: g('poster'), fondo: g('fondo'), trailer: g('trailer'), licencia: g('licencia'), creditos: g('creditos'), ...(intro ? { intro } : {}), ...(finD > 0 ? { finalDesde: finD } : {}), temporadas, calidad: 'HD', calidades: ['HD'], url: temporadas[0].episodios[0].servidores[0].u, creado: curSerie ? (curSerie.creado || Date.now()) : Date.now(), publicarEn: 0, actualizado: Date.now(), por: curSerie?.por || user.email };
           await Cloud.savePelicula(id, d);
           bust(); editing = null; toast(curSerie ? 'Serie actualizada.' : 'Serie publicada.'); adminPage();
         } catch (err) { toast('No se pudo guardar: ' + (err.code || err.message)); }
@@ -1897,7 +1900,7 @@ import { Cloud } from './auth.js';
         if (!b) return;
         b.disabled = true;
         try {
-          const m = await tmdb('/tv/' + b.dataset.ts);
+          const m = await tmdb('/tv/' + b.dataset.ts, { append_to_response: 'videos', include_video_language: 'es,en,null' });
           setS('titulo', m.name);
           setS('anio', (m.first_air_date || '').slice(0, 4));
           setS('calificacion', m.vote_count > 0 && m.vote_average ? m.vote_average.toFixed(1) : '');
@@ -1905,6 +1908,7 @@ import { Cloud } from './auth.js';
           setS('sinopsis', m.overview || '');
           setS('poster', m.poster_path ? 'https://image.tmdb.org/t/p/w500' + m.poster_path : '');
           setS('fondo', m.backdrop_path ? 'https://image.tmdb.org/t/p/w1280' + m.backdrop_path : '');
+          { const vids = (m.videos?.results || []).filter(x => x.site === 'YouTube' && x.type === 'Trailer'); const tr = vids.find(x => x.iso_639_1 === 'es') || vids[0]; if (tr && sf.elements.trailer && !sf.elements.trailer.value) setS('trailer', 'https://www.youtube.com/watch?v=' + tr.key); }
           const all = (m.seasons || []).map(x => x.season_number).filter(n => n >= 1);
           const want = pickSeasons(document.getElementById('tsn').value, all);
           let note = '';
