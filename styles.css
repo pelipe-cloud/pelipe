@@ -762,3 +762,5 @@ html.pfs-on body{overflow:hidden}
 html.pfs-on .player{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;margin:0!important;z-index:2147483000!important;aspect-ratio:auto!important;border-radius:0!important;border:0!important;background:#000!important}
 html.pfs-on .player video{width:100%;height:100%}
 html.pfs-on .top{display:none!important}
+/* Pantalla completa de página: mientras está activa se oculta todo lo que no sea el reproductor (tarjetas, avisos, etc.), por si algo se cuela por encima */
+html.pfs-on body *:not(:has(.player)):not(.player):not(.player *):not(#toast){visibility:hidden!important}
