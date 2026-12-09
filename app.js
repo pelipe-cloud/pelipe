@@ -1,4 +1,5 @@
 import { Cloud } from './auth.js';
+import * as Lg from './logros.js';
 
 (() => {
   const C = window.CONFIG || {};
@@ -135,8 +136,8 @@ import { Cloud } from './auth.js';
     document.getElementById('navadmin').hidden = !canPublish();
     if (!Cloud.enabled) { acct.innerHTML = ''; return; }
     acct.innerHTML = user
-      ? `${user.photoURL ? `<img class="avatar" src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="uname">${esc((user.displayName || user.email || '').split(' ')[0])}</span><a class="btn ghost sm" href="#/vincular" title="Vincular la App o la TV a tu cuenta">Vincular App/TV</a><button class="btn ghost sm logout">Salir</button>`
-      : `<span class="loginstack"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button><button class="btn ghost sm maillogin" type="button">✉ Con correo</button></span>`;
+      ? `${user.photoURL ? `<img class="avatar" src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="uname">${esc((user.displayName || user.email || '').split(' ')[0])}</span><a class="btn ghost sm" href="#/logros" title="Tu nivel y tus medallas">🏆 Logros</a><a class="btn ghost sm" href="#/vincular" title="Vincular la App o la TV a tu cuenta">Vincular App/TV</a><button class="btn ghost sm logout">Salir</button>`
+      : `<a class="btn ghost sm" href="#/logros" title="Tu nivel y tus medallas">🏆 Logros</a><span class="loginstack"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button><button class="btn ghost sm maillogin" type="button">✉ Con correo</button></span>`;
   }
   function note() {
     if (Cloud.enabled && !user) return `<div class="notice slim"><p>Inicia sesión con Google para guardar tus favoritas y listas en la nube y verlas desde cualquier dispositivo.</p><p style="margin-top:10px"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button> <button class="btn ghost sm maillogin" type="button">✉ Con correo (enlace)</button></p></div>`;
@@ -2027,6 +2028,7 @@ import { Cloud } from './auth.js';
     [/^#\/favoritas/, favoritas],
     [/^#\/listas\/([^?]+)/, m => listaDetalle(m[1])],
     [/^#\/listas/, listas],
+    [/^#\/logros/, () => { document.title = 'Logros — Pelipe.online'; Lg.render(app); }],
     [/^#\/vincular/, vincularPage],
     [/^#\/admin/, adminPage],
   ];
@@ -2178,7 +2180,7 @@ import { Cloud } from './auth.js';
     document.addEventListener('visibilitychange', async () => {
       if (document.visibilityState !== 'visible' || !user || saveTimer || !cloudReady || Date.now() - lastPull < 10000) return;
       lastPull = Date.now();
-      try { data = normalize(await Cloud.load(user.uid)); if (/^#\/(favoritas|listas)/.test(location.hash) || /^(#\/?)?$/.test(location.hash)) route(); } catch { }
+      try { const doc = await Cloud.load(user.uid); data = normalize(doc); Lg.mergeCloud(doc && doc.logros); if (/^#\/(favoritas|listas)/.test(location.hash) || /^(#\/?)?$/.test(location.hash)) route(); } catch { }
     });
     Cloud.onUser(async raw => {
       const first = !started;
@@ -2192,7 +2194,9 @@ import { Cloud } from './auth.js';
         const local = readLocal();
         cloudReady = true;
         try {
-          data = normalize(await Cloud.load(u.uid));
+          const doc = await Cloud.load(u.uid);
+          data = normalize(doc);
+          Lg.mergeCloud(doc && doc.logros);
         } catch (err) {
           cloudReady = false;
           data = blank();
@@ -2207,6 +2211,7 @@ import { Cloud } from './auth.js';
       } else {
         data = readLocal();
       }
+      Lg.setSync(u ? o => Cloud.saveLogros(u.uid, o) : null);
       editor = false;
       if (u && u.email && !isAdmin()) {
         try { editor = await Cloud.isEditor(u.email.toLowerCase()); } catch (err) { editor = false; }

@@ -90,7 +90,10 @@ export const Cloud = {
     const s = await fb.getDoc(fb.doc(db, 'users', uid));
     return s.exists() ? s.data() : null;
   },
-  save(uid, data) { return fb.setDoc(fb.doc(db, 'users', uid), data); },
+  // merge: true conserva los campos que la web no maneja (p. ej. "logros", que también escribe la app/TV)
+  save(uid, data) { return fb.setDoc(fb.doc(db, 'users', uid), data, { merge: true }); },
+  // Logros: cada equipo escribe solo su parte en logros.dev.<equipo>; días y medallas se unen
+  saveLogros(uid, logros) { return fb.setDoc(fb.doc(db, 'users', uid), { logros }, { merge: true }); },
 
   // Catálogo propio (colección "peliculas": lectura pública, escritura solo administradores)
   async listPeliculas() {

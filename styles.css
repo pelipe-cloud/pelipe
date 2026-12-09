@@ -802,3 +802,30 @@ html.pfs-on .player .ptl{height:28px}
   .pbt{width:42px;height:42px}
 }
 @media(prefers-reduced-motion:reduce){.pbarc,.ptk,.pknob,.pplayed{transition:none}}
+
+/* ===== Logros (nivel, contadores y medallas) ===== */
+.lg h1{margin-bottom:14px}
+.lg-head{display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:16px;text-align:center}
+.lg-pill{padding:5px 16px;border-radius:999px;background:rgba(255,122,24,.14);border:1px solid #ffb347;color:#ffd08a;font-weight:700;font-size:.95rem}
+.lg-bar{width:min(320px,80%);height:8px;border-radius:4px;background:#2a2a38;overflow:hidden}
+.lg-bar s{display:block;height:100%;background:#ff5a36;border-radius:4px;text-decoration:none}
+.lg-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.lg-stats>div{background:#1d1d28;border:1px solid #2a2a38;border-radius:12px;padding:12px 6px;text-align:center}
+.lg-stats b{display:block;font-size:1.3rem}
+.lg-stats small{color:#9a9ab0;font-size:.78rem}
+.lg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.lgm{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding:12px 6px;border-radius:12px;background:#1d1d28;border:1px dashed #3a3a4c;color:#9a9ab0;cursor:pointer;font:inherit}
+.lgm i{font-style:normal;font-size:1.7rem;opacity:.6}
+.lgm b{font-size:.8rem;line-height:1.2;text-align:center}
+.lgm u{display:block;width:76%;height:4px;border-radius:2px;background:#2a2a38;text-decoration:none;margin-top:4px;overflow:hidden}
+.lgm u s{display:block;height:100%;background:#ff5a36;text-decoration:none}
+.lgm.ok{background:#2a1c10;border:1px solid #ff8a2b;color:#ffd08a}
+.lgm.ok i{opacity:1}
+.lgm:hover,.lgm:focus-visible{border-color:#ffb347;outline:none;transform:translateY(-2px)}
+.lg-detail{white-space:pre-line;text-align:center;margin-top:14px;min-height:3em}
+#lgtoast{position:fixed;top:76px;right:18px;z-index:9999;max-width:320px;padding:10px 16px;border-radius:12px;background:rgba(28,21,16,.96);border:1px solid #ff8a2b;color:#fff;display:flex;flex-direction:column;gap:2px;opacity:0;transform:translateY(-10px);pointer-events:none;transition:opacity .3s,transform .3s}
+#lgtoast.show{opacity:1;transform:none}
+#lgtoast small{font-size:.65rem;font-weight:700;color:#ffb347;letter-spacing:.06em}
+#lgtoast b{font-size:1rem}
+#lgtoast span{font-size:.8rem;color:#d6d6e2}
+@media (max-width:560px){.lg-stats{grid-template-columns:repeat(2,1fr)}}
