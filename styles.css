@@ -764,3 +764,41 @@ html.pfs-on .player video{width:100%;height:100%}
 html.pfs-on .top{display:none!important}
 /* Pantalla completa de página: mientras está activa se oculta todo lo que no sea el reproductor (tarjetas, avisos, etc.), por si algo se cuela por encima */
 html.pfs-on body *:not(:has(.player)):not(.player):not(.player *):not(#toast){visibility:hidden!important}
+
+/* ===== Barra de controles propia con vista previa al adelantar (miniaturas tipo YouTube / Netflix) ===== */
+.pbarc{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:30px 14px 6px;color:#fff;background:linear-gradient(0deg,rgba(0,0,0,.8),rgba(0,0,0,.45) 55%,transparent);opacity:0;pointer-events:none;transition:opacity .2s}
+.player.act .pbarc,.player.paused .pbarc,.player.scrub .pbarc,.pbarc:has(:focus-visible){opacity:1;pointer-events:auto}
+.player:not(.act):not(.paused):not(.scrub){cursor:none}
+.ptl{position:relative;height:24px;cursor:pointer;touch-action:none;outline:0;-webkit-tap-highlight-color:transparent}
+.ptk{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:4px;background:rgba(255,255,255,.28);transition:height .12s,margin-top .12s}
+.ptl:hover .ptk,.player.scrub .ptk,.ptl:focus-visible .ptk{height:7px;margin-top:-3.5px}
+.pbuf,.pplayed{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:inherit;display:block}
+.pbuf{background:rgba(255,255,255,.38)}
+.pplayed{background:var(--acc);transition:width .25s linear}
+.player.scrub .pplayed{transition:none}
+.pknob{position:absolute;top:50%;left:0;width:15px;height:15px;margin:-7.5px 0 0 -7.5px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px rgba(255,255,255,.9);transform:scale(0);transition:transform .12s}
+.ptl:hover .pknob,.player.scrub .pknob,.ptl:focus-visible .pknob{transform:scale(1)}
+.pth{position:absolute;bottom:calc(100% + 4px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:5}
+.pimg{border-radius:8px;background:#000 no-repeat;box-shadow:0 0 0 2px #fff,0 8px 26px rgba(0,0,0,.75)}
+.ptt{padding:2px 10px;border-radius:999px;background:rgba(11,11,16,.88);font-size:.82rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.5}
+.prow{display:flex;align-items:center;gap:8px;margin-top:2px}
+.pbt{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;padding:0;background:none;color:#fff}
+.pbt:hover,.pbt:focus-visible{background:rgba(255,255,255,.18);outline:0}
+.pbt svg{width:24px;height:24px}
+.pp2 .i-pause,.player.paused .pp2 .i-play{display:block}
+.pp2 .i-play,.player.paused .pp2 .i-pause{display:none}
+.ptime{font-size:.86rem;font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:2px}
+.psp{flex:1}
+.pvr{width:90px;accent-color:var(--acc);cursor:pointer}
+html.pfs-on .player .pbarc{padding:44px 30px 16px}
+html.pfs-on .player .ptime{font-size:1rem}
+html.pfs-on .player .pbt{width:46px;height:46px}
+html.pfs-on .player .pbt svg{width:28px;height:28px}
+html.pfs-on .player .ptl{height:28px}
+@media (pointer:coarse),(max-width:720px){
+  .pvr{display:none}
+  .pbarc{padding:26px 10px 4px}
+  .ptl{height:34px}
+  .pbt{width:42px;height:42px}
+}
+@media(prefers-reduced-motion:reduce){.pbarc,.ptk,.pknob,.pplayed{transition:none}}

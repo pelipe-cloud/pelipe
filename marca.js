@@ -66,6 +66,7 @@
       const r = p.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, now = Date.now();
       if (now - lastTap < 320 && Math.abs(e.clientX - lastX) < 60 && (x < 0.35 || x > 0.65)) { saltar(v, x < 0.5 ? -10 : 10); lastTap = 0; } else { lastTap = now; lastX = e.clientX; }
     });
+    controles(p, v); // barra propia con vista previa (miniaturas) al adelantar o atrasar
   }
   // Mueve el video `d` segundos y muestra el aviso ⏪ 10 s / 10 s ⏩
   function saltar(v, d) {
@@ -79,6 +80,167 @@
     void h.offsetWidth;
     h.classList.add('on');
   }
+  /* ===== Barra de controles propia, con vista previa (miniaturas) al adelantar o atrasar, como YouTube / Netflix =====
+     Las miniaturas salen de unas "hojas" JPG que genera miniaturas.ps1 y se suben a R2 junto al video:
+     Video.mp4 -> Video-thumbs-0.jpg, Video-thumbs-1.jpg ... (100 miniaturas de 192x108 por hoja, una cada 10 s).
+     Si un video no tiene hojas, la barra funciona igual y solo muestra el tiempo. */
+  const MT = { step: 10, w: 192, h: 108, per: 100 }; // debe coincidir con miniaturas.ps1
+  const hms = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  const I_PLAY = '<svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>';
+  const I_PAUSE = '<svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4h3.4v16H7zM13.6 4H17v16h-3.4z"/></svg>';
+  const I_VOL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.2 5.8a9 9 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const I_MUTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9z"/><path d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const SHEETS = new Map(), NOTH = new Set(); // hojas ya pedidas / videos que no tienen miniaturas
+  const spriteBase = v => {
+    const s = v.currentSrc || v.src || '';
+    if (!/^https:\/\//i.test(s)) return '';
+    try { const u = new URL(s); return /\.(mp4|m4v|webm)$/i.test(u.pathname) ? u.origin + u.pathname.replace(/\.[^./]+$/, '') + '-thumbs-' : ''; } catch (_) { return ''; }
+  };
+  const sheetOf = (base, i, onload) => {
+    if (!base || NOTH.has(base)) return null;
+    const k = base + i;
+    let e = SHEETS.get(k);
+    if (!e) {
+      while (SHEETS.size > 14) SHEETS.delete(SHEETS.keys().next().value); // cada hoja pesa ~8 MB ya decodificada: se guardan pocas
+      e = { ok: false, bad: false, img: new Image(), cbs: [] };
+      e.img.onload = () => { e.ok = true; e.cbs.splice(0).forEach(f => f()); };
+      e.img.onerror = () => { e.bad = true; e.cbs.length = 0; if (i === 0) NOTH.add(base); };
+      e.img.src = base + i + '.jpg';
+      SHEETS.set(k, e);
+    }
+    if (!e.ok && !e.bad && onload) e.cbs.push(onload);
+    return e;
+  };
+
+  function controles(p, v) {
+    if (p.querySelector('.pbarc')) return;
+    v.removeAttribute('controls'); v.controls = false;
+    const bar = document.createElement('div');
+    bar.className = 'pbarc';
+    bar.innerHTML = '<div class="ptl" tabindex="0" role="slider" aria-label="Progreso del video" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="ptk"><i class="pbuf"></i><i class="pplayed"></i><b class="pknob"></b></div><div class="pth" hidden><div class="pimg" hidden></div><span class="ptt">0:00</span></div></div>'
+      + '<div class="prow"><button type="button" class="pbt pp2" aria-label="Reproducir o pausar"></button><span class="ptime">0:00 / 0:00</span><span class="psp"></span><button type="button" class="pbt pmu" aria-label="Silenciar"></button><input class="pvr" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volumen"></div>';
+    p.appendChild(bar);
+    const $ = q => bar.querySelector(q);
+    const tl = $('.ptl'), played = $('.pplayed'), buf = $('.pbuf'), knob = $('.pknob'), th = $('.pth'), img = $('.pimg'), tt = $('.ptt'), tm = $('.ptime'), pv = $('.pvr'), mu = $('.pmu'), pp2 = $('.pp2');
+    pp2.innerHTML = I_PLAY + I_PAUSE;
+    let scrub = false, hover = false, lastF = 0;
+    const dur = () => (isFinite(v.duration) && v.duration > 0 ? v.duration : 0);
+    const frac = e => { const r = tl.getBoundingClientRect(); return r.width ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0; };
+    const paint = f => { const x = (f * 100) + '%'; played.style.width = x; knob.style.left = x; };
+    const tick = () => {
+      const d = dur(), t = v.currentTime || 0;
+      if (!scrub) paint(d ? Math.min(1, t / d) : 0);
+      let be = 0;
+      try { for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= t + 0.5 && v.buffered.end(i) >= t) be = v.buffered.end(i); } catch (_) { }
+      buf.style.width = d ? Math.min(100, be / d * 100) + '%' : '0';
+      tm.textContent = hms(scrub ? lastF * d : t) + ' / ' + hms(d);
+      tl.setAttribute('aria-valuenow', String(d ? Math.round(t / d * 100) : 0));
+      tl.setAttribute('aria-valuetext', hms(t) + ' de ' + hms(d));
+    };
+    ['timeupdate', 'durationchange', 'loadedmetadata', 'progress', 'seeked', 'play', 'pause', 'emptied'].forEach(ev => v.addEventListener(ev, tick));
+    tick();
+
+    // Vista previa: miniatura (si hay hojas) + hora, sobre el punto de la barra
+    const show = f => {
+      const d = dur();
+      if (!d) return;
+      lastF = f;
+      const t = f * d, r = tl.getBoundingClientRect(), sc = p.clientWidth >= 1100 ? 1.25 : p.clientWidth < 520 ? 0.8 : 1;
+      let ok = false;
+      const base = spriteBase(v);
+      if (base && !NOTH.has(base)) {
+        const i = Math.min(Math.floor(t / MT.step), Math.max(0, Math.ceil(d / MT.step) - 1));
+        const e = sheetOf(base, Math.floor(i / MT.per), () => { if (!th.hidden) show(lastF); });
+        if (e && e.ok) {
+          const nw = e.img.naturalWidth, nh = e.img.naturalHeight, cols = Math.max(1, Math.round(nw / MT.w)), rows = Math.max(1, Math.round(nh / MT.h));
+          const k = Math.min(i % MT.per, cols * rows - 1), c = k % cols, rw = Math.floor(k / cols);
+          img.style.cssText = 'width:' + (MT.w * sc) + 'px;height:' + (MT.h * sc) + 'px;background-image:url("' + e.img.src + '");background-size:' + (nw * sc) + 'px ' + (nh * sc) + 'px;background-position:' + (-c * MT.w * sc) + 'px ' + (-rw * MT.h * sc) + 'px';
+          ok = true;
+        }
+      }
+      img.hidden = !ok;
+      tt.textContent = hms(t);
+      th.hidden = false;
+      const w = th.offsetWidth;
+      th.style.left = Math.max(w / 2, Math.min(r.width - w / 2, f * r.width)) + 'px';
+    };
+    const hide = () => { th.hidden = true; };
+    const prefetch = () => { const b = spriteBase(v); if (b) sheetOf(b, Math.floor((v.currentTime || 0) / MT.step / MT.per)); };
+    v.addEventListener('playing', () => setTimeout(prefetch, 1500), { once: true });
+    tl.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { hover = true; prefetch(); } });
+    tl.addEventListener('pointerleave', () => { hover = false; if (!scrub) hide(); });
+    tl.addEventListener('pointermove', e => {
+      if (scrub) { const f = frac(e); paint(f); show(f); tick(); }
+      else if (e.pointerType === 'mouse') show(frac(e));
+    });
+    tl.addEventListener('pointerdown', e => {
+      if ((e.pointerType === 'mouse' && e.button !== 0) || !dur()) return;
+      e.preventDefault();
+      scrub = true; p.classList.add('scrub');
+      try { tl.setPointerCapture(e.pointerId); } catch (_) { }
+      const f = frac(e); paint(f); show(f); tick();
+    });
+    const fin = e => {
+      if (!scrub) return;
+      scrub = false; p.classList.remove('scrub');
+      const d = dur();
+      if (e.type === 'pointerup' && d) { try { v.currentTime = frac(e) * d; } catch (_) { } }
+      if (!hover) hide();
+      tick();
+    };
+    tl.addEventListener('pointerup', fin);
+    tl.addEventListener('pointercancel', fin);
+
+    // Reproducir / pausar: botón de la barra, un clic sobre el video (con ratón) o la barra espaciadora
+    const tog = () => { if (v.paused || v.ended) { if (v.ended) v.currentTime = 0; v.play().catch(() => { }); } else v.pause(); };
+    pp2.addEventListener('click', e => { e.stopPropagation(); tog(); });
+    let ct = 0, pt = 'mouse';
+    p.addEventListener('pointerdown', e => { pt = e.pointerType; }, true);
+    p.addEventListener('click', e => {
+      if (e.target !== v) return;
+      if (e.detail > 1) { clearTimeout(ct); return; } // doble clic = pantalla completa (lo maneja el otro bloque)
+      if (pt === 'touch') return;                      // en el celular, un toque solo muestra los controles
+      ct = setTimeout(tog, 230);
+    });
+
+    // Volumen (se recuerda entre videos)
+    const volIcon = () => { const off = v.muted || v.volume === 0; mu.innerHTML = off ? I_MUTE : I_VOL; mu.setAttribute('aria-label', off ? 'Activar sonido' : 'Silenciar'); pv.value = off ? 0 : v.volume; };
+    try { const s = JSON.parse(localStorage.getItem('pelipe:vol')); if (s) { if (typeof s.v === 'number') v.volume = Math.max(0, Math.min(1, s.v)); v.muted = !!s.m; } } catch (_) { }
+    v.addEventListener('volumechange', () => { volIcon(); try { localStorage.setItem('pelipe:vol', JSON.stringify({ v: v.volume, m: v.muted })); } catch (_) { } });
+    volIcon();
+    mu.addEventListener('click', e => { e.stopPropagation(); v.muted = !v.muted; if (!v.muted && v.volume === 0) v.volume = 0.5; });
+    pv.addEventListener('input', () => { const x = Number(pv.value); v.volume = x; v.muted = x === 0; });
+
+    // Subtítulos: mientras la barra se ve, se suben un poco para que no queden tapados
+    let vis = false;
+    const lift = () => {
+      try {
+        for (const t of v.textTracks) {
+          if (t.mode !== 'showing' || !t.cues || t._lift === vis) continue;
+          for (const c of t.cues) { try { c.snapToLines = true; c.line = vis ? -4 : 'auto'; } catch (_) { } }
+          t._lift = vis;
+        }
+      } catch (_) { }
+    };
+    const checkVis = () => { const n = p.classList.contains('act') || p.classList.contains('paused') || p.classList.contains('scrub'); if (n !== vis) { vis = n; lift(); } };
+    new MutationObserver(checkVis).observe(p, { attributes: true, attributeFilter: ['class'] });
+    v.addEventListener('timeupdate', lift);
+    checkVis();
+  }
+  // Teclado: espacio / K = pausa, M = silencio, F = pantalla completa
+  document.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const k = String(e.key).toLowerCase();
+    if (k !== ' ' && k !== 'k' && k !== 'm' && k !== 'f') return;
+    const t = e.target, tag = t && t.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'A' || (t && t.isContentEditable)) return;
+    if (!/^#\/ver\//.test(location.hash)) return;
+    const full = fsEl(), p = full && full.classList && full.classList.contains('player') ? full : (activo && document.contains(activo) ? activo : document.querySelector('.player'));
+    const b = p && p.querySelector(k === 'm' ? '.pmu' : k === 'f' ? '.pfs' : '.pp2');
+    if (!b) return;
+    e.preventDefault();
+    b.click();
+  });
   // Teclado: ← y → mueven 10 s (sobre el reproductor activo)
   let activo = null;
   document.addEventListener('pointerover', e => { const p = e.target.closest && e.target.closest('.player'); if (p && p.querySelector('video')) activo = p; });
@@ -135,13 +297,15 @@
   // (html.pfs-on). Así, al cambiar de episodio y dibujarse un reproductor nuevo, la pantalla completa NO se pierde (como en Netflix).
   const raiz = document.documentElement;
   const bloquear = () => { try { screen.orientation.lock('landscape').catch(() => { }); } catch (_) { } };
+  // iPhone: solo deja maximizar el video, y ahí hacen falta los controles del sistema (se quitan al salir)
+  const nativoFs = v => { if (!v || !v.webkitEnterFullscreen) return; v.controls = true; v.addEventListener('webkitendfullscreen', () => { v.controls = false; }, { once: true }); try { v.webkitEnterFullscreen(); } catch (_) { } };
   const entrarFs = v => {
     const rq = raiz.requestFullscreen || raiz.webkitRequestFullscreen;
-    if (!rq) { if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen(); return; } // iPhone: solo permite maximizar el video
+    if (!rq) { nativoFs(v); return; }
     raiz.classList.add('pfs-on');
     let r;
     try { r = rq.call(raiz); } catch (_) { r = null; }
-    if (r && r.then) r.then(bloquear).catch(() => { raiz.classList.remove('pfs-on'); if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
+    if (r && r.then) r.then(bloquear).catch(() => { raiz.classList.remove('pfs-on'); nativoFs(v); });
     else if (!r && !fsEl()) setTimeout(() => { if (!fsEl()) raiz.classList.remove('pfs-on'); }, 600);
   };
   const salirFs = () => {
