@@ -136,7 +136,7 @@ import * as Lg from './logros.js';
     document.getElementById('navadmin').hidden = !canPublish();
     if (!Cloud.enabled) { acct.innerHTML = ''; return; }
     acct.innerHTML = user
-      ? `${user.photoURL ? `<img class="avatar" src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="uname">${esc((user.displayName || user.email || '').split(' ')[0])}</span><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><a class="btn ghost sm" href="#/vincular" title="Vincular la App o la TV a tu cuenta">Vincular App/TV</a><button class="btn ghost sm logout">Salir</button>`
+      ? `${user.photoURL ? `<img class="avatar" src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="uname">${esc((user.displayName || user.email || '').split(' ')[0])}</span><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><a class="btn ghost sm" href="#/vincular" data-ic="📲" title="Vincular la App o la TV a tu cuenta" aria-label="Vincular App/TV"><span class="lbl">Vincular App/TV</span></a><button class="btn ghost sm logout" data-ic="🚪" aria-label="Salir"><span class="lbl">Salir</span></button>`
       : `<a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><span class="loginstack"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button><button class="btn ghost sm maillogin" type="button">✉ Con correo</button></span>`;
   }
   function note() {

@@ -830,3 +830,12 @@ html.pfs-on .player .ptl{height:28px}
 #lgtoast span{font-size:.8rem;color:#d6d6e2}
 @media (max-width:560px){.lg-stats{grid-template-columns:repeat(2,1fr)}}
 .lgbtn{padding-left:12px;padding-right:12px;font-size:1.05rem;line-height:1}
+
+/* celular: los botones de la cuenta se vuelven íconos para que quepan junto al logo en una sola línea */
+@media (max-width:560px){
+  #acct{gap:6px}
+  #acct .uname{display:none}
+  #acct .btn.sm[data-ic]{padding:8px 12px}
+  #acct .btn.sm[data-ic] .lbl{display:none}
+  #acct .btn.sm[data-ic]::before{content:attr(data-ic);font-size:1.05rem;line-height:1}
+}
