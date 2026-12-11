@@ -1470,6 +1470,34 @@ import * as Lg from './logros.js';
   // Una fila del formulario de servidores: calidad, idioma, nombre opcional y enlace
   const srvRow = s => `<div class="srow"><div class="srow-top"><select class="si" aria-label="Idioma"><option value="lat" ${s.i === 'lat' ? 'selected' : ''}>Latino (México)</option><option value="es" ${s.i === 'es' ? 'selected' : ''}>Castellano (España)</option>${s.i === 'en' ? `<option value="en" selected>English</option>` : ''}<option value="ensub" ${s.i === 'ensub' ? 'selected' : ''}>English (sub. español)</option><option value="fr" ${s.i === 'fr' ? 'selected' : ''}>Francés (sub. español)</option><option value="it" ${s.i === 'it' ? 'selected' : ''}>Italiano (sub. español)</option><option value="de" ${s.i === 'de' ? 'selected' : ''}>Alemán (sub. español)</option><option value="pl" ${s.i === 'pl' ? 'selected' : ''}>Polaco (sub. español)</option><option value="pt" ${s.i === 'pt' ? 'selected' : ''}>Portugués (sub. español)</option><option value="ja" ${s.i === 'ja' ? 'selected' : ''}>Japonés (sub. español)</option><option value="zh" ${s.i === 'zh' ? 'selected' : ''}>Chino (sub. español)</option><option value="th" ${s.i === 'th' ? 'selected' : ''}>Tailandés (sub. español)</option><option value="ko" ${s.i === 'ko' ? 'selected' : ''}>Coreano (sub. español)</option><option value="" ${!s.i ? 'selected' : ''}>Sin indicar</option></select><input class="sn" maxlength="30" placeholder="Nombre (opcional)" value="${esc(s.n || '')}"><button type="button" class="btn ghost sm srow-rm" aria-label="Quitar este servidor" title="Quitar">✕</button></div><input class="su" type="url" placeholder="Enlace del video (https)" value="${esc(s.u || '')}"><p class="muted sinfo"></p></div>`;
 
+  // Registro de errores de reproducción (solo administrador): lo escribe la app Android
+  async function erroresPage() {
+    document.title = 'Errores — Pelipe.online';
+    if (!Cloud.enabled) { app.innerHTML = needCloud(); return; }
+    if (!isAdmin()) { app.innerHTML = '<div class="wrap"><div class="notice"><h2>Solo administrador</h2><p>Inicia sesión con la cuenta de administrador.</p></div></div>'; return; }
+    loading();
+    let list = [];
+    try { list = await Cloud.listErrores(); } catch (e) { app.innerHTML = `<div class="wrap"><div class="notice"><h2>No se pudo leer</h2><p>${esc(e.code || e.message)}. Revisa que las reglas de Firestore incluyan la colección “errores”.</p></div></div>`; return; }
+    const cnt = {};
+    list.forEach(r => { const k = r.peli || '?'; cnt[k] = (cnt[k] || 0) + 1; });
+    const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    app.innerHTML = `<div class="wrap admin"><h1>Errores de reproducción (${list.length})</h1>
+      <p class="muted" style="max-width:70ch;margin:6px 0 16px">Los registra la app cuando un video no carga o se corta varias veces. “parada” = cortes de buffer; “error” = el video no pudo reproducirse.</p>
+      ${top.length ? `<section class="panel wide"><h2>Más frecuentes</h2>${top.map(([k, n]) => `<div>${esc(k)} <b>×${n}</b></div>`).join('')}</section>` : '<p class="muted">Sin errores registrados.</p>'}
+      ${list.length ? '<p><button class="btn ghost sm" id="errclr">Borrar todos</button></p>' : ''}
+      <section class="panel wide">${list.map(r => `<div class="rep">
+        <div><b>${esc(r.peli || '')}</b>${r.ep ? ' · ' + esc(r.ep) : ''} · <span class="chip">${esc(r.tipo || '')}</span></div>
+        <div class="muted" style="font-size:.82rem">${r.t ? esc(new Date(ms(r.t)).toLocaleString('es')) : ''} · minuto ${fmtT(r.pos || 0)} · ${esc(r.red || '')} · ${esc(r.equipo || '')} · app ${esc(r.ver || '')}</div>
+        ${r.detalle ? `<p style="font-size:.85rem">${esc(r.detalle)}</p>` : ''}
+      </div>`).join('')}</section></div>`;
+    const clr = document.getElementById('errclr');
+    if (clr) clr.onclick = async () => {
+      if (!confirm('¿Borrar todo el registro?')) return;
+      try { for (const r of list) await Cloud.deleteError(r.id); toast('Registro borrado.'); } catch (e) { toast('Error: ' + (e.code || e.message)); }
+      erroresPage();
+    };
+  }
+
   async function adminPage() {
     setNav('admin');
     if (!Cloud.enabled) { app.innerHTML = needCloud(); return; }
@@ -2028,6 +2056,7 @@ import * as Lg from './logros.js';
     [/^#\/favoritas/, favoritas],
     [/^#\/listas\/([^?]+)/, m => listaDetalle(m[1])],
     [/^#\/listas/, listas],
+    [/^#\/errores/, () => { erroresPage(); }],
     [/^#\/logros/, () => { document.title = 'Logros — Pelipe.online'; Lg.render(app); }],
     [/^#\/vincular/, vincularPage],
     [/^#\/admin/, adminPage],

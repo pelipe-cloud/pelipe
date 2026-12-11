@@ -114,6 +114,12 @@ export const Cloud = {
     const s = await fb.getDocs(email ? fb.query(col, fb.where('por', '==', email)) : col);
     return s.docs.map(d => ({ id: d.id, ...d.data() }));
   },
+  // Registro de errores de reproducción (la app escribe, solo el administrador lee)
+  async listErrores() {
+    const s = await fb.getDocs(fb.query(fb.collection(db, 'errores'), fb.orderBy('t', 'desc'), fb.limit(300)));
+    return s.docs.map(d => ({ id: d.id, ...d.data() }));
+  },
+  deleteError(id) { return fb.deleteDoc(fb.doc(db, 'errores', id)); },
   deleteReporte(id) { return fb.deleteDoc(fb.doc(db, 'reportes', id)); },
 
   // Borradores: solo los ve el administrador (y el editor dueño); la película pasa a "peliculas" al publicarse
