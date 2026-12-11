@@ -1,0 +1,148 @@
+package online.pelipe.tv;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.job.JobInfo;
+import android.app.job.JobParameters;
+import android.app.job.JobScheduler;
+import android.app.job.JobService;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+
+import org.json.JSONObject;
+
+import java.util.HashSet;
+import java.util.Set;
+
+/**
+ * Avisos de contenido nuevo en el celular (2.63). Cada ~6 horas revisa el catálogo y, si hay títulos que antes no estaban,
+ * muestra una notificación que abre la ficha. No usa Firebase Messaging: es una revisión periódica del propio teléfono,
+ * por eso el aviso puede tardar unas horas. La primera vez solo memoriza lo que ya existe (no avisa de todo el catálogo).
+ */
+public class Novedades extends JobService {
+    private static final int JOB_ID = 6301;
+
+    static void programar(Context c) {
+        try {
+            if (Build.VERSION.SDK_INT < 21 || c.getPackageManager().hasSystemFeature("android.software.leanback")) return; // solo celular
+            JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            if (js == null) return;
+            for (JobInfo ji : js.getAllPendingJobs()) if (ji.getId() == JOB_ID) return;
+            js.schedule(new JobInfo.Builder(JOB_ID, new ComponentName(c, Novedades.class))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPeriodic(6L * 3600L * 1000L)
+                    .setPersisted(true)
+                    .build());
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Android 13+: pide el permiso de notificaciones una sola vez (celular). */
+    static void pedirPermiso(android.app.Activity a) {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 && !a.getPackageManager().hasSystemFeature("android.software.leanback")
+                    && a.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    && !Repo.sp(a).getBoolean("notif_asked", false)) {
+                Repo.sp(a).edit().putBoolean("notif_asked", true).apply();
+                a.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 78);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Override
+    public boolean onStartJob(final JobParameters p) {
+        final Context app = getApplicationContext();
+        final boolean[] fin = {false};
+        final Runnable done = new Runnable() {
+            @Override
+            public void run() {
+                if (fin[0]) return;
+                fin[0] = true;
+                jobFinished(p, false);
+            }
+        };
+        try {
+            Repo.loadConfig(app, new Runnable() {
+                @Override
+                public void run() {
+                    Repo.load(app, true, new Repo.Listener() {
+                        @Override
+                        public void onData() {
+                            revisar(app);
+                        }
+
+                        @Override
+                        public void onError(String msg) {
+                            done.run();
+                        }
+                    });
+                }
+            });
+        } catch (Throwable e) {
+            done.run();
+        }
+        Repo.MAIN.postDelayed(done, 25000);
+        return true;
+    }
+
+    @Override
+    public boolean onStopJob(JobParameters p) {
+        return true;
+    }
+
+    private static synchronized void revisar(Context c) {
+        try {
+            Set<String> now = new HashSet<String>();
+            JSONObject primero = null;
+            int nuevos = 0;
+            String saved = Repo.sp(c).getString("nov_ids", "");
+            Set<String> antes = new HashSet<String>();
+            for (String s : saved.split(",")) if (!s.isEmpty()) antes.add(s);
+            for (JSONObject o : Repo.all) {
+                String id = Repo.id(o);
+                if (id == null || id.isEmpty()) continue;
+                now.add(id);
+                if (!saved.isEmpty() && !antes.contains(id)) {
+                    nuevos++;
+                    if (primero == null) primero = o;
+                }
+            }
+            if (now.isEmpty()) return; // catálogo aún no cargado: no tocar lo guardado
+            StringBuilder sb = new StringBuilder();
+            for (String s : now) {
+                if (sb.length() > 0) sb.append(',');
+                sb.append(s);
+            }
+            Repo.sp(c).edit().putString("nov_ids", sb.toString()).apply();
+            if (primero != null && nuevos > 0) avisar(c, primero, nuevos);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Aviso instantáneo desde FCM: o trae solo id y titulo (no depende del catálogo cargado). */
+    static void avisarPush(Context c, JSONObject o) {
+        avisar(c, o, 1);
+    }
+
+    private static void avisar(Context c, JSONObject o, int n) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        String ch = "novedades";
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(ch, "Novedades", NotificationManager.IMPORTANCE_DEFAULT));
+        Intent open = new Intent(c, MainActivity.class).setAction("online.pelipe.tv.OPEN").putExtra("open_id", o.optString("id").isEmpty() ? Repo.id(o) : o.optString("id"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        int fl = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE : PendingIntent.FLAG_UPDATE_CURRENT;
+        PendingIntent pi = PendingIntent.getActivity(c, 6302, open, fl);
+        String t = o.has("titulo") ? o.optString("titulo") : Repo.titulo(o);
+        String texto = n == 1 ? t : t + " y " + (n - 1) + " más";
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, ch) : new Notification.Builder(c);
+        b.setSmallIcon(android.R.drawable.ic_media_play).setContentTitle("Nuevo en Pelipe").setContentText(texto)
+                .setContentIntent(pi).setAutoCancel(true);
+        nm.notify(6301, b.build());
+    }
+}

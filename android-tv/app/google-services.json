@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "103433714506",
+    "project_id": "pelipe-m",
+    "storage_bucket": "pelipe-m.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:103433714506:android:413cd402f177117669dfb3",
+        "android_client_info": {
+          "package_name": "online.pelipe.tv"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "103433714506-rmu2n32ogo4pmjdrmaeakbp5upg3t4ju.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCdv4sUvfnBHKLzfWEFbDeDD_ZBruWZI5Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "103433714506-rmu2n32ogo4pmjdrmaeakbp5upg3t4ju.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
