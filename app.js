@@ -135,8 +135,11 @@ import * as Lg from './logros.js';
   function renderAcct() {
     document.getElementById('navadmin').hidden = !canPublish();
     if (!Cloud.enabled) { acct.innerHTML = ''; return; }
+    const pf = Lg.perfil();
+    const nom = esc(pf.apodo || (user ? (user.displayName || user.email || '').split(/[\s@]/)[0] : ''));
+    const foto = user && user.photoURL ? `<img class="avatar" src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : '';
     acct.innerHTML = user
-      ? `${user.photoURL ? `<img class="avatar" src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="uname">${esc((user.displayName || user.email || '').split(' ')[0])}</span><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><a class="btn ghost sm" href="#/vincular" data-ic="👤" title="Tu cuenta: vincular la App o la TV" aria-label="Vincular App/TV"><span class="lbl">Vincular App/TV</span></a><button class="btn ghost sm logout" data-ic="🚪" aria-label="Salir"><span class="lbl">Salir</span></button>`
+      ? `${pf.avatar ? Lg.avatarHtml(32) : foto}<span class="uname">${nom}${pf.titulo ? `<small class="utitle">${esc(pf.titulo)}</small>` : ''}</span><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><a class="btn ghost sm" href="#/vincular" data-ic="👤" title="Tu cuenta: vincular la App o la TV" aria-label="Vincular App/TV"><span class="lbl">Vincular App/TV</span></a><button class="btn ghost sm logout" data-ic="🚪" aria-label="Salir"><span class="lbl">Salir</span></button>`
       : `<a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><span class="loginstack"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button><button class="btn ghost sm maillogin" type="button">✉ Con correo</button></span>`;
   }
   function note() {
@@ -520,7 +523,7 @@ import * as Lg from './logros.js';
     let AV = AV0, fin = 0, marcado = false; // AV = duración de la cuenta, fin = segundo en que termina la cuenta
     let box = null, cancelado = false, ido = false;
     const quitar = () => { if (box) { box.remove(); box = null; } };
-    const ir = () => { if (ido) return; ido = true; quitar(); autoplayNext = true; opts.goNext(); };
+    const ir = () => { if (ido) return; if (window.__pelipeStop && window.__pelipeStop()) { ido = true; quitar(); return; } /* temporizador «al terminar el episodio» */ ido = true; quitar(); autoplayNext = true; opts.goNext(); };
     const mostrar = () => {
       box = document.createElement('div');
       box.className = 'pnext';
@@ -2060,7 +2063,7 @@ import * as Lg from './logros.js';
     [/^#\/listas\/([^?]+)/, m => listaDetalle(m[1])],
     [/^#\/listas/, listas],
     [/^#\/errores/, () => { erroresPage(); }],
-    [/^#\/logros/, () => { document.title = 'Logros — Pelipe.online'; Lg.render(app); }],
+    [/^#\/logros/, () => { document.title = 'Logros — Pelipe.online'; Lg.render(app, { nombre: user ? (user.displayName || user.email || '').split(/[\s@]/)[0] : '', logged: !!user }); }],
     [/^#\/vincular/, vincularPage],
     [/^#\/admin/, adminPage],
   ];
@@ -2212,8 +2215,9 @@ import * as Lg from './logros.js';
     document.addEventListener('visibilitychange', async () => {
       if (document.visibilityState !== 'visible' || !user || saveTimer || !cloudReady || Date.now() - lastPull < 10000) return;
       lastPull = Date.now();
-      try { const doc = await Cloud.load(user.uid); data = normalize(doc); Lg.mergeCloud(doc && doc.logros); if (/^#\/(favoritas|listas)/.test(location.hash) || /^(#\/?)?$/.test(location.hash)) route(); } catch { }
+      try { const doc = await Cloud.load(user.uid); data = normalize(doc); Lg.mergeCloud(doc && doc.logros); Lg.mergePerfil(doc); if (/^#\/(favoritas|listas)/.test(location.hash) || /^(#\/?)?$/.test(location.hash)) route(); } catch { }
     });
+    Lg.onPerfil(() => { if (Cloud.enabled) renderAcct(); }); // apodo / animalito / título cambiaron: se repinta la cabecera
     Cloud.onUser(async raw => {
       const first = !started;
       startPresence(); // ya se conoce el estado de la sesión: evita crear una cuenta anónima encima de una de Google
@@ -2228,7 +2232,7 @@ import * as Lg from './logros.js';
         try {
           const doc = await Cloud.load(u.uid);
           data = normalize(doc);
-          Lg.mergeCloud(doc && doc.logros);
+          Lg.mergeCloud(doc && doc.logros); Lg.mergePerfil(doc);
         } catch (err) {
           cloudReady = false;
           data = blank();
@@ -2244,6 +2248,7 @@ import * as Lg from './logros.js';
         data = readLocal();
       }
       Lg.setSync(u ? o => Cloud.saveLogros(u.uid, o) : null);
+      Lg.setPerfilSync(u ? p => Cloud.savePerfil(u.uid, p) : null);
       editor = false;
       if (u && u.email && !isAdmin()) {
         try { editor = await Cloud.isEditor(u.email.toLowerCase()); } catch (err) { editor = false; }

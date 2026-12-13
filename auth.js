@@ -94,6 +94,8 @@ export const Cloud = {
   save(uid, data) { return fb.setDoc(fb.doc(db, 'users', uid), data, { merge: true }); },
   // Logros: cada equipo escribe solo su parte en logros.dev.<equipo>; días y medallas se unen
   saveLogros(uid, logros) { return fb.setDoc(fb.doc(db, 'users', uid), { logros }, { merge: true }); },
+  // Perfil (apodo, animalito y título): mismos campos que la app/TV (users/{uid}.apodo / avatar / titulo)
+  savePerfil(uid, p) { return fb.setDoc(fb.doc(db, 'users', uid), { apodo: p.apodo || '', avatar: p.avatar || '', titulo: p.titulo || '' }, { merge: true }); },
 
   // Catálogo propio (colección "peliculas": lectura pública, escritura solo administradores)
   async listPeliculas() {

@@ -864,3 +864,57 @@ a:focus-visible,button:focus-visible,.card:focus-visible,select:focus-visible{ou
 
 /* enlaces, etiquetas y numeros */
 .link,.sug-all,.sel-ok,.pnext-t .pn-s,.el-h,.ep b,.el-c .el-ph,.el-ph{color:var(--sec)}
+
+/* ===== Reproductor: chips de velocidad (1x) y temporizador, abajo a la derecha sobre la barra (como en la app) ===== */
+.popts{position:absolute;right:14px;bottom:86px;z-index:5;display:flex;gap:8px;opacity:0;pointer-events:none;transition:opacity .2s}
+.player.act .popts,.player.paused .popts,.player.scrub .popts,.player.pmo .popts,.popts:has(:focus-visible){opacity:1;pointer-events:auto}
+.player.pmo .pbarc{opacity:1;pointer-events:auto}
+.popt{padding:5px 12px;border-radius:999px;background:rgba(11,11,16,.62);border:1px solid rgba(255,255,255,.32);color:#fff;font-size:.8rem;font-weight:800;line-height:1.2;white-space:nowrap;backdrop-filter:blur(3px)}
+.popt.on{border-color:var(--sec);color:var(--sec)}
+.popt:hover,.popt:focus-visible{background:#fff;color:#14141c;border-color:#fff;outline:0}
+.pmenu{position:absolute;right:14px;bottom:126px;z-index:6;min-width:190px;padding:6px;border-radius:12px;background:rgba(18,18,26,.97);border:1px solid rgba(255,255,255,.18);box-shadow:0 12px 32px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:2px}
+.pmenu[hidden]{display:none}
+.pmi{padding:8px 12px;border-radius:8px;background:none;color:#fff;text-align:left;font-size:.88rem}
+.pmi:hover,.pmi:focus-visible{background:rgba(255,255,255,.14);outline:0}
+.pmi.on{color:var(--sec);font-weight:800}
+.pmi.on::before{content:'✓ '}
+.pavis{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);z-index:7;padding:8px 16px;border-radius:999px;background:rgba(11,11,16,.82);color:#fff;font-weight:700;font-size:.92rem;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s}
+.pavis.on{opacity:1}
+html.pfs-on .player .popts{right:30px;bottom:112px}
+html.pfs-on .player .pmenu{right:30px;bottom:154px}
+html.pfs-on .player .popt{font-size:.95rem;padding:7px 16px}
+@media (pointer:coarse),(max-width:720px){
+  .popts{bottom:80px;right:10px}
+  .pmenu{bottom:120px;right:10px}
+}
+
+/* ===== Perfil y premios de logros ===== */
+.avemo{--px:32px;display:inline-grid;place-items:center;width:var(--px);height:var(--px);border-radius:50%;font-size:calc(var(--px) * .62);line-height:1;background:var(--bg3);flex:none;box-shadow:0 0 0 2px var(--mc,transparent)}
+.uname{line-height:1.15}
+.uname .utitle{display:block;color:#ffd08a;font-size:.68rem}
+.lg-prof{display:flex;align-items:center;gap:14px;padding:12px 16px;margin-bottom:14px;border-radius:14px;background:#1d1d28;border:1px solid #2a2a38}
+.lg-prof .avemo{box-shadow:0 0 0 3px var(--mc,#2a2a38)}
+.lg-who{flex:1;min-width:0;display:flex;flex-direction:column}
+.lg-who b{font-size:1.15rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-who small{color:#ffd08a}
+.lg-who small.muted{color:var(--mute)}
+.lg-sync{text-align:center;font-size:.85rem;margin:-6px 0 12px}
+.lgp-ov{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:14px}
+.lgp-box{width:min(640px,100%);max-height:88vh;overflow:auto;padding:18px 20px;border-radius:18px;background:var(--bg2);border:1px solid rgba(255,179,71,.35);position:relative}
+.lgp-box h2{margin-bottom:2px}
+.lgp-box h3{margin:16px 0 6px;font-size:.95rem;color:#ffd08a}
+.lgp-info{font-size:.82rem;margin:2px 0 6px}
+.lgp-nick{display:flex;align-items:center;gap:10px;font-weight:700;margin-top:10px}
+.lgp-nick input{flex:1;padding:8px 12px;border-radius:10px;background:var(--bg3);border:1px solid var(--line);color:var(--tx);font:inherit}
+.lgp-nick input:focus{border-color:var(--sec);outline:0}
+.lgp-tit,.lgp-av{display:flex;flex-wrap:wrap;gap:8px}
+.lgp-c{padding:7px 12px;border-radius:12px;background:var(--bg3);border:1px solid var(--line);color:var(--tx);font-size:.85rem}
+.lgp-c:hover,.lgp-c:focus-visible{border-color:var(--sec);outline:0}
+.lgp-c.sel{background:rgba(255,122,24,.2);border-color:var(--acc);color:#fff;font-weight:800}
+.lgp-a{width:46px;height:46px;padding:0;font-size:1.5rem;display:grid;place-items:center}
+.lgp-a.lock{opacity:.6}
+.lgp-foot{display:flex;justify-content:center;margin-top:16px}
+.lgp-msg{position:sticky;bottom:0;margin-top:10px;padding:8px 14px;border-radius:10px;background:#111;border:1px solid #ff8a2b;text-align:center;font-size:.88rem;opacity:0;transition:opacity .2s}
+.lgp-msg.on{opacity:1}
+html.lgp-open{overflow:hidden}
+.lg-detail{padding:10px 14px;border-radius:12px;background:#17327a;border:1px solid #5b8cff;color:#fff;font-weight:700}

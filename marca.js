@@ -67,6 +67,77 @@
       if (now - lastTap < 320 && Math.abs(e.clientX - lastX) < 60 && (x < 0.35 || x > 0.65)) { saltar(v, x < 0.5 ? -10 : 10); lastTap = 0; } else { lastTap = now; lastX = e.clientX; }
     });
     controles(p, v); // barra propia con vista previa (miniaturas) al adelantar o atrasar
+    opciones(p, v);  // chips de velocidad (1x) y temporizador (Apagar), abajo a la derecha
+  }
+
+  /* ===== Velocidad (1x) y temporizador de apagado: dos chips abajo a la derecha, justo encima de la barra (igual que en la app).
+     Salen y se van junto con los controles. El temporizador es de toda la página: sigue contando al cambiar de episodio. ===== */
+  const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+  const fmtR = r => String(r) + 'x';
+  const SLP = [[0, 'Desactivado'], [-1, 'Al terminar el episodio'], [15, '15 minutos'], [30, '30 minutos'], [45, '45 minutos'], [60, '1 hora']];
+  const sl = { end: 0, fin: false, t: null, w: null, iv: null };
+  const slLabel = () => sl.fin ? '⏱ Fin del ep.' : sl.end ? '⏱ ' + Math.max(1, Math.ceil((sl.end - Date.now()) / 60000)) + ' min' : '⏱ Apagar';
+  const slPaint = () => document.querySelectorAll('.pslp').forEach(b => { b.textContent = slLabel(); b.classList.toggle('on', !!(sl.fin || sl.end)); });
+  const avisoP = txt => document.querySelectorAll('.player').forEach(pl => {
+    if (!pl.querySelector('video')) return;
+    let a = pl.querySelector('.pavis');
+    if (!a) { a = document.createElement('div'); a.className = 'pavis'; pl.appendChild(a); }
+    a.textContent = txt; a.classList.add('on');
+    clearTimeout(a._t); a._t = setTimeout(() => a.classList.remove('on'), 5000);
+  });
+  const slClear = () => { clearTimeout(sl.t); clearTimeout(sl.w); clearInterval(sl.iv); sl.t = sl.w = sl.iv = null; sl.end = 0; sl.fin = false; };
+  const dormir = () => {
+    slClear(); slPaint();
+    document.querySelectorAll('video').forEach(x => { try { x.pause(); } catch (_) { } });
+    avisoP('😴 Temporizador: video en pausa');
+  };
+  // El siguiente episodio automático lo consulta: si el temporizador era «al terminar el episodio», se queda en pausa
+  window.__pelipeStop = () => { if (!sl.fin) return false; dormir(); return true; };
+  const slSet = m => {
+    slClear();
+    if (m === -1) { sl.fin = true; avisoP('⏱ Se apagará al terminar este episodio'); }
+    else if (m > 0) {
+      sl.end = Date.now() + m * 60000;
+      sl.t = setTimeout(dormir, m * 60000);
+      if (m > 1) sl.w = setTimeout(() => avisoP('😴 Se apagará en 1 minuto'), m * 60000 - 60000);
+      sl.iv = setInterval(slPaint, 20000);
+      avisoP('⏱ Se apagará en ' + m + ' min');
+    }
+    slPaint();
+  };
+  function opciones(p, v) {
+    if (p.querySelector('.popts')) return;
+    const o = document.createElement('div');
+    o.className = 'popts';
+    o.innerHTML = '<button type="button" class="popt pvel" aria-haspopup="true" aria-label="Velocidad de reproducción"></button><button type="button" class="popt pslp" aria-haspopup="true" aria-label="Temporizador de apagado"></button>';
+    p.appendChild(o);
+    const m = document.createElement('div');
+    m.className = 'pmenu'; m.hidden = true;
+    p.appendChild(m);
+    const bv = o.querySelector('.pvel'), bs = o.querySelector('.pslp');
+    let rate = 1;
+    try { rate = Number(localStorage.getItem('pelipe:rate')) || 1; } catch (_) { }
+    if (!RATES.includes(rate)) rate = 1;
+    const apply = () => { try { v.defaultPlaybackRate = rate; v.playbackRate = rate; } catch (_) { } bv.textContent = fmtR(rate); bv.classList.toggle('on', rate !== 1); };
+    ['loadedmetadata', 'play'].forEach(ev => v.addEventListener(ev, () => { if (v.playbackRate !== rate) { try { v.playbackRate = rate; } catch (_) { } } }));
+    apply();
+    bs.textContent = slLabel(); bs.classList.toggle('on', !!(sl.fin || sl.end));
+    // al llegar al final con «Fin del episodio» (películas / último episodio) se limpia el temporizador
+    v.addEventListener('ended', () => setTimeout(() => { if (sl.fin) dormir(); }, 80));
+    const cerrar = () => { m.hidden = true; m.dataset.k = ''; p.classList.remove('pmo'); };
+    const abrir = (k, items, cur, pick) => {
+      if (!m.hidden && m.dataset.k === k) { cerrar(); return; }
+      m.dataset.k = k;
+      m.className = 'pmenu pm-' + k;
+      m.innerHTML = items.map((it, i) => '<button type="button" class="pmi' + (it[0] === cur ? ' on' : '') + '" data-i="' + i + '">' + it[1] + '</button>').join('');
+      m.hidden = false; p.classList.add('pmo');
+      m.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; e.stopPropagation(); pick(items[Number(b.dataset.i)][0]); cerrar(); };
+      const f = m.querySelector('.on') || m.querySelector('.pmi'); if (f) f.focus({ preventScroll: true });
+    };
+    bv.addEventListener('click', e => { e.stopPropagation(); abrir('vel', RATES.map(r => [r, r === 1 ? '1x (normal)' : fmtR(r)]), rate, r => { rate = r; apply(); try { localStorage.setItem('pelipe:rate', String(r)); } catch (_) { } }); });
+    bs.addEventListener('click', e => { e.stopPropagation(); abrir('slp', SLP, sl.fin ? -1 : sl.end ? -99 : 0, slSet); });
+    p.addEventListener('pointerdown', e => { if (!m.hidden && !e.target.closest('.pmenu,.popts')) cerrar(); });
+    p.addEventListener('keydown', e => { if (e.key === 'Escape' && !m.hidden) { e.stopPropagation(); cerrar(); (m.dataset.k === 'slp' ? bs : bv).focus(); } }, true);
   }
   // Mueve el video `d` segundos y muestra el aviso ⏪ 10 s / 10 s ⏩
   function saltar(v, d) {

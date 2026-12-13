@@ -1,6 +1,6 @@
 // Logros por visualización (web): suma el tiempo realmente reproducido, sube de nivel y desbloquea medallas.
 // Mismas reglas, niveles y medallas que la app. Los datos se guardan en este navegador (localStorage "pelipe:logros").
-// Para sincronizar con la cuenta están listos cloudOut() y mergeCloud() (mismo formato que la app: users/{uid}.logros).
+// Se sincroniza con la cuenta: cloudOut() y mergeCloud() (users/{uid}.logros) y el perfil con apodo / avatar / titulo (mismos campos que la app).
 const KEY = 'pelipe:logros';
 const LV_H = [0, 1, 3, 6, 12, 25, 50, 100, 175, 250, 400, 600];
 const LV_N = ['Espectador', 'Curioso', 'Aficionado', 'Habitual', 'Fanático', 'Cinéfilo', 'Maratonista', 'Veterano', 'Leyenda', 'Maestro', 'Titán', 'Inmortal'];
@@ -8,23 +8,45 @@ const LV_N = ['Espectador', 'Curioso', 'Aficionado', 'Habitual', 'Fanático', 'C
 export const DEFS = [
   ['h1', '🎟', 'Primera función', 'Ve 1 hora en total', 'h', 1],
   ['h10', '🍿', 'Diez horas', 'Ve 10 horas en total', 'h', 10],
+  ['h25', '🎯', 'Veinticinco horas', 'Ve 25 horas en total', 'h', 25],
   ['h50', '📺', 'Media centena', 'Ve 50 horas en total', 'h', 50],
   ['h100', '🕓', '100 horas', 'Ve 100 horas en total', 'h', 100],
   ['h250', '⭐', '250 horas', 'Ve 250 horas en total', 'h', 250],
   ['h500', '👑', '500 horas', 'Ve 500 horas en total', 'h', 500],
+  ['h750', '🚀', '750 horas', 'Ve 750 horas en total', 'h', 750],
+  ['h1000', '💎', 'Mil horas', 'Ve 1000 horas en total', 'h', 1000],
   ['s3', '🔥', 'Racha de 3', 'Ve al menos 10 min durante 3 días seguidos', 's', 3],
   ['s7', '🔥', 'Racha de 7', 'Ve al menos 10 min durante 7 días seguidos', 's', 7],
+  ['s14', '⚡', 'Racha de 14', 'Ve al menos 10 min durante 14 días seguidos', 's', 14],
   ['s30', '🌋', 'Racha de 30', 'Ve al menos 10 min durante 30 días seguidos', 's', 30],
+  ['s60', '🌟', 'Racha de 60', 'Ve al menos 10 min durante 60 días seguidos', 's', 60],
+  ['s100', '💯', 'Racha de 100', 'Ve al menos 10 min durante 100 días seguidos', 's', 100],
+  ['s365', '🌍', 'Un año seguido', 'Ve al menos 10 min durante 365 días seguidos', 's', 365],
   ['n10', '🌙', 'Noctámbulo', 'Ve 10 min pasada la 1 a. m.', 'n', 10],
+  ['n60', '🦉', 'Búho', 'Ve 60 min en total pasada la 1 a. m.', 'n', 60],
   ['e10', '🌅', 'Madrugador', 'Ve 10 min entre las 5 y las 7 a. m.', 'e', 10],
+  ['e60', '🐓', 'Gallo', 'Ve 60 min en total entre las 5 y las 7 a. m.', 'e', 60],
+  ['d3', '🍕', 'Tarde de sofá', 'Ve 3 horas en un solo día', 'd', 3],
   ['d6', '🛋', 'Maratón', 'Ve 6 horas en un solo día', 'd', 6],
+  ['d10', '🛌', 'Maratón extremo', 'Ve 10 horas en un solo día', 'd', 10],
   ['m1', '🎬', 'Primera película', 'Termina 1 película', 'm', 1],
+  ['m5', '🎥', 'Cinco películas', 'Termina 5 películas', 'm', 5],
   ['m10', '🎞', 'Diez películas', 'Termina 10 películas', 'm', 10],
+  ['m25', '📽', 'Veinticinco películas', 'Termina 25 películas', 'm', 25],
   ['m50', '🏆', 'Cincuenta películas', 'Termina 50 películas', 'm', 50],
+  ['m100', '🎖', 'Cien películas', 'Termina 100 películas', 'm', 100],
+  ['m200', '🏛', 'Doscientas películas', 'Termina 200 películas', 'm', 200],
   ['p10', '📼', 'Diez episodios', 'Termina 10 episodios', 'p', 10],
+  ['p25', '💿', 'Veinticinco episodios', 'Termina 25 episodios', 'p', 25],
   ['p50', '📚', 'Cincuenta episodios', 'Termina 50 episodios', 'p', 50],
+  ['p100', '📀', 'Cien episodios', 'Termina 100 episodios', 'p', 100],
   ['p200', '🗂', 'Doscientos episodios', 'Termina 200 episodios', 'p', 200],
-  ['c1', '✅', 'Serie completa', 'Termina una serie hasta su último episodio (se cuenta desde la app)', 'c', 1],
+  ['p500', '🏅', 'Quinientos episodios', 'Termina 500 episodios', 'p', 500],
+  ['p1000', '🥇', 'Mil episodios', 'Termina 1000 episodios', 'p', 1000],
+  ['c1', '✅', 'Serie completa', 'Termina una serie hasta su último episodio', 'c', 1],
+  ['c3', '🎓', 'Tres series completas', 'Termina 3 series hasta su último episodio', 'c', 3],
+  ['c10', '🌠', 'Diez series completas', 'Termina 10 series hasta su último episodio', 'c', 10],
+  ['c25', '🪐', 'Veinticinco series', 'Termina 25 series hasta su último episodio', 'c', 25],
 ];
 const SUM = ['ms', 'nightMs', 'earlyMs', 'mv', 'ep', 'sd'];
 const DEV = 'web';
@@ -73,21 +95,52 @@ function schedule() {
 // fn(obj) guarda obj en users/{uid}.logros; null al cerrar sesión. Si falla (reglas de Firestore), los logros siguen guardados en el navegador.
 export function setSync(fn) { syncFn = fn; if (fn) schedule(); else clearTimeout(syncT); }
 
+/* ---------- confeti ---------- */
+export function confeti() {
+  try {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const c = document.createElement('canvas');
+    c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;z-index:10001;pointer-events:none';
+    c.width = innerWidth; c.height = innerHeight;
+    document.body.appendChild(c);
+    const g = c.getContext('2d'), col = ['#ff5a36', '#ffb347', '#2ec4b6', '#ffffff', '#c77dff', '#ffd08a'];
+    const ps = Array.from({ length: 150 }, () => ({
+      x: c.width * (0.15 + Math.random() * 0.7), y: -20 - Math.random() * c.height * 0.4,
+      vx: (Math.random() - 0.5) * 5, vy: 2 + Math.random() * 5, w: 6 + Math.random() * 7, h: 4 + Math.random() * 6,
+      r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: col[Math.floor(Math.random() * col.length)]
+    }));
+    const t0 = performance.now();
+    (function f(t) {
+      const k = t - t0;
+      g.clearRect(0, 0, c.width, c.height);
+      g.globalAlpha = Math.max(0, Math.min(1, (3400 - k) / 800));
+      for (const p of ps) {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.r += p.vr;
+        g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.restore();
+      }
+      if (k < 3400) requestAnimationFrame(f); else c.remove();
+    })(t0);
+  } catch { }
+}
+
 /* ---------- aviso ---------- */
 let toastQ = [], toastOn = false;
-function showToast(d) {
-  toastQ.push(d);
+function showToast(d, head) {
+  toastQ.push([d, head || 'LOGRO DESBLOQUEADO']);
   if (toastOn) return;
   toastOn = true;
   const next = () => {
-    const x = toastQ.shift();
-    if (!x) { toastOn = false; return; }
+    const q = toastQ.shift();
+    if (!q) { toastOn = false; return; }
+    const x = q[0];
     let el = document.getElementById('lgtoast');
     if (!el) { el = document.createElement('div'); el.id = 'lgtoast'; document.body.appendChild(el); }
-    el.innerHTML = `<small>LOGRO DESBLOQUEADO</small><b></b><span></span>`;
+    el.innerHTML = `<small></small><b></b><span></span>`;
+    el.querySelector('small').textContent = q[1];
     el.querySelector('b').textContent = x[1] + '  ' + x[2];
     el.querySelector('span').textContent = x[3];
     el.classList.add('show');
+    confeti();
     setTimeout(() => { el.classList.remove('show'); setTimeout(next, 400); }, 5000);
   };
   next();
@@ -111,7 +164,7 @@ function add(ms) {
   }
   const n = check(s);
   store(s);
-  n.forEach(showToast);
+  n.forEach(d => showToast(d));
   schedule();
 }
 
@@ -124,7 +177,7 @@ function finished(key, serie) {
   if (serie) s.ep = (Number(s.ep) || 0) + 1; else s.mv = (Number(s.mv) || 0) + 1;
   const n = check(s);
   store(s);
-  n.forEach(showToast);
+  n.forEach(d => showToast(d));
   schedule();
 }
 
@@ -167,21 +220,23 @@ export function mergeCloud(c) {
   for (const [k, t] of Object.entries(c.un || {})) if (!s.un[k] || (t && t < s.un[k])) s.un[k] = t;
   const n = check(s);
   store(s);
-  n.forEach(showToast);
+  // las medallas que ya se ganaron en la app/TV se marcan sin aviso ni confeti
   schedule();
 }
+
 
 /* ---------- datos para mostrar ---------- */
 const fmtH = h => h < 1 ? Math.round(h * 60) + ' min' : (h < 10 ? h.toFixed(1) : String(Math.round(h))) + ' h';
 const fmtVal = (t, v) => (t === 'h' || t === 'd') ? fmtH(v) : (t === 'n' || t === 'e') ? Math.round(v) + ' min' : t === 's' ? Math.round(v) + ' días' : String(Math.round(v));
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const levelIdx = () => { const h = sum(load(), 'ms') / 3600000; let lv = 0; LV_H.forEach((x, i) => { if (h >= x) lv = i; }); return lv; };
+const has = id => !!(load().un || {})[id];
 
 export function resumen() {
   flush();
   const s = load();
   const h = sum(s, 'ms') / 3600000;
-  let lv = 0;
-  LV_H.forEach((x, i) => { if (h >= x) lv = i; });
+  const lv = levelIdx();
   const max = lv >= LV_H.length - 1;
   return {
     nivel: lv + 1, nombre: LV_N[lv], horas: h,
@@ -191,10 +246,140 @@ export function resumen() {
   };
 }
 
-export function render(box) {
+/* ---------- perfil: apodo, animalito y título (premios de los logros) ---------- */
+const KEYP = 'pelipe:perfil';
+const AV = ["🦊", "🐼", "🐨", "🦁", "🐯", "🐸", "🐵", "🐙", "🦄", "🐧", "🐢", "🦉", "🐬", "🦖", "🐰", "🐻", "🦋", "🐳", "🦔", "🐲", "🐶", "🐱", "🐭", "🐹", "🐮", "🐷", "🐔", "🐦", "🐤", "🦆", "🦅", "🦇", "🐺", "🐗", "🐴", "🐝", "🐌", "🐞", "🐜", "🐍", "🦎", "🦕", "🦑", "🦐", "🦀", "🐡", "🐠", "🐟", "🐋", "🦈", "🐊", "🐅", "🐆", "🦓", "🦍", "🐘", "🦛", "🦏", "🐪", "🐫", "🦒", "🦘", "🐃", "🐂", "🐄", "🐎", "🐖", "🐏", "🐑", "🦙", "🐐", "🦌", "🐕", "🐈", "🦃", "🦚", "🦜", "🦢", "🦩", "🐇", "🦝", "🦨", "🦡", "🦫", "🦦", "🦥", "🐁", "🐀", "🦭", "🪲", "🦂", "🦗", "🪱", "🦟"];
+// Animalitos que solo se consiguen con un logro: [emoji, id del logro]
+const EXC = [['🐿', 's7'], ['🪼', 'n60'], ['🪿', 'e60'], ['🦬', 'm50'], ['🦧', 'p200'], ['🦤', 'c3'], ['🦣', 'h250'], ['🐉', 'h1000']];
+const nameOf = id => (DEFS.find(d => d[0] === id) || [])[2] || id;
+const loadP = () => { try { return JSON.parse(localStorage.getItem(KEYP)) || {}; } catch { return {}; } };
+const storeP = p => { try { localStorage.setItem(KEYP, JSON.stringify(p)); } catch { } };
+const FIELDS = ['apodo', 'avatar', 'titulo'];
+let perfilFn = null, perfilT = null;
+const listeners = [];
+export const onPerfil = fn => { listeners.push(fn); };
+const emit = () => listeners.forEach(f => { try { f(); } catch { } });
+function schedP() {
+  if (!perfilFn) return;
+  clearTimeout(perfilT);
+  perfilT = setTimeout(async () => {
+    const p = loadP();
+    if (!p.dirty) return;
+    const sent = { apodo: p.apodo || '', avatar: p.avatar || '', titulo: p.titulo || '' };
+    try {
+      await perfilFn(sent);
+      const q = loadP();
+      if (FIELDS.every(k => (q[k] || '') === sent[k])) { q.dirty = false; storeP(q); } // si cambió mientras se subía, sigue pendiente
+      else schedP();
+    } catch { /* sin permiso o sin red: se queda en este navegador y se reintenta en la próxima carga */ }
+  }, 1500);
+}
+// fn({apodo, avatar, titulo}) guarda esos campos en users/{uid}; null al cerrar sesión
+export function setPerfilSync(fn) { perfilFn = fn; if (fn && loadP().dirty) schedP(); else clearTimeout(perfilT); }
+// Al traer la cuenta: se adoptan el apodo, animalito y título de la nube (los que puso la app o la TV), salvo cambios locales sin subir
+export function mergePerfil(doc) {
+  if (!doc || typeof doc !== 'object') return;
+  const p = loadP();
+  if (p.dirty) { schedP(); return; }
+  let ch = false;
+  for (const k of FIELDS) if (typeof doc[k] === 'string' && doc[k] !== (p[k] || '')) { p[k] = doc[k]; ch = true; }
+  if (ch) { storeP(p); emit(); }
+}
+const marcoDe = lv => lv >= 11 ? ['#c77dff', 'Marco violeta'] : lv >= 9 ? ['#2ec4b6', 'Marco turquesa'] : lv >= 7 ? ['#ffc83d', 'Marco oro'] : lv >= 5 ? ['#c0c8d4', 'Marco plata'] : lv >= 3 ? ['#cd7f32', 'Marco bronce'] : ['', ''];
+export function titulos() {
+  const out = [];
+  for (let i = 1; i <= levelIdx(); i++) out.push(LV_N[i]);
+  const un = load().un || {};
+  for (const d of DEFS) if (un[d[0]] && !out.includes(d[2])) out.push(d[2]);
+  return out;
+}
+export function perfil() {
+  const p = loadP(), lv = levelIdx(), m = marcoDe(lv);
+  return { apodo: p.apodo || '', avatar: p.avatar || '', titulo: p.titulo || '', marco: m[0], marcoNombre: m[1], nivel: lv + 1 };
+}
+function setPerfil(cambios) {
+  const p = loadP();
+  for (const k of FIELDS) if (k in cambios) p[k] = String(cambios[k] || '');
+  p.dirty = true;
+  storeP(p);
+  emit();
+  schedP();
+}
+// Emoji del animalito con su marco de color (para la cabecera y el perfil)
+export function avatarHtml(px) {
+  const q = perfil();
+  if (!q.avatar) return '';
+  return `<span class="avemo" style="--px:${px || 30}px${q.marco ? ';--mc:' + q.marco : ''}" title="${esc(q.marcoNombre)}">${esc(q.avatar)}</span>`;
+}
+
+// Al abrir Logros: si subiste de nivel desde la última vez, confeti y aviso
+function avisarNivel() {
+  const lv = levelIdx();
+  let seen = -1;
+  try { const v = localStorage.getItem('pelipe:lv_seen'); seen = v == null ? -1 : Number(v); localStorage.setItem('pelipe:lv_seen', String(lv)); } catch { }
+  if (seen >= 0 && lv > seen) showToast(['', '🎉', `¡Subiste al nivel ${lv + 1}!`, LV_N[lv]], 'NUEVO NIVEL');
+}
+
+/* ---------- ventana «Personalizar» ---------- */
+function personalizar(nombre, alCerrar) {
+  document.getElementById('lgpers')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'lgpers'; ov.className = 'lgp-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Personalizar');
+  const box = document.createElement('div');
+  box.className = 'lgp-box';
+  ov.appendChild(box);
+  const aviso = t => {
+    let a = box.querySelector('.lgp-msg');
+    if (!a) { a = document.createElement('div'); a.className = 'lgp-msg'; box.appendChild(a); }
+    a.textContent = t; a.classList.add('on');
+    clearTimeout(a._t); a._t = setTimeout(() => a.classList.remove('on'), 2600);
+  };
+  // Elegir NO cierra la ventana: solo se marca la opción (se cierra con «Cerrar», Esc o tocando fuera)
+  const marca = () => {
+    const q = perfil(), tits = ['', ...titulos()];
+    box.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('sel', tits[Number(b.dataset.t)] === q.titulo));
+    box.querySelectorAll('[data-x]').forEach(b => b.classList.toggle('sel', has(EXC[Number(b.dataset.x)][1]) && EXC[Number(b.dataset.x)][0] === q.avatar));
+    box.querySelectorAll('[data-n]').forEach(b => b.classList.toggle('sel', AV[Number(b.dataset.n)] === q.avatar));
+  };
+  let cierra;
+  const tecla = e => { if (e.key === 'Escape') cierra(); };
+  cierra = () => { document.removeEventListener('keydown', tecla); ov.remove(); document.documentElement.classList.remove('lgp-open'); emit(); if (alCerrar) alCerrar(); };
+  const q0 = perfil(), tits = ['', ...titulos()];
+  box.innerHTML = `<h2>🎨 Personalizar</h2>
+    <p class="muted lgp-info">${q0.marcoNombre ? '✨ ' + esc(q0.marcoNombre) + ' (por tu nivel: ' + esc(LV_N[q0.nivel - 1]) + ')' : 'El marco del animalito se desbloquea al llegar al nivel 4 (Habitual).'}</p>
+    <label class="lgp-nick">Apodo <input type="text" maxlength="20" placeholder="${esc(nombre || 'Tu apodo')}" value="${esc(q0.apodo)}" autocomplete="off"></label>
+    <h3>Título bajo tu nombre</h3>
+    <div class="lgp-tit">${tits.map((t, i) => `<button type="button" class="lgp-c${t === q0.titulo ? ' sel' : ''}" data-t="${i}">${t ? esc(t) : 'Sin título'}</button>`).join('')}</div>
+    <h3>Animalito</h3>
+    <p class="muted lgp-info">Los de la primera fila se consiguen con logros (🔒 = aún bloqueado).</p>
+    <div class="lgp-av">${EXC.map((e, i) => { const ok = has(e[1]); return `<button type="button" class="lgp-c lgp-a${ok && e[0] === q0.avatar ? ' sel' : ''}${ok ? '' : ' lock'}" data-x="${i}" aria-label="${ok ? esc(e[0]) : 'Bloqueado: logro ' + esc(nameOf(e[1]))}">${ok ? e[0] : '🔒'}</button>`; }).join('')}${AV.map((e, i) => `<button type="button" class="lgp-c lgp-a${e === q0.avatar ? ' sel' : ''}" data-n="${i}">${e}</button>`).join('')}</div>
+    <div class="lgp-foot"><button type="button" class="btn" data-ok>Cerrar</button></div>`;
+  const inp = box.querySelector('.lgp-nick input');
+  let tn;
+  inp.addEventListener('input', () => { clearTimeout(tn); tn = setTimeout(() => setPerfil({ apodo: inp.value.trim().slice(0, 20) }), 500); });
+  box.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => { setPerfil({ titulo: tits[Number(b.dataset.t)] }); marca(); }));
+  box.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', () => {
+    const e = EXC[Number(b.dataset.x)];
+    if (!has(e[1])) { aviso(`Se desbloquea con el logro «${nameOf(e[1])}»`); return; }
+    setPerfil({ avatar: e[0] }); marca();
+  }));
+  box.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => { setPerfil({ avatar: AV[Number(b.dataset.n)] }); marca(); }));
+  box.querySelector('[data-ok]').addEventListener('click', () => cierra());
+  document.addEventListener('keydown', tecla);
+  ov.addEventListener('pointerdown', e => { if (e.target === ov) cierra(); });
+  document.body.appendChild(ov);
+  document.documentElement.classList.add('lgp-open');
+  const f = box.querySelector('.lgp-c.sel') || box.querySelector('[data-ok]');
+  if (f) f.focus({ preventScroll: true });
+}
+
+export function render(box, o = {}) {
   flush();
+  avisarNivel();
   const s = load(), r = resumen(), un = s.un || {};
   const racha = streak(s.days, dayNum());
+  const q = perfil();
+  const nombre = q.apodo || o.nombre || '';
   const cells = DEFS.map(d => {
     const ok = !!un[d[0]], v = value(s, d[4]), pct = Math.max(2, Math.min(100, v / d[5] * 100));
     const info = `${ok ? d[1] : '🔒'} ${d[2]} — ${d[3]}\n${ok ? 'Desbloqueada' : 'Progreso: ' + fmtVal(d[4], v) + ' de ' + fmtVal(d[4], d[5])}`;
@@ -202,6 +387,12 @@ export function render(box) {
   }).join('');
   box.innerHTML = `<div class="wrap lg">
     <h1>🏆 Logros</h1>
+    <div class="lg-prof">
+      ${q.avatar ? avatarHtml(54) : '<span class="avemo" style="--px:54px">👤</span>'}
+      <div class="lg-who"><b>${esc(nombre || 'Invitado')}</b>${q.titulo ? `<small>🏅 ${esc(q.titulo)}</small>` : '<small class="muted">Sin título</small>'}</div>
+      <button type="button" class="btn ghost sm" id="lg-pers">🎨 Personalizar</button>
+    </div>
+    ${o.logged === false ? '<p class="muted lg-sync">Inicia sesión para que tu apodo, animalito y título se vean también en la app y la TV.</p>' : ''}
     <div class="lg-head"><span class="lg-pill">Nivel ${r.nivel} · ${esc(r.nombre)}</span><div class="lg-bar"><s style="width:${Math.max(3, Math.round(r.pct * 100))}%"></s></div><small class="muted">${esc(r.sig)} · ${r.desbloqueados} de ${DEFS.length} logros</small></div>
     <div class="lg-stats">
       <div><b>${fmtH(r.horas)}</b><small>tiempo visto</small></div>
@@ -210,11 +401,12 @@ export function render(box) {
       <div><b>${racha}</b><small>días de racha</small></div>
     </div>
     <div class="lg-grid">${cells}</div>
-    <p class="lg-detail muted" id="lgd">Toca una medalla para ver cómo se gana.</p>
+    <p class="lg-detail" id="lgd">Toca una medalla para ver cómo se gana.</p>
   </div>`;
   const d = box.querySelector('#lgd');
   box.querySelectorAll('.lgm').forEach(b => {
     const show = () => { d.textContent = b.dataset.info; };
     b.addEventListener('click', show); b.addEventListener('focus', show);
   });
+  box.querySelector('#lg-pers').addEventListener('click', () => personalizar(o.nombre, () => { if (box.querySelector('#lgd')) render(box, o); }));
 }
