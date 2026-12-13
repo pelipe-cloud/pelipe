@@ -391,6 +391,7 @@ public class DetailActivity extends AppCompatActivity {
         prevTex.setFocusable(false);
         stage.addView(prevTex, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         View scrim = new View(this);
+        prevScrim = scrim;
         scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xF50B0B10, 0xCC0B0B10, 0xB80B0B10}));
         stage.addView(scrim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         shell.addView(stage, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -1079,6 +1080,7 @@ public class DetailActivity extends AppCompatActivity {
     /* ---------------- vista previa (teaser) en la ficha de TV ---------------- */
 
     private android.view.TextureView prevTex;
+    private View prevScrim;
     private androidx.media3.exoplayer.ExoPlayer prevPl;
     private final Runnable prevRun = new Runnable() {
         @Override
@@ -1090,8 +1092,9 @@ public class DetailActivity extends AppCompatActivity {
     private String prevUrl() {
         String u = Repo.str(it, "teaser");
         if (u != null && u.startsWith("http")) return u;
-        String ids = "," + Repo.sp(this).getString("teaser_ids", "") + ",";
-        if (!ids.contains("," + Repo.id(it) + ",")) return null; // solo títulos con teaser en R2
+        String sv = Repo.sp(this).getString("teaser_ids", "");
+        String ids = "," + sv + ",";
+        if (!sv.isEmpty() && !ids.contains("," + Repo.id(it) + ",")) return null; // solo títulos con teaser en R2 (si aún no hay lista, se intenta igual)
         return "https://media.pelipe.online/teasers/" + Repo.id(it) + ".mp4?d=" + (System.currentTimeMillis() / 86400000L);
     }
 
@@ -1107,6 +1110,10 @@ public class DetailActivity extends AppCompatActivity {
         if (prevTex != null) {
             prevTex.animate().cancel();
             prevTex.setAlpha(0f);
+        }
+        if (prevScrim != null) {
+            prevScrim.animate().cancel();
+            prevScrim.setAlpha(1f);
         }
     }
 
@@ -1137,12 +1144,14 @@ public class DetailActivity extends AppCompatActivity {
 
             @Override
             public void onRenderedFirstFrame() {
-                if (prevTex != null) prevTex.animate().alpha(0.9f).setDuration(700).start();
+                if (prevTex != null) prevTex.animate().alpha(1f).setDuration(700).start();
+                if (prevScrim != null) prevScrim.animate().alpha(0.4f).setDuration(700).start(); // aclara el velo para que el video se vea
             }
 
             @Override
             public void onPlaybackStateChanged(int st) {
                 if (st == androidx.media3.common.Player.STATE_ENDED && prevTex != null) {
+                    if (prevScrim != null) prevScrim.animate().alpha(1f).setDuration(600).start();
                     prevTex.animate().alpha(0f).setDuration(600).withEndAction(new Runnable() {
                         @Override
                         public void run() {
@@ -1154,6 +1163,7 @@ public class DetailActivity extends AppCompatActivity {
 
             @Override
             public void onPlayerError(androidx.media3.common.PlaybackException e) {
+                ErrLog.report(DetailActivity.this, "preview", Repo.titulo(it), "", 0, e.getErrorCodeName());
                 Repo.MAIN.post(new Runnable() {
                     @Override
                     public void run() {

@@ -10,7 +10,7 @@ exports.avisarNuevo = onDocumentCreated('peliculas/{id}', async (ev) => {
   if (d.publicarEn && Number(d.publicarEn) > Date.now()) return; // programadas: no avisar todavía
   await admin.messaging().send({
     topic: 'novedades',
-    data: { id: ev.params.id, titulo: String(d.titulo || d.nombre || 'Nuevo título') },
+    data: { id: ev.params.id, titulo: String(d.titulo || d.nombre || 'Nuevo título'), img: String(d.fondo || d.poster || '') },
     android: { priority: 'high' },
   });
 });

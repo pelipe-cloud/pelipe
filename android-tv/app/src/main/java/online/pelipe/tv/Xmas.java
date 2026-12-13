@@ -65,6 +65,13 @@ final class Xmas {
         return new Flakes(c, 22);
     }
 
+    /** 2.66: nieve que cae un poco sobre el banner del home (solo allí). El menú la oculta mientras está abierto. */
+    static Flakes homeSnow = null;
+
+    static Flakes snowHome(Context c) {
+        return new Flakes(c, 30);
+    }
+
     static final class Flakes extends FrameLayout {
         private static final float DX = 14f; // deriva lateral máxima (dp) durante la caída
         private final View[] fl;
@@ -174,6 +181,14 @@ final class Xmas {
             } else {
                 stopAll();
             }
+        }
+
+        @Override
+        protected void onVisibilityChanged(View changed, int vis) {
+            super.onVisibilityChanged(changed, vis);
+            if (changed != this) return;
+            if (vis != View.VISIBLE) stopAll();
+            else if (anim && getHeight() > 0 && isAttachedToWindow()) restart();
         }
 
         @Override

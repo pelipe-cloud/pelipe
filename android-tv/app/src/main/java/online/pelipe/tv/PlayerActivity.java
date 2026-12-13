@@ -87,6 +87,26 @@ public class PlayerActivity extends AppCompatActivity {
         }
     };
 
+    /** 2.66: estilo de plataforma de streaming: botón translúcido y, al enfocarlo, blanco con texto oscuro. */
+    private void styleChip(TextView t) {
+        android.graphics.drawable.GradientDrawable on = new android.graphics.drawable.GradientDrawable();
+        on.setCornerRadius(Ui.dp(this, 18));
+        on.setColor(0xF2FFFFFF);
+        android.graphics.drawable.GradientDrawable off = new android.graphics.drawable.GradientDrawable();
+        off.setCornerRadius(Ui.dp(this, 18));
+        off.setColor(0x33FFFFFF);
+        android.graphics.drawable.StateListDrawable sl = new android.graphics.drawable.StateListDrawable();
+        sl.addState(new int[]{android.R.attr.state_focused}, on);
+        sl.addState(new int[]{android.R.attr.state_pressed}, on);
+        sl.addState(new int[0], off);
+        t.setBackground(sl);
+        t.setTextColor(new android.content.res.ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_focused}, new int[]{android.R.attr.state_pressed}, new int[0]},
+                new int[]{0xFF111111, 0xFF111111, 0xFFFFFFFF}));
+        t.setFocusable(true);
+        t.setClickable(true);
+    }
+
     private String logTitle() {
         String t = it == null ? "" : Repo.titulo(it);
         return t.isEmpty() ? String.valueOf(id) : t;
@@ -273,7 +293,20 @@ public class PlayerActivity extends AppCompatActivity {
     private final Runnable autoHide = new Runnable() {
         @Override
         public void run() {
+            if (scrubbing) return; // 2.66: no ocultar los controles mientras se arrastra la barra
             if (player != null && player.isPlaying() && pv != null && pv.isControllerFullyVisible()) pv.hideController();
+        }
+    };
+    private boolean scrubbing = false;
+    /** 2.66: los botones de velocidad/temporizador siguen siempre a los controles (se ocultan a la vez). */
+    private final Runnable optsSync = new Runnable() {
+        @Override
+        public void run() {
+            if (optsRow != null && pv != null) {
+                boolean on = pv.isControllerFullyVisible();
+                if (on != (optsRow.getVisibility() == View.VISIBLE)) optsRow.setVisibility(on ? View.VISIBLE : View.GONE);
+            }
+            h.postDelayed(this, 200);
         }
     };
 
@@ -381,7 +414,7 @@ public class PlayerActivity extends AppCompatActivity {
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
-        pv = new PlayerView(this);
+        pv = (PlayerView) getLayoutInflater().inflate(R.layout.pelipe_player_view, null); // 2.66: control propio (res/layout/pelipe_controller.xml)
         pv.setUseController(true);
         pv.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
         pv.setControllerShowTimeoutMs(4000);
@@ -554,14 +587,21 @@ public class PlayerActivity extends AppCompatActivity {
                 cycleSleep();
             }
         });
+        styleChip(spBtn);
+        styleChip(slBtn);
+        spBtn.setTextSize(12);
+        slBtn.setTextSize(12);
+        spBtn.setPadding(Ui.dp(this, 10), Ui.dp(this, 5), Ui.dp(this, 10), Ui.dp(this, 5));
+        slBtn.setPadding(Ui.dp(this, 10), Ui.dp(this, 5), Ui.dp(this, 10), Ui.dp(this, 5));
+        h.post(optsSync);
         optsRow.addView(spBtn);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         slp.leftMargin = Ui.dp(this, 10);
         optsRow.addView(slBtn, slp);
         FrameLayout.LayoutParams orp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         orp.gravity = Gravity.BOTTOM | Gravity.END;
-        orp.bottomMargin = Ui.dp(this, 4);
-        orp.rightMargin = Ui.dp(this, 76); // a la izquierda de la tuerca de ajustes
+        orp.bottomMargin = Ui.dp(this, 25);
+        orp.rightMargin = Ui.dp(this, 84); // a la izquierda de la tuerca de ajustes (28 de margen + 44 del botón + 12)
         root.addView(optsRow, orp);
 
         // Aviso de logro desbloqueado (arriba a la derecha)
@@ -602,11 +642,19 @@ public class PlayerActivity extends AppCompatActivity {
         if (tb instanceof androidx.media3.ui.DefaultTimeBar) {
             // 2.56: con las flechas, cada pulsación mueve 10 s (= un cuadro de la miniatura) y al mantenerla avanza cuadro por cuadro, como Netflix
             ((androidx.media3.ui.DefaultTimeBar) tb).setKeyTimeIncrement(10000);
+            // 2.66: colores de la barra (naranja Pelipe, lo cargado en blanco tenue, scrubber blanco)
+            androidx.media3.ui.DefaultTimeBar dtb = (androidx.media3.ui.DefaultTimeBar) tb;
+            dtb.setPlayedColor(0xFFE8683F);
+            dtb.setScrubberColor(0xFFFFFFFF);
+            dtb.setBufferedColor(0x66FFFFFF);
+            dtb.setUnplayedColor(0x33FFFFFF);
         }
         if (tb instanceof androidx.media3.ui.TimeBar) {
             ((androidx.media3.ui.TimeBar) tb).addListener(new androidx.media3.ui.TimeBar.OnScrubListener() {
                 @Override
                 public void onScrubStart(androidx.media3.ui.TimeBar t, long position) {
+                    scrubbing = true;
+                    h.removeCallbacks(autoHide);
                     lastTile = -1;
                     scrubPreview(t, position);
                 }
@@ -618,6 +666,8 @@ public class PlayerActivity extends AppCompatActivity {
 
                 @Override
                 public void onScrubStop(androidx.media3.ui.TimeBar t, long position, boolean canceled) {
+                    scrubbing = false;
+                    armAutoHide();
                     prevBox.setVisibility(View.GONE);
                 }
             });
@@ -777,6 +827,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void load(String url) {
         thumbBase = thumbBaseOf(url);
+        if (thumbBase != null) fetchSheet(0); // 2.66: la primera hoja ya está lista cuando se empieza a arrastrar (celular)
         sheets.clear();
         sheetBusy.clear();
         sheetMissing.clear();

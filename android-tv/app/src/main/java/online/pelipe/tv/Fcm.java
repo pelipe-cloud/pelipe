@@ -29,7 +29,7 @@ public class Fcm extends FirebaseMessagingService {
             Map<String, String> d = m.getData();
             String id = d.get("id");
             if (id == null || id.isEmpty()) return;
-            JSONObject o = new JSONObject().put("id", id).put("titulo", d.get("titulo") == null ? "Nuevo título" : d.get("titulo"));
+            JSONObject o = new JSONObject().put("id", id).put("titulo", d.get("titulo") == null ? "Nuevo título" : d.get("titulo")).put("img", d.get("img") == null ? "" : d.get("img"));
             Novedades.avisarPush(getApplicationContext(), o);
         } catch (Throwable ignored) {
         }

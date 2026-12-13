@@ -35,7 +35,7 @@ import java.util.List;
 /** Piezas de interfaz hechas en código: botones, tarjetas, filas y barra superior. Todo se maneja con el control remoto. */
 final class Ui {
     static final int BG = 0xFF0B0B10, BG2 = 0xFF14141C, BG3 = 0xFF1D1D28, LINE = 0xFF2A2A38,
-            TX = 0xFFF2F2F7, MUTE = 0xFF9A9AB0, ACC = 0xFFFF5A36, ACC2 = 0xFFFFB347, RING = 0xFFFFB347;
+            TX = 0xFFF2F2F7, MUTE = 0xFF9A9AB0, ACC = 0xFFFF5A36, ACC2 = 0xFF2EC4B6, RING = 0xFF2EC4B6; // 2.66: naranja = principal (logo, Reproducir, progreso); turquesa = secundario (foco, seleccion, etiquetas)
 
     static int dp(Context c, float v) {
         return Math.round(v * c.getResources().getDisplayMetrics().density);
@@ -175,7 +175,7 @@ final class Ui {
         float r = dp(c, 24);
         GradientDrawable.Orientation lr = GradientDrawable.Orientation.LEFT_RIGHT, tb = GradientDrawable.Orientation.TOP_BOTTOM;
         Drawable normal = primary ? grad(ACC, 0xFFFF8A3D, lr, 0, 0, r) : grad(0xFF2A2A3A, BG3, tb, LINE, dp(c, 1), r);
-        Drawable focus = primary ? grad(0xFFFF7A5C, ACC2, lr, RING, dp(c, 3), r) : grad(0xFF3C3C52, 0xFF2A2A3A, tb, RING, dp(c, 3), r);
+        Drawable focus = primary ? grad(0xFFFF7A5C, 0xFFFF9A5C, lr, RING, dp(c, 3), r) : grad(0xFF3C3C52, 0xFF2A2A3A, tb, RING, dp(c, 3), r);
         t.setBackground(states(focus, normal));
         t.setElevation(dp(c, 3));
         pop(t, 1.06f, dp(c, 6));
@@ -218,7 +218,7 @@ final class Ui {
         float r = dp(c, 20);
         GradientDrawable.Orientation lr = GradientDrawable.Orientation.LEFT_RIGHT, tb = GradientDrawable.Orientation.TOP_BOTTOM;
         Drawable normal = selected ? grad(ACC, 0xFFFF8A3D, lr, 0, 0, r) : grad(0xFF272736, BG3, tb, LINE, dp(c, 1), r);
-        Drawable focus = selected ? grad(0xFFFF7A5C, ACC2, lr, RING, dp(c, 3), r) : grad(0xFF3C3C52, 0xFF2A2A3A, tb, RING, dp(c, 3), r);
+        Drawable focus = selected ? grad(0xFFFF7A5C, 0xFFFF9A5C, lr, RING, dp(c, 3), r) : grad(0xFF3C3C52, 0xFF2A2A3A, tb, RING, dp(c, 3), r);
         t.setBackground(states(focus, normal));
         pop(t, 1.04f, dp(c, 4));
         return t;
@@ -234,6 +234,10 @@ final class Ui {
 
     /** Acción de una opción del menú (inicio, películas, series, lista, buscar, cuenta). */
     static void go(Activity a, String sel, String key) {
+        if (key.equals("perfil")) {
+            Perfiles.elegir(a, false, false, Perfiles.reiniciar(a));
+            return;
+        }
         if (key.equals("cuenta")) {
             Cuenta.show(a);
             return;
@@ -293,6 +297,8 @@ final class Ui {
             ((AvatarView) ic).setEmoji(Sync.linked(a) ? Sync.avatar(a) : "👤");
             ((AvatarView) ic).play();
         } else if (ic instanceof TextView) ((TextView) ic).setText(Sync.linked(a) ? Sync.avatar(a) : "👤");
+        View pi = root.findViewWithTag("perfil:icon");
+        if (pi instanceof AvatarView) ((AvatarView) pi).setEmoji(Perfiles.emoji(a, Perfiles.activo(a)));
         View lb = root.findViewWithTag("cuenta:label");
         if (lb instanceof TextView) {
             CharSequence in = cuentaInicial(a);
@@ -412,17 +418,18 @@ final class Ui {
         lgp.bottomMargin = dp(a, 34);
         lgp.gravity = Gravity.CENTER_HORIZONTAL;
         final View lgv = logoView(a, dp(a, 34), 26, logoText);
-        rail.addView(lgv, lgp);
+        // 2.66: el logo ya no va en el menú (queda el de la pantalla de carga)
         logoText[0].setVisibility(View.GONE);
 
         final java.util.List<TextView> labels = new java.util.ArrayList<TextView>();
         final float r = dp(a, 14);
         final java.util.List<View> railItems = new java.util.ArrayList<View>();
-        // 2.59: "Logros" va abajo, justo encima de Cuenta
-        String[][] items = {NAV[0], NAV[1], NAV[2], NAV[3], NAV[4], {"logros", "🏆", "Logros"}};
-        for (int n = 0; n <= items.length; n++) {
-            final boolean acct = n == items.length;
-            final String key = acct ? "cuenta" : items[n][0];
+        // 2.66 (estilo HBO Max): perfil arriba, «Mis cosas» (= Mi lista), navegación, Logros y Ajustes (cuenta) abajo
+        String[][] items = {{"perfil", "", "Perfil"}, {"lista", "🔖", "Mis cosas"}, {"buscar", "🔍", "Buscar"}, {"inicio", "🏠", "Inicio"},
+                {"peliculas", "🎬", "Películas"}, {"series", "📺", "Series"}, {"logros", "🏆", "Logros"}, {"cuenta", "⚙️", "Ajustes"}};
+        for (int n = 0; n < items.length; n++) {
+            final String key = items[n][0];
+            final boolean perfil = key.equals("perfil");
             boolean on = key.equals(sel);
             LinearLayout item = new LinearLayout(a);
             item.setOrientation(LinearLayout.HORIZONTAL);
@@ -432,13 +439,23 @@ final class Ui {
             item.setClickable(true);
             item.setTag("tab:" + key);
             plain(item);
-            item.setBackground(states(grad(0xFF3C3C52, 0xFF2A2A3A, GradientDrawable.Orientation.TOP_BOTTOM, RING, dp(a, 2), r),
-                    on ? grad(0x55FF5A36, 0x55FFB347, GradientDrawable.Orientation.LEFT_RIGHT, 0, 0, r) : shape(0, 0, 0, r)));
+            android.graphics.drawable.Drawable selBg = shape(0, 0, 0, r);
+            if (on) {
+                GradientDrawable soft = shape(0x24FFFFFF, 0, 0, r);
+                if (Build.VERSION.SDK_INT >= 23) {
+                    android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{soft, shape(ACC2, 0, 0, dp(a, 2))});
+                    ld.setLayerGravity(1, Gravity.START | Gravity.CENTER_VERTICAL);
+                    ld.setLayerWidth(1, dp(a, 3));
+                    ld.setLayerHeight(1, dp(a, 22));
+                    selBg = ld; // sombreado suave + raya blanca a la izquierda (opción actual)
+                } else selBg = soft;
+            }
+            item.setBackground(states(grad(0xFF3C3C52, 0xFF2A2A3A, GradientDrawable.Orientation.TOP_BOTTOM, RING, dp(a, 2), r), selBg));
             View ic;
-            if (acct) {
+            if (perfil) {
                 AvatarView av = new AvatarView(a, 36, 22).autoPlay(800, 4000);
-                av.setEmoji(Sync.linked(a) ? Sync.avatar(a) : "👤");
-                av.setTag("cuenta:icon");
+                av.setEmoji(Perfiles.emoji(a, Perfiles.activo(a)));
+                av.setTag("perfil:icon");
                 av.setFocusable(false);
                 av.setClickable(false);
                 ic = av;
@@ -448,12 +465,11 @@ final class Ui {
                 ic = t0;
             }
             item.addView(ic, new LinearLayout.LayoutParams(dp(a, 42), dp(a, 36)));
-            String lbl = acct ? "Cuenta" : items[n][2];
-            if (acct && Sync.linked(a) && cuentaInicial(a).length() > 0) lbl = "Cuenta · " + cuentaInicial(a);
+            String lbl = perfil ? Perfiles.nombre(a, Perfiles.activo(a)) : items[n][2];
             TextView lb = text(a, lbl, 16, on ? ACC2 : TX, on);
             lb.setSingleLine(true);
             lb.setVisibility(View.GONE);
-            if (acct) lb.setTag("cuenta:label");
+            if (perfil) lb.setTag("perfil:label");
             LinearLayout.LayoutParams lbp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lbp.leftMargin = dp(a, 6);
             item.addView(lb, lbp);
@@ -466,9 +482,17 @@ final class Ui {
             });
             LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             ip.topMargin = dp(a, 4);
-            if (key.equals("logros")) {
+            if (key.equals("cuenta")) {
                 View fill = new View(a);
                 rail.addView(fill, new LinearLayout.LayoutParams(1, 0, 1f));
+            }
+            if (key.equals("buscar")) {
+                View sep = new View(a);
+                sep.setBackgroundColor(0x1FFFFFFF);
+                LinearLayout.LayoutParams sepp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(a, 1));
+                sepp.topMargin = dp(a, 8);
+                sepp.bottomMargin = dp(a, 4);
+                rail.addView(sep, sepp);
             }
             rail.addView(item, ip);
             railItems.add(item);
@@ -479,6 +503,15 @@ final class Ui {
             railItems.get(n).setNextFocusDownId(railItems.get(Math.min(n + 1, railItems.size() - 1)).getId());
             railItems.get(n).setNextFocusUpId(railItems.get(Math.max(n - 1, 0)).getId());
         }
+        // 2.66: al entrar al menú, el contenido se oscurece (más hacia la izquierda), como en HBO Max
+        final View dim = new View(a);
+        dim.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xF2000000, 0xB3000000, 0x66000000, 0x59000000}));
+        dim.setAlpha(0f);
+        dim.setFocusable(false);
+        dim.setClickable(false);
+        dim.setElevation(dp(a, 8));
+        root.addView(dim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(rail, new FrameLayout.LayoutParams(wc, ViewGroup.LayoutParams.MATCH_PARENT));
         // Navidad: nieve cayendo por todo el panel del menú (solo en la TV)
         final View[] railSnow = {null};
@@ -487,7 +520,8 @@ final class Ui {
         // 2.61: las luces/nieve del logo también se pausan en la ficha (redibujaban en el hilo principal y daban tirones al cargar sinopsis y episodios)
         final Xmas.Overlay logoOv = (lgv instanceof Xmas.Wrap && ((Xmas.Wrap) lgv).ov instanceof Xmas.Overlay) ? (Xmas.Overlay) ((Xmas.Wrap) lgv).ov : null;
         if (pausaNieve && logoOv != null) logoOv.setAnim(false);
-        if (Xmas.on()) {
+        final boolean nieveMenu = false; // 2.66: sin nieve en el menú; ahora cae sobre el banner del home
+        if (nieveMenu && Xmas.on()) {
             final Xmas.Flakes ov = Xmas.snowRail(a);
             if (pausaNieve) ov.setAnim(false);
             railSnow[0] = ov;
@@ -501,6 +535,8 @@ final class Ui {
             public void run() {
                 if (open[0]) return;
                 open[0] = true;
+                if (Xmas.homeSnow != null) Xmas.homeSnow.setVisibility(View.INVISIBLE);
+                dim.animate().alpha(1f).setDuration(240).start();
                 FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rail.getLayoutParams();
                 lp.width = wx;
                 rail.setLayoutParams(lp);
@@ -525,6 +561,8 @@ final class Ui {
             public void run() {
                 if (!open[0]) return;
                 open[0] = false;
+                if (Xmas.homeSnow != null) Xmas.homeSnow.setVisibility(View.VISIBLE);
+                dim.animate().alpha(0f).setDuration(200).start();
                 FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rail.getLayoutParams();
                 lp.width = wc;
                 rail.setLayoutParams(lp);

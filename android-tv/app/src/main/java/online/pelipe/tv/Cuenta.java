@@ -135,12 +135,7 @@ final class Cuenta {
         pf.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Perfiles.elegir(a, false, false, new Runnable() {
-                    @Override
-                    public void run() {
-                        a.recreate();
-                    }
-                });
+                Perfiles.elegir(a, false, false, Perfiles.reiniciar(a));
             }
         });
         LinearLayout.LayoutParams pfp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);

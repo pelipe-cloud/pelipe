@@ -28,6 +28,19 @@ final class Perfiles {
     private Perfiles() {
     }
 
+    /** Tras cambiar de perfil: arranca la app desde cero con los datos del perfil nuevo. */
+    static Runnable reiniciar(final Activity a) {
+        return new Runnable() {
+            @Override
+            public void run() {
+                android.content.Intent i = new android.content.Intent(a, MainActivity.class);
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                a.startActivity(i);
+                a.finish();
+            }
+        };
+    }
+
     interface Ok {
         void accept(String s);
     }
@@ -66,6 +79,27 @@ final class Perfiles {
         JSONArray a = extras(c);
         for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i).optInt("id") == id) return a.optJSONObject(i).optString("e");
         return "🙂";
+    }
+
+    /** PIN de 4 dígitos del perfil ("" = sin PIN). El principal lo guarda en pin0. */
+    static String pin(Context c, int id) {
+        if (id == 0) return Repo.sp(c).getString("pin0", "");
+        JSONArray a = extras(c);
+        for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i).optInt("id") == id) return a.optJSONObject(i).optString("pin");
+        return "";
+    }
+
+    private static void ponerPin(Context c, int id, String pin) {
+        if (id == 0) {
+            Repo.sp(c).edit().putString("pin0", pin).apply();
+            return;
+        }
+        try {
+            JSONArray a = extras(c);
+            for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i).optInt("id") == id) a.optJSONObject(i).put("pin", pin);
+            guardar(c, a);
+        } catch (Exception ignored) {
+        }
     }
 
     private static void guardar(Context c, JSONArray a) {
@@ -123,6 +157,41 @@ final class Perfiles {
                 }).setNegativeButton("Cancelar", null).show();
     }
 
+    private interface Si {
+        void ok();
+    }
+
+    /** Pide un PIN de 4 dígitos. Con "confirmar" verifica que coincida con el dado; sin él, lo captura y lo entrega. */
+    private static void pedirPin(final Activity a, String titulo, final String esperado, final Ok capturado, final Si bien) {
+        final EditText et = new EditText(a);
+        et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        et.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
+        et.setHint("4 dígitos");
+        et.setGravity(Gravity.CENTER);
+        et.setTextSize(24);
+        LinearLayout w = new LinearLayout(a);
+        w.setPadding(Ui.dp(a, 30), Ui.dp(a, 8), Ui.dp(a, 30), 0);
+        w.addView(et, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(titulo).setView(w)
+                .setPositiveButton("Aceptar", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int i) {
+                        String v = et.getText().toString().trim();
+                        if (esperado != null) {
+                            if (v.equals(esperado)) {
+                                if (bien != null) bien.ok();
+                            } else {
+                                android.widget.Toast.makeText(a, "PIN incorrecto", android.widget.Toast.LENGTH_SHORT).show();
+                            }
+                        } else if (v.length() == 4 && capturado != null) {
+                            capturado.accept(v);
+                        } else {
+                            android.widget.Toast.makeText(a, "Escribe 4 dígitos", android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                }).setNegativeButton("Cancelar", null).show();
+    }
+
     /** Pantalla «¿Quién está viendo?». alFinal se ejecuta después de elegir (en el arranque: construir la app; desde Cuenta: recrearla). */
     static void elegir(final Activity a, final boolean obligatorio, final boolean editar, final Runnable alFinal) {
         final Dialog d = new Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
@@ -144,18 +213,25 @@ final class Perfiles {
         int n = 1 + ex.length();
         for (int i = 0; i < n; i++) {
             final int id = i == 0 ? 0 : ex.optJSONObject(i - 1).optInt("id");
-            row.addView(tile(a, emoji(a, id), nombre(a, id) + (editar && id != 0 ? " ✎" : ""), id == activo(a), new View.OnClickListener() {
+            row.addView(tile(a, emoji(a, id), nombre(a, id) + (pin(a, id).isEmpty() ? "" : " 🔒") + (editar ? " ✎" : ""), id == activo(a), new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     if (editar) {
-                        if (id == 0) return;
                         opciones(a, id, d, alFinal);
                         return;
                     }
-                    Repo.sp(a).edit().putInt("perfil_act", id).apply();
-                    elegido = true;
-                    d.dismiss();
-                    if (alFinal != null) alFinal.run();
+                    final Si entrar = new Si() {
+                        @Override
+                        public void ok() {
+                            Repo.sp(a).edit().putInt("perfil_act", id).apply();
+                            elegido = true;
+                            d.dismiss();
+                            if (alFinal != null) alFinal.run();
+                        }
+                    };
+                    String pn = pin(a, id);
+                    if (pn.isEmpty() || id == activo(a) && elegido) entrar.ok();
+                    else pedirPin(a, "PIN de " + nombre(a, id), pn, null, entrar);
                 }
             }));
         }
@@ -210,11 +286,16 @@ final class Perfiles {
     }
 
     private static void opciones(final Activity a, final int id, final Dialog d, final Runnable alFinal) {
+        final boolean tienePin = !pin(a, id).isEmpty();
+        final String[] ops = id == 0
+                ? new String[]{tienePin ? "Quitar PIN" : "Poner PIN"}
+                : new String[]{"Cambiar nombre", tienePin ? "Quitar PIN" : "Poner PIN", "Eliminar perfil"};
         new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(nombre(a, id))
-                .setItems(new String[]{"Cambiar nombre", "Eliminar perfil"}, new DialogInterface.OnClickListener() {
+                .setItems(ops, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface di, int which) {
-                        if (which == 0) {
+                        String op = ops[which];
+                        if (op.equals("Cambiar nombre")) {
                             pedirNombre(a, nombre(a, id), "Nombre del perfil", new Ok() {
                                 @Override
                                 public void accept(String nm) {
@@ -223,10 +304,35 @@ final class Perfiles {
                                     elegir(a, false, true, alFinal);
                                 }
                             });
+                        } else if (op.equals("Poner PIN")) {
+                            pedirPin(a, "Nuevo PIN de " + nombre(a, id), null, new Ok() {
+                                @Override
+                                public void accept(String v) {
+                                    ponerPin(a, id, v);
+                                    d.dismiss();
+                                    elegir(a, false, true, alFinal);
+                                }
+                            }, null);
+                        } else if (op.equals("Quitar PIN")) {
+                            pedirPin(a, "PIN actual de " + nombre(a, id), pin(a, id), null, new Si() {
+                                @Override
+                                public void ok() {
+                                    ponerPin(a, id, "");
+                                    d.dismiss();
+                                    elegir(a, false, true, alFinal);
+                                }
+                            });
                         } else {
-                            borrar(a, id);
-                            d.dismiss();
-                            elegir(a, false, true, alFinal);
+                            Si borrarYa = new Si() {
+                                @Override
+                                public void ok() {
+                                    borrar(a, id);
+                                    d.dismiss();
+                                    elegir(a, false, true, alFinal);
+                                }
+                            };
+                            if (tienePin) pedirPin(a, "PIN de " + nombre(a, id), pin(a, id), null, borrarYa);
+                            else borrarYa.ok();
                         }
                     }
                 }).show();
@@ -255,7 +361,22 @@ final class Perfiles {
         tp.topMargin = Ui.dp(a, 8);
         c.addView(t, tp);
         c.setOnClickListener(l);
+        final GradientDrawable halo = new GradientDrawable();
+        halo.setShape(GradientDrawable.RECTANGLE);
+        halo.setCornerRadius(Ui.dp(a, 18));
+        halo.setColor(0x00FFFFFF);
+        halo.setStroke(Ui.dp(a, 2), 0x00FFFFFF);
         Ui.pop(c, 1.12f, Ui.dp(a, 4));
+        c.setBackground(halo); // después de Ui.pop (que limpia el fondo)
+        final View.OnFocusChangeListener prev = c.getOnFocusChangeListener();
+        c.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean f) {
+                if (prev != null) prev.onFocusChange(v, f);
+                halo.setColor(f ? 0x33FFFFFF : 0x00FFFFFF);          // sombreado claro detrás del perfil enfocado
+                halo.setStroke(Ui.dp(v.getContext(), 2), f ? Ui.RING : 0x00FFFFFF);
+            }
+        });
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cp.leftMargin = Ui.dp(a, 10);
         cp.rightMargin = Ui.dp(a, 10);

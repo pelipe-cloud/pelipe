@@ -479,6 +479,14 @@ public class MainActivity extends AppCompatActivity {
         }
         if (heroItems.size() > 1) f.addView(heroDots, dp);
         showHero(false);
+        // 2.66: Navidad — nieve que cae un poco sobre el banner (no llega al fondo) y solo en el home
+        if (Xmas.on()) {
+            Xmas.Flakes sn = Xmas.snowHome(this);
+            Xmas.homeSnow = sn;
+            f.addView(sn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, tv ? 170 : 150)));
+        } else {
+            Xmas.homeSnow = null;
+        }
         return f;
     }
 
@@ -735,6 +743,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        Xmas.homeSnow = null;
         super.onDestroy();
         stopTeaser();
     }
