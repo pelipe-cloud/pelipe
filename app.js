@@ -1706,6 +1706,9 @@ import * as Lg from './logros.js';
         if (!eps.has(E)) eps.set(E, { n: E, titulo: c[1], servidores: [] });
         const ep = eps.get(E);
         if (c[1] && !ep.titulo) ep.titulo = c[1];
+        // Opcional: 6.ª columna = sinopsis del episodio, 7.ª = imagen (https) del episodio
+        if (c[5] && !ep.sinopsis) ep.sinopsis = c[5].slice(0, 400);
+        if (c[6] && /^https:\/\//i.test(c[6]) && !ep.img) ep.img = c[6];
         ep.servidores.push({ q: 'HD', i: lang, n: c[4] || '', u: c[3] });
       });
       return { errs, temporadas: [...temps.entries()].sort((a, b) => a[0] - b[0]).map(([n, eps]) => ({ n, episodios: [...eps.values()].sort((a, b) => a.n - b.n) })) };
@@ -1728,7 +1731,7 @@ import * as Lg from './logros.js';
           const { errs, temporadas } = parseEps(g('episodios'));
           if (errs.length) return toast(errs[0]);
           let sin = {}; try { sin = JSON.parse(sf.elements.epsin.value || '{}') || {}; } catch { }
-          temporadas.forEach(t => t.episodios.forEach(e => { const x = String(sin[t.n + 'x' + e.n] || '').trim(); if (x) e.sinopsis = x.slice(0, 400); }));
+          temporadas.forEach(t => t.episodios.forEach(e => { const x = String(sin[t.n + 'x' + e.n] || '').trim(); if (x && !e.sinopsis) e.sinopsis = x.slice(0, 400); }));
           // Al editar, lo que no está en el cuadro de texto (miniatura manual del episodio, tiempos por temporada) se conserva
           if (curSerie && Array.isArray(curSerie.temporadas)) {
             temporadas.forEach(t => {
@@ -1739,7 +1742,7 @@ import * as Lg from './logros.js';
               t.episodios.forEach(e => {
                 const oe = (Array.isArray(ot.episodios) ? ot.episodios : []).find(x => Number(x.n) === e.n);
                 if (!oe) return;
-                if (oe.img) e.img = oe.img;
+                if (oe.img && !e.img) e.img = oe.img;
                 if (oe.miniatura) e.miniatura = oe.miniatura;
               });
             });
