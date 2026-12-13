@@ -144,8 +144,8 @@ public class DetailActivity extends AppCompatActivity {
                 if (likeBtn != null) Ui.styleRound(likeBtn, liked);
             }
         });
-        listBtn = Ui.roundButton(this, "＋", false);
-        listBtn.setContentDescription("Agregar a Lista");
+        listBtn = Ui.roundButton(this, "🔖", false);
+        listBtn.setContentDescription("Agregar a Mis cosas");
         listBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -764,8 +764,8 @@ public class DetailActivity extends AppCompatActivity {
         }
         playBtn.setText("▶  " + label);
         boolean in = Repo.inLista(this, Repo.id(it));
-        listBtn.setText(in ? "✓" : "＋");
-        listBtn.setContentDescription(in ? "En mi lista" : "Agregar a Lista");
+        listBtn.setText("🔖"); // 2.67: la cinta de «Mis cosas» (naranja = ya está guardado)
+        listBtn.setContentDescription(in ? "Quitar de Mis cosas" : "Agregar a Mis cosas");
         Ui.styleRound(listBtn, in);
         // Tarjeta "CONTINUAR" (celular, series)
         if (serie && !tv && contBox != null) {
@@ -1095,6 +1095,7 @@ public class DetailActivity extends AppCompatActivity {
         if (u != null && u.startsWith("http")) return u;
         String sv = Repo.sp(this).getString("teaser_ids", "");
         String ids = "," + sv + ",";
+        if (Teaser.malo(this, Repo.id(it))) return null; // iba a tirones en este equipo
         if (!sv.isEmpty() && !ids.contains("," + Repo.id(it) + ",")) return null; // solo títulos con teaser en R2 (si aún no hay lista, se intenta igual)
         return "https://media.pelipe.online/teasers/" + Repo.id(it) + ".mp4?d=" + (System.currentTimeMillis() / 86400000L);
     }
@@ -1127,9 +1128,15 @@ public class DetailActivity extends AppCompatActivity {
             if (cm != null && cm.isActiveNetworkMetered()) return;
         } catch (Exception ignored) {
         }
-        androidx.media3.exoplayer.ExoPlayer p = new androidx.media3.exoplayer.ExoPlayer.Builder(this).build();
+        androidx.media3.exoplayer.ExoPlayer p = Teaser.build(this);
         p.setVolume(0f);
         p.setRepeatMode(androidx.media3.common.Player.REPEAT_MODE_OFF);
+        Teaser.vigilar(this, p, Repo.id(it), Repo.titulo(it), new Runnable() {
+            @Override
+            public void run() {
+                stopPrev();
+            }
+        });
         p.setVideoTextureView(prevTex);
         p.addListener(new androidx.media3.common.Player.Listener() {
             @Override

@@ -59,6 +59,37 @@ final class Sync {
             "🐋", "🦈", "🐊", "🐅", "🐆", "🦓", "🦍", "🐘", "🦛", "🦏", "🐪", "🐫", "🦒", "🦘", "🐃", "🐂", "🐄", "🐎", "🐖", "🐏", "🐑", "🦙", "🐐", "🦌", "🐕", "🐈", "🦃", "🦚", "🦜", "🦢", "🦩",
             "🐇", "🦝", "🦨", "🦡", "🦫", "🦦", "🦥", "🐁", "🐀", "🦭", "🪲", "🦂", "🦗", "🪱", "🦟"};
 
+    /** Animalitos que solo se consiguen con un logro: {emoji, id del logro}. */
+    static final String[][] EXC = {{"🐿", "s7"}, {"🪼", "n60"}, {"🪿", "e60"}, {"🦬", "m50"}, {"🦧", "p200"}, {"🦤", "c3"}, {"🦣", "h250"}, {"🐉", "h1000"}};
+
+    static String[][] exclusivos() {
+        return EXC;
+    }
+
+    static boolean disponible(Context c, String emoji) {
+        for (String[] e : EXC) if (e[0].equals(emoji)) return Logros.has(c, e[1]);
+        return true;
+    }
+
+    static String[] normales() {
+        return AV;
+    }
+
+    static void setAvatar(Context c, String e) {
+        sp(c).edit().putString("cuenta_av", e).putBoolean("cuenta_pdirty", true).commit();
+        touch(c, 1500);
+    }
+
+    /** Título elegido (nivel o logro) que se muestra bajo el apodo. */
+    static String title(Context c) {
+        return sp(c).getString("cuenta_title", "");
+    }
+
+    static void setTitle(Context c, String t) {
+        sp(c).edit().putString("cuenta_title", t == null ? "" : t).putBoolean("cuenta_pdirty", true).commit();
+        touch(c, 1500);
+    }
+
     /** Avatar divertido (animalito) que se asigna al vincular; se puede cambiar. */
     static String avatar(Context c) {
         String v = sp(c).getString("cuenta_av", "");
@@ -73,7 +104,9 @@ final class Sync {
         String cur = sp(c).getString("cuenta_av", "");
         String v = cur;
         java.util.Random r = new java.util.Random();
-        while (v.equals(cur)) v = AV[r.nextInt(AV.length)];
+        java.util.List<String> pool = new java.util.ArrayList<String>(java.util.Arrays.asList(AV));
+        for (String[] e : EXC) if (Logros.has(c, e[1])) pool.add(e[0]);
+        while (v.equals(cur) && pool.size() > 1) v = pool.get(r.nextInt(pool.size()));
         sp(c).edit().putString("cuenta_av", v).putBoolean("cuenta_pdirty", true).commit();
         touch(c, 1500);
         return v;
@@ -364,7 +397,7 @@ final class Sync {
                     }
                 } catch (Exception ignored) {
                 }
-                sp(app).edit().remove("cuenta_owner").remove("cuenta_who").remove("cuenta_merge").remove("cuenta_dirty").remove("cuenta_av").remove("cuenta_nick").remove("cuenta_pdirty").apply();
+                sp(app).edit().remove("cuenta_owner").remove("cuenta_who").remove("cuenta_merge").remove("cuenta_dirty").apply(); // el animalito y el apodo se conservan al desvincular
                 Repo.MAIN.post(done);
             }
         });
@@ -461,6 +494,8 @@ final class Sync {
                         JSONObject an = fields.optJSONObject("apodo"), av = fields.optJSONObject("avatar");
                         String cn = an == null ? "" : an.optString("stringValue", "");
                         String ca = av == null ? "" : av.optString("stringValue", "");
+                        JSONObject tt = fields.optJSONObject("titulo");
+                        String ct = tt == null ? "" : tt.optString("stringValue", "");
                         if (!pd || merge) {
                             android.content.SharedPreferences.Editor ed = sp(app).edit();
                             if (!cn.isEmpty() && !cn.equals(nick(app))) {
@@ -469,6 +504,10 @@ final class Sync {
                             }
                             if (!ca.isEmpty() && !ca.equals(sp(app).getString("cuenta_av", ""))) {
                                 ed.putString("cuenta_av", ca);
+                                ch = true;
+                            }
+                            if (!ct.equals(title(app)) && (!ct.isEmpty() || tt != null)) {
+                                ed.putString("cuenta_title", ct);
                                 ch = true;
                             }
                             ed.apply();
@@ -637,7 +676,8 @@ final class Sync {
                 JSONObject pf = new JSONObject();
                 pf.put("apodo", S(nick(app)));
                 pf.put("avatar", S(avatar(app)));
-                Repo.http("PATCH", url + "?updateMask.fieldPaths=apodo&updateMask.fieldPaths=avatar", new JSONObject().put("fields", pf).toString(), 15000, t);
+                pf.put("titulo", S(title(app)));
+                Repo.http("PATCH", url + "?updateMask.fieldPaths=apodo&updateMask.fieldPaths=avatar&updateMask.fieldPaths=titulo", new JSONObject().put("fields", pf).toString(), 15000, t);
                 sp(app).edit().putBoolean("cuenta_pdirty", false).apply();
             }
         } catch (Exception ignored) {

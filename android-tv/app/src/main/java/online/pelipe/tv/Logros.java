@@ -331,6 +331,62 @@ final class Logros {
         return "Nivel " + (level(hours(c)) + 1) + " · " + levelName(level(hours(c)));
     }
 
+    static int levelIdx(Context c) {
+        return level(hours(c));
+    }
+
+    static boolean has(Context c, String id) {
+        JSONObject un = load(c).optJSONObject("un");
+        return un != null && un.has(id);
+    }
+
+    static String nameOf(String id) {
+        for (Object[] d : DEFS) if (id.equals(d[0])) return (String) d[2];
+        return id;
+    }
+
+    /** Títulos que se pueden elegir: los niveles alcanzados y los logros desbloqueados. */
+    static List<String> titulos(Context c) {
+        List<String> out = new ArrayList<String>();
+        int lv = levelIdx(c);
+        for (int i = 1; i <= lv; i++) out.add(levelName(i));
+        JSONObject un = load(c).optJSONObject("un");
+        if (un != null) for (Object[] d : DEFS) if (un.has((String) d[0]) && !out.contains((String) d[2])) out.add((String) d[2]);
+        return out;
+    }
+
+    /** Color del marco del animalito según el nivel (0 = sin marco). */
+    static int marco(Context c) {
+        int lv = levelIdx(c);
+        if (lv >= 11) return 0xFFC77DFF;
+        if (lv >= 9) return 0xFF2EC4B6;
+        if (lv >= 7) return 0xFFFFC83D;
+        if (lv >= 5) return 0xFFC0C8D4;
+        if (lv >= 3) return 0xFFCD7F32;
+        return 0;
+    }
+
+    static String marcoNombre(Context c) {
+        int lv = levelIdx(c);
+        if (lv >= 11) return "Marco violeta";
+        if (lv >= 9) return "Marco turquesa";
+        if (lv >= 7) return "Marco oro";
+        if (lv >= 5) return "Marco plata";
+        if (lv >= 3) return "Marco bronce";
+        return "";
+    }
+
+    /** Al abrir Logros: si subiste de nivel desde la última vez, confeti y aviso. */
+    static void avisarNivel(Activity a) {
+        int lv = levelIdx(a);
+        int seen = Repo.sp(a).getInt("lv_seen", -1);
+        Repo.sp(a).edit().putInt("lv_seen", lv).apply();
+        if (seen >= 0 && lv > seen) {
+            Confeti.lanzar(a);
+            android.widget.Toast.makeText(a, "🎉 ¡Subiste al nivel " + (lv + 1) + " · " + levelName(lv) + "!", android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
     static float levelProgress(Context c) {
         double h = hours(c);
         int lv = level(h);
@@ -429,7 +485,11 @@ final class Logros {
         final TextView detail = Ui.text(a, tv ? "Mueve el foco sobre una medalla para ver cómo se gana." : "Toca una medalla para ver cómo se gana.", 13, 0xFFD6D6E2, false);
         detail.setGravity(Gravity.CENTER);
         detail.setMinLines(2);
-        detail.setPadding(0, Ui.dp(a, 8), 0, Ui.dp(a, 4));
+        detail.setTextSize(tv ? 15 : 13);
+        detail.setTextColor(0xFFFFFFFF);
+        detail.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        detail.setPadding(Ui.dp(a, 12), Ui.dp(a, 8), Ui.dp(a, 12), Ui.dp(a, 8));
+        detail.setBackground(Ui.shape(0xFF14142B, 0x55FFB347, Ui.dp(a, 1), Ui.dp(a, 12)));
 
         // Cuadrícula
         final int cols = tv ? 6 : 3;
@@ -520,7 +580,9 @@ final class Logros {
         int maxH = (int) (a.getResources().getDisplayMetrics().heightPixels * (tv ? 0.42f : 0.46f));
         box.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         sv.getLayoutParams().height = Math.min(maxH, Ui.dp(a, tv ? 230 : 330));
-        box.addView(detail);
+        LinearLayout.LayoutParams dtp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dtp.topMargin = Ui.dp(a, 8);
+        box.addView(detail, dtp);
 
         TextView close = Ui.button(a, "Cerrar", false);
         close.setOnClickListener(new View.OnClickListener() {
@@ -549,6 +611,7 @@ final class Logros {
         }
         d.show();
         if (firstCell != null) firstCell.requestFocus();
+        avisarNivel(a);
     }
 
     private static int currentStreak(JSONObject s) {

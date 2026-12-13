@@ -52,6 +52,7 @@ final class Cuenta {
             android.graphics.drawable.GradientDrawable none = new android.graphics.drawable.GradientDrawable();
             none.setShape(android.graphics.drawable.GradientDrawable.OVAL);
             none.setColor(0x11FFFFFF);
+            if (Logros.marco(a) != 0) none.setStroke(Ui.dp(a, 3), Logros.marco(a)); // marco por nivel
             av.setBackground(Ui.states(ring, none));
             Ui.pop(av, 1.1f, Ui.dp(a, 2));
             av.setEmoji(Sync.avatar(a));
@@ -82,6 +83,8 @@ final class Cuenta {
                 @Override
                 public void run() {
                     String n = Sync.nick(a);
+                    String tt = Sync.title(a);
+                    if (!tt.isEmpty()) nk.setContentDescription(n + ", " + tt);
                     if (n.isEmpty()) {
                         nk.setText("✏  Agregar apodo");
                         nk.setTextColor(Ui.MUTE);
@@ -125,6 +128,28 @@ final class Cuenta {
             nkp.gravity = Gravity.CENTER_HORIZONTAL;
             nkp.topMargin = Ui.dp(a, 10);
             box.addView(nk, nkp);
+            if (!Sync.title(a).isEmpty()) {
+                TextView tl = Ui.text(a, "🏅 " + Sync.title(a), 13, 0xFFFFD08A, true);
+                tl.setGravity(Gravity.CENTER);
+                box.addView(tl);
+            }
+            TextView pers = Ui.button(a, "🎨 Personalizar (título, animalito y marco)", false);
+            pers.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    d.dismiss();
+                    Personalizar.show(a, new Runnable() {
+                        @Override
+                        public void run() {
+                            Cuenta.show(a);
+                        }
+                    });
+                }
+            });
+            LinearLayout.LayoutParams psp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            psp.gravity = Gravity.CENTER_HORIZONTAL;
+            psp.topMargin = Ui.dp(a, 8);
+            box.addView(pers, psp);
         }
         TextView title = Ui.text(a, linked ? "Cuenta vinculada ✓" : "Vincular con tu cuenta", 20, 0xFFFFFFFF, true);
         title.setGravity(Gravity.CENTER);

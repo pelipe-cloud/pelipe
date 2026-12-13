@@ -171,6 +171,7 @@ public class PlayerActivity extends AppCompatActivity {
             achQueue.add(d);
             return;
         }
+        Confeti.lanzar(this);
         achTitle.setText((String) d[1] + "  " + d[2]);
         achSub.setText((String) d[3]);
         achBox.setVisibility(View.VISIBLE);

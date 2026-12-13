@@ -323,7 +323,7 @@ public class MainActivity extends AppCompatActivity {
             JSONObject o = Repo.byId(id);
             if (o != null && Repo.visible(o)) cards.add(card(o, -1));
         }
-        if (!cards.isEmpty()) content.addView(Ui.row(this, "Mi lista ⭐", cards));
+        if (!cards.isEmpty()) content.addView(Ui.row(this, "Mis cosas 🔖", cards));
 
         if (!films.isEmpty()) content.addView(Ui.row(this, "Subidas recientes 🍿", cards(every, 20)));
         if (!series.isEmpty()) content.addView(Ui.row(this, "Series 📺", cards(series, 20)));
@@ -576,9 +576,17 @@ public class MainActivity extends AppCompatActivity {
             if (cm != null && cm.isActiveNetworkMetered()) return; // con datos móviles no gastamos
         } catch (Exception ignored) {
         }
+        if (Teaser.malo(this, Repo.id(heroItems.get(heroIdx)))) return; // iba a tirones en este equipo: queda la imagen
         String u = teaserUrl(heroItems.get(heroIdx));
         teaserTimed = false;
-        ExoPlayer p = new ExoPlayer.Builder(this).build();
+        ExoPlayer p = Teaser.build(this);
+        Teaser.vigilar(this, p, Repo.id(heroItems.get(heroIdx)), Repo.titulo(heroItems.get(heroIdx)), new Runnable() {
+            @Override
+            public void run() {
+                stopTeaser();
+                scheduleRotate(4000);
+            }
+        });
         p.setVolume(0f);
         p.setRepeatMode(Player.REPEAT_MODE_OFF); // una sola reproducción
         p.setVideoTextureView(heroTex);

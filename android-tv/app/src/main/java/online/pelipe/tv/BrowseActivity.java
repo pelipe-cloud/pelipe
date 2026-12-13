@@ -172,7 +172,7 @@ public class BrowseActivity extends AppCompatActivity {
                 JSONObject o = Repo.byId(id);
                 if (o != null && Repo.visible(o)) shown.add(o);
             }
-            empty.setText(shown.isEmpty() ? "Tu lista está vacía.\nAbre una película o serie y elige \"Mi lista\"." : "");
+            empty.setText(shown.isEmpty() ? "Aún no hay nada en Mis cosas.\nAbre una película o serie y toca la cinta 🔖 «Mis cosas»." : "");
         } else {
             if (query.length() >= 1) {
                 for (JSONObject o : Repo.list(null)) {

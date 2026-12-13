@@ -115,11 +115,17 @@ final class Ui {
     static void unclip(View v) {
         for (android.view.ViewParent p = v.getParent(); p instanceof ViewGroup; p = p.getParent()) {
             ViewGroup g = (ViewGroup) p;
-            // El recorte por relleno (padding) era lo que cortaba el aro; los contenedores con scroll siguen recortando en su borde
-            if (g.getClipToPadding()) g.setClipToPadding(false);
+            // El recorte por relleno (padding) era lo que cortaba el aro.
+            // Al llegar a un contenedor con scroll se PARA: lo que hay por encima debe seguir recortando al scroll en su borde
+            // (si no, al desplazar el contenido se dibuja encima de la barra superior y de los títulos).
             boolean scroll = g instanceof android.widget.ScrollView || g instanceof android.widget.HorizontalScrollView
                     || g instanceof android.widget.AbsListView || g.getClass().getName().contains("RecyclerView");
-            if (!scroll && g.getClipChildren()) g.setClipChildren(false);
+            if (scroll) {
+                if (g.getClipToPadding()) g.setClipToPadding(false);
+                break;
+            }
+            if (g.getClipToPadding()) g.setClipToPadding(false);
+            if (g.getClipChildren()) g.setClipChildren(false);
         }
     }
 
@@ -254,7 +260,7 @@ final class Ui {
 
     /* ---------------- barra superior ---------------- */
 
-    private static final String[][] NAV = {{"inicio", "🏠", "Inicio"}, {"peliculas", "🎬", "Películas"}, {"series", "📺", "Series"}, {"lista", "⭐", "Mi lista"}, {"buscar", "🔍", "Buscar"}};
+    private static final String[][] NAV = {{"inicio", "🏠", "Inicio"}, {"peliculas", "🎬", "Películas"}, {"series", "📺", "Series"}, {"lista", "🔖", "Mis cosas"}, {"buscar", "🔍", "Buscar"}};
 
     private static int navIcon(String key) {
         if (key.equals("lista")) return R.drawable.ic_nav_bookmark;
@@ -290,12 +296,11 @@ final class Ui {
             i = new Intent(a, BrowseActivity.class);
             i.putExtra("mode", key);
         }
-        i.putExtra("tabnav", true);
         a.startActivity(i);
-        a.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        a.overridePendingTransition(R.anim.nav_in, R.anim.nav_out);
         if (a instanceof BrowseActivity) {
             a.finish();
-            a.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+            a.overridePendingTransition(R.anim.nav_in, R.anim.nav_out);
         }
     }
 
@@ -324,6 +329,29 @@ final class Ui {
         return w.isEmpty() ? "" : w.substring(0, w.offsetByCodePoints(0, 1)).toUpperCase();
     }
 
+    /** Nombre del perfil activo y, debajo y más pequeño, el título elegido (solo el principal). */
+    static CharSequence perfilLabel(Context c) {
+        String n = Perfiles.nombre(c, Perfiles.activo(c));
+        String t = Perfiles.activo(c) == 0 ? Sync.title(c) : "";
+        if (t.isEmpty()) return n;
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(n + "\n" + t);
+        int st = n.length() + 1;
+        sb.setSpan(new android.text.style.RelativeSizeSpan(0.68f), st, sb.length(), 0);
+        sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFD08A), st, sb.length(), 0);
+        sb.setSpan(new android.text.style.StyleSpan(Typeface.NORMAL), st, sb.length(), 0);
+        return sb;
+    }
+
+    /** Marco redondo del animalito según el nivel (o transparente). */
+    static Drawable marcoAvatar(Context c) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        int m = Logros.marco(c);
+        g.setColor(0);
+        if (m != 0) g.setStroke(dp(c, 3), m);
+        return g;
+    }
+
     /** Refresca el animalito/inicial de Cuenta en el menú (celular y TV). */
     static void refreshCuenta(Activity a) {
         View root = a.getWindow().getDecorView();
@@ -335,7 +363,8 @@ final class Ui {
         View pi = root.findViewWithTag("perfil:icon");
         if (pi instanceof AvatarView) ((AvatarView) pi).setEmoji(Perfiles.emoji(a, Perfiles.activo(a)));
         View pl = root.findViewWithTag("perfil:label");
-        if (pl instanceof TextView) ((TextView) pl).setText(Perfiles.nombre(a, Perfiles.activo(a)));
+        if (pl instanceof TextView) ((TextView) pl).setText(perfilLabel(a));
+        if (pi instanceof AvatarView && Perfiles.activo(a) == 0) pi.setBackground(marcoAvatar(a));
         View lb = root.findViewWithTag("cuenta:label");
         if (lb instanceof TextView) {
             CharSequence in = cuentaInicial(a);
@@ -490,9 +519,10 @@ final class Ui {
             item.setBackground(states(grad(0xFF3C3C52, 0xFF2A2A3A, GradientDrawable.Orientation.TOP_BOTTOM, RING, dp(a, 2), r), selBg));
             View ic;
             if (perfil) {
-                AvatarView av = new AvatarView(a, 36, 22).autoPlay(800, 4000);
+                AvatarView av = new AvatarView(a, perfil ? 46 : 36, perfil ? 28 : 22).autoPlay(800, 4000);
                 av.setEmoji(Perfiles.emoji(a, Perfiles.activo(a)));
                 av.setTag("perfil:icon");
+                if (Perfiles.activo(a) == 0) av.setBackground(marcoAvatar(a));
                 av.setFocusable(false);
                 av.setClickable(false);
                 ic = av;
@@ -505,10 +535,12 @@ final class Ui {
                 t0.setPadding(dp(a, 10), dp(a, 7), dp(a, 10), dp(a, 7));
                 ic = t0;
             }
-            item.addView(ic, new LinearLayout.LayoutParams(dp(a, 42), dp(a, 36)));
-            String lbl = perfil ? Perfiles.nombre(a, Perfiles.activo(a)) : items[n][2];
-            TextView lb = text(a, lbl, 14, on ? ACC2 : TX, on);
-            lb.setSingleLine(true);
+            item.addView(ic, new LinearLayout.LayoutParams(dp(a, perfil ? 50 : 42), dp(a, perfil ? 46 : 36)));
+            CharSequence lbl = perfil ? perfilLabel(a) : items[n][2];
+            TextView lb = text(a, "", perfil ? 17 : 14, on ? ACC2 : TX, on || perfil);
+            lb.setText(lbl);
+            if (perfil) lb.setMaxLines(2);
+            else lb.setSingleLine(true);
             lb.setVisibility(View.GONE);
             if (perfil) lb.setTag("perfil:label");
             LinearLayout.LayoutParams lbp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
