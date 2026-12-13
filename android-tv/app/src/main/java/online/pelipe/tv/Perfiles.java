@@ -66,7 +66,7 @@ final class Perfiles {
 
     static String nombre(Context c, int id) {
         if (id == 0) {
-            String n = Sync.nick(c);
+            String n = Sync.display(c);
             return n.isEmpty() ? "Principal" : n;
         }
         JSONArray a = extras(c);

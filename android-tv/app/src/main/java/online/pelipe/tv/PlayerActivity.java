@@ -299,14 +299,33 @@ public class PlayerActivity extends AppCompatActivity {
     };
     private boolean scrubbing = false;
     /** 2.66: los botones de velocidad/temporizador siguen siempre a los controles (se ocultan a la vez). */
+    private boolean optsShown = false;
+
+    /** 2.67: los chips (velocidad/temporizador) aparecen y se van con un fundido igual al de los controles (antes saltaban de golpe). */
+    private void setOpts(boolean on) {
+        if (optsRow == null || on == optsShown) return;
+        optsShown = on;
+        optsRow.animate().cancel();
+        if (on) {
+            optsRow.setAlpha(0f);
+            optsRow.setVisibility(View.VISIBLE);
+            optsRow.animate().alpha(1f).setDuration(250).start();
+        } else {
+            optsRow.animate().alpha(0f).setDuration(250).withEndAction(new Runnable() {
+                @Override
+                public void run() {
+                    if (!optsShown) optsRow.setVisibility(View.GONE);
+                }
+            }).start();
+        }
+    }
+
     private final Runnable optsSync = new Runnable() {
         @Override
         public void run() {
-            if (optsRow != null && pv != null) {
-                boolean on = pv.isControllerFullyVisible();
-                if (on != (optsRow.getVisibility() == View.VISIBLE)) optsRow.setVisibility(on ? View.VISIBLE : View.GONE);
-            }
-            h.postDelayed(this, 200);
+            // Solo corrige si los controles están a la vista y los chips no; ocultarlos lo hace el aviso de visibilidad (con fundido)
+            if (optsRow != null && pv != null && pv.isControllerFullyVisible() && !optsShown) setOpts(true);
+            h.postDelayed(this, 400);
         }
     };
 
@@ -432,7 +451,7 @@ public class PlayerActivity extends AppCompatActivity {
             @Override
             public void onVisibilityChanged(int visibility) {
                 titleTv.setVisibility(visibility == View.VISIBLE ? View.VISIBLE : View.GONE);
-                if (optsRow != null) optsRow.setVisibility(visibility == View.VISIBLE ? View.VISIBLE : View.GONE);
+                setOpts(visibility == View.VISIBLE);
                 if (visibility == View.VISIBLE) armAutoHide();
                 else h.removeCallbacks(autoHide);
             }
@@ -692,6 +711,8 @@ public class PlayerActivity extends AppCompatActivity {
                 .build();
         player = new ExoPlayer.Builder(this, new DefaultRenderersFactory(this).setEnableDecoderFallback(true))
                 .setLoadControl(lc)
+                .setSeekBackIncrementMs(10000)
+                .setSeekForwardIncrementMs(10000)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(ds).setLoadErrorHandlingPolicy(new androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(6)))
                 .build();
         player.setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder()

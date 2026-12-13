@@ -74,7 +74,8 @@ final class Sync {
         String v = cur;
         java.util.Random r = new java.util.Random();
         while (v.equals(cur)) v = AV[r.nextInt(AV.length)];
-        sp(c).edit().putString("cuenta_av", v).commit();
+        sp(c).edit().putString("cuenta_av", v).putBoolean("cuenta_pdirty", true).commit();
+        touch(c, 1500);
         return v;
     }
 
@@ -86,7 +87,23 @@ final class Sync {
     static void setNick(Context c, String n) {
         n = n == null ? "" : n.trim();
         if (n.length() > 20) n = n.substring(0, 20);
-        sp(c).edit().putString("cuenta_nick", n).commit();
+        sp(c).edit().putString("cuenta_nick", n).putBoolean("cuenta_pdirty", true).commit();
+        touch(c, 1500);
+    }
+
+    /** 2.67: nombre para mostrar de la persona (apodo; si no hay, el primer nombre o la parte del correo antes de la @). */
+    static String display(Context c) {
+        String n = nick(c);
+        if (!n.isEmpty()) return n;
+        if (!linked(c)) return "";
+        String w = who(c).trim();
+        if (w.isEmpty()) return "";
+        int at = w.indexOf('@');
+        if (at > 0) w = w.substring(0, at);
+        int sp = w.indexOf(' ');
+        if (sp > 0) w = w.substring(0, sp);
+        if (w.length() > 16) w = w.substring(0, 16);
+        return w.isEmpty() ? "" : w.substring(0, 1).toUpperCase() + w.substring(1);
     }
 
     static boolean linked(Context c) {
@@ -239,7 +256,7 @@ final class Sync {
                                 if (own.isEmpty()) continue;
                                 sp(app).edit().putString("cuenta_owner", own).putString("cuenta_who", who)
                                         .putBoolean("cuenta_merge", true).putBoolean("cuenta_dirty", true).commit();
-                                avatar(app); // el animalito se sortea UNA vez, al vincular, y queda fijo hasta que la persona lo cambie
+                                // 2.67: el animalito y el apodo vienen de la cuenta (si no tiene, se sortea uno al primer uso y se guarda en la nube)
                                 try {
                                     Repo.http("DELETE", base() + "/vinculos/" + code, null, 8000, tk);
                                 } catch (Exception ignored) {
@@ -347,7 +364,7 @@ final class Sync {
                     }
                 } catch (Exception ignored) {
                 }
-                sp(app).edit().remove("cuenta_owner").remove("cuenta_who").remove("cuenta_merge").remove("cuenta_dirty").remove("cuenta_av").remove("cuenta_nick").apply();
+                sp(app).edit().remove("cuenta_owner").remove("cuenta_who").remove("cuenta_merge").remove("cuenta_dirty").remove("cuenta_av").remove("cuenta_nick").remove("cuenta_pdirty").apply();
                 Repo.MAIN.post(done);
             }
         });
@@ -437,6 +454,31 @@ final class Sync {
                     if (pch) {
                         sp(app).edit().putString("prog", local.toString()).apply();
                         ch = true;
+                    }
+                    // 2.67: apodo y animalito de la cuenta (así no hay que ponerlos de nuevo al reinstalar o cerrar sesión)
+                    try {
+                        boolean pd = sp(app).getBoolean("cuenta_pdirty", false);
+                        JSONObject an = fields.optJSONObject("apodo"), av = fields.optJSONObject("avatar");
+                        String cn = an == null ? "" : an.optString("stringValue", "");
+                        String ca = av == null ? "" : av.optString("stringValue", "");
+                        if (!pd || merge) {
+                            android.content.SharedPreferences.Editor ed = sp(app).edit();
+                            if (!cn.isEmpty() && !cn.equals(nick(app))) {
+                                ed.putString("cuenta_nick", cn);
+                                ch = true;
+                            }
+                            if (!ca.isEmpty() && !ca.equals(sp(app).getString("cuenta_av", ""))) {
+                                ed.putString("cuenta_av", ca);
+                                ch = true;
+                            }
+                            ed.apply();
+                        }
+                        if (ca.isEmpty() && !pd) {
+                            // la cuenta aún no tiene animalito/apodo guardados: se suben los de este equipo
+                            sp(app).edit().putBoolean("cuenta_pdirty", true).apply();
+                            touch(app, 2000);
+                        }
+                    } catch (Exception ignored3) {
                     }
                     // Logros: se unen los de los demás equipos de la cuenta
                     try {
@@ -589,6 +631,17 @@ final class Sync {
         fields.put("progreso", toFs(progOut));
         Repo.http("PATCH", url + "?updateMask.fieldPaths=favoritos&updateMask.fieldPaths=progreso", new JSONObject().put("fields", fields).toString(), 15000, t);
         sp(app).edit().putBoolean("cuenta_dirty", false).apply();
+        // 2.67: apodo y animalito, también aparte (si las reglas no lo permitieran, lo demás sigue igual)
+        try {
+            if (sp(app).getBoolean("cuenta_pdirty", false)) {
+                JSONObject pf = new JSONObject();
+                pf.put("apodo", S(nick(app)));
+                pf.put("avatar", S(avatar(app)));
+                Repo.http("PATCH", url + "?updateMask.fieldPaths=apodo&updateMask.fieldPaths=avatar", new JSONObject().put("fields", pf).toString(), 15000, t);
+                sp(app).edit().putBoolean("cuenta_pdirty", false).apply();
+            }
+        } catch (Exception ignored) {
+        }
         // Logros en una petición aparte: si las reglas de Firestore no lo permiten, favoritos y progreso siguen sincronizando igual
         try {
             String[] lg = Logros.cloudOut(app);

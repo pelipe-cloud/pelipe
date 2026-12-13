@@ -755,11 +755,12 @@ public class DetailActivity extends AppCompatActivity {
     private void updateButtons() {
         JSONObject p = Repo.prog(this, Repo.id(it));
         String label = "Ver ahora";
+        // 2.67: solo «Continuar» (el episodio o el minuto a veces se cortaban en pantallas chicas; ya se ven en la tarjeta)
         if (serie) {
-            if (p != null && p.optInt("s", 0) > 0) label = "Continuar  T" + p.optInt("s") + "·E" + p.optInt("e");
+            if (p != null && p.optInt("s", 0) > 0) label = "Continuar";
         } else {
             long t = p == null ? 0 : p.optLong("t", 0);
-            if (t > 10) label = "Continuar  ·  " + Repo.clock(t);
+            if (t > 10) label = "Continuar";
         }
         playBtn.setText("▶  " + label);
         boolean in = Repo.inLista(this, Repo.id(it));

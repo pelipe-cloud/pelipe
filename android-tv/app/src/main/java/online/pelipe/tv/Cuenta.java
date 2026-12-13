@@ -198,6 +198,19 @@ final class Cuenta {
             final TextView code = Ui.text(a, "······", 40, Ui.ACC2, true);
             code.setLetterSpacing(0.25f);
             code.setGravity(Gravity.CENTER);
+            if (!tv) {
+                // 2.67: un toque sobre el código lo copia
+                code.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        String c = code.getText().toString();
+                        if (c.length() != 6 || !c.matches("[0-9]{6}")) return;
+                        android.content.ClipboardManager cm = (android.content.ClipboardManager) a.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Código Pelipe", c));
+                        Toast.makeText(a, "Código copiado: " + c, Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
             final int qs = Ui.dp(a, tv ? 120 : 170);
             final ImageView qr = new ImageView(a);
             qr.setVisibility(View.GONE);
@@ -307,7 +320,7 @@ final class Cuenta {
                 public void code(final String c) {
                     if (!d.isShowing()) return;
                     code.setText(c);
-                    status.setText("El código vence en 15 minutos. Esta ventana se actualiza sola al vincular.");
+                    status.setText((tv ? "" : "Toca el código para copiarlo. ") + "El código vence en 15 minutos. Esta ventana se actualiza sola al vincular.");
                     final String link = WEB + "#/vincular?c=" + c;
                     if (tv) {
                         Bitmap b = qr(link, qs);

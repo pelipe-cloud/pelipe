@@ -111,11 +111,35 @@ final class Ui {
                 .setInterpolator(new android.view.animation.DecelerateInterpolator(2f)).start();
     }
 
+    /** 2.67: al crecer con el foco, ningún contenedor padre debe recortar el aro (se veía cortado en episodios, avatar y chips). */
+    static void unclip(View v) {
+        for (android.view.ViewParent p = v.getParent(); p instanceof ViewGroup; p = p.getParent()) {
+            ViewGroup g = (ViewGroup) p;
+            // El recorte por relleno (padding) era lo que cortaba el aro; los contenedores con scroll siguen recortando en su borde
+            if (g.getClipToPadding()) g.setClipToPadding(false);
+            boolean scroll = g instanceof android.widget.ScrollView || g instanceof android.widget.HorizontalScrollView
+                    || g instanceof android.widget.AbsListView || g.getClass().getName().contains("RecyclerView");
+            if (!scroll && g.getClipChildren()) g.setClipChildren(false);
+        }
+    }
+
     static void pop(View v, final float scale, final float lift) {
         plain(v);
+        v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View x) {
+                unclip(x);
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View x) {
+            }
+        });
+        if (v.isAttachedToWindow()) unclip(v);
         v.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override
             public void onFocusChange(View x, boolean f) {
+                if (f) unclip(x);
                 // Rebote suave al enfocar (con el control remoto) y al soltar
                 x.animate().scaleX(f ? scale : 1f).scaleY(f ? scale : 1f).translationZ(f ? lift : 0f).setDuration(f ? 190 : 130)
                         .setInterpolator(f ? new android.view.animation.OvershootInterpolator(1.8f) : new android.view.animation.DecelerateInterpolator()).start();
@@ -232,6 +256,17 @@ final class Ui {
 
     private static final String[][] NAV = {{"inicio", "🏠", "Inicio"}, {"peliculas", "🎬", "Películas"}, {"series", "📺", "Series"}, {"lista", "⭐", "Mi lista"}, {"buscar", "🔍", "Buscar"}};
 
+    private static int navIcon(String key) {
+        if (key.equals("lista")) return R.drawable.ic_nav_bookmark;
+        if (key.equals("buscar")) return R.drawable.ic_nav_search;
+        if (key.equals("inicio")) return R.drawable.ic_nav_home;
+        if (key.equals("peliculas")) return R.drawable.ic_nav_movie;
+        if (key.equals("series")) return R.drawable.ic_nav_tv;
+        if (key.equals("logros")) return R.drawable.ic_nav_trophy;
+        return R.drawable.ic_nav_settings;
+    }
+
+    /** 2.67: iconos del menú que cambian de color al enfocarlos */
     /** Acción de una opción del menú (inicio, películas, series, lista, buscar, cuenta). */
     static void go(Activity a, String sel, String key) {
         if (key.equals("perfil")) {
@@ -299,6 +334,8 @@ final class Ui {
         } else if (ic instanceof TextView) ((TextView) ic).setText(Sync.linked(a) ? Sync.avatar(a) : "👤");
         View pi = root.findViewWithTag("perfil:icon");
         if (pi instanceof AvatarView) ((AvatarView) pi).setEmoji(Perfiles.emoji(a, Perfiles.activo(a)));
+        View pl = root.findViewWithTag("perfil:label");
+        if (pl instanceof TextView) ((TextView) pl).setText(Perfiles.nombre(a, Perfiles.activo(a)));
         View lb = root.findViewWithTag("cuenta:label");
         if (lb instanceof TextView) {
             CharSequence in = cuentaInicial(a);
@@ -460,13 +497,17 @@ final class Ui {
                 av.setClickable(false);
                 ic = av;
             } else {
-                TextView t0 = text(a, items[n][1], 22, TX, false);
-                t0.setGravity(Gravity.CENTER);
+                // 2.67: iconos de línea, pequeños y sobrios (en vez de emojis de colores)
+                android.widget.ImageView t0 = new android.widget.ImageView(a);
+                t0.setImageResource(navIcon(key));
+                t0.setColorFilter(on ? ACC2 : 0xFFC9C9D6);
+                t0.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                t0.setPadding(dp(a, 10), dp(a, 7), dp(a, 10), dp(a, 7));
                 ic = t0;
             }
             item.addView(ic, new LinearLayout.LayoutParams(dp(a, 42), dp(a, 36)));
             String lbl = perfil ? Perfiles.nombre(a, Perfiles.activo(a)) : items[n][2];
-            TextView lb = text(a, lbl, 16, on ? ACC2 : TX, on);
+            TextView lb = text(a, lbl, 14, on ? ACC2 : TX, on);
             lb.setSingleLine(true);
             lb.setVisibility(View.GONE);
             if (perfil) lb.setTag("perfil:label");

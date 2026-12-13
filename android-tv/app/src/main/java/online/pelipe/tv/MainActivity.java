@@ -224,7 +224,30 @@ public class MainActivity extends AppCompatActivity {
             content.setClipToPadding(false);
             sv.addView(content, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             shell.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-            setContentView(Ui.finish(this, "inicio", shell));
+            View rootView = shell;
+            if (Xmas.on() && !Ui.tv(this)) {
+                // 2.67 (celular): la nieve cae desde TODA la barra negra de arriba hacia el banner, y se desvanece al bajar por la lista
+                FrameLayout wrap = new FrameLayout(this);
+                wrap.addView(shell, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                final Xmas.Flakes sn = Xmas.snowHome(this);
+                Xmas.homeSnow = sn;
+                final int snowH = Ui.dp(this, 206);
+                FrameLayout.LayoutParams snp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, snowH, Gravity.TOP);
+                wrap.addView(sn, snp);
+                final ScrollView svf = sv;
+                sv.getViewTreeObserver().addOnScrollChangedListener(new android.view.ViewTreeObserver.OnScrollChangedListener() {
+                    @Override
+                    public void onScrollChanged() {
+                        float a = 1f - svf.getScrollY() / (float) Ui.dp(MainActivity.this, 150);
+                        a = Math.max(0f, Math.min(1f, a));
+                        sn.setAlpha(a);
+                        int vis = a <= 0f ? View.INVISIBLE : View.VISIBLE;
+                        if (sn.getVisibility() != vis) sn.setVisibility(vis);
+                    }
+                });
+                rootView = wrap;
+            }
+            setContentView(Ui.finish(this, "inicio", rootView));
             built = true;
         }
         fill();
@@ -480,11 +503,11 @@ public class MainActivity extends AppCompatActivity {
         if (heroItems.size() > 1) f.addView(heroDots, dp);
         showHero(false);
         // 2.66: Navidad — nieve que cae un poco sobre el banner (no llega al fondo) y solo en el home
-        if (Xmas.on()) {
+        if (Xmas.on() && tv) {
             Xmas.Flakes sn = Xmas.snowHome(this);
             Xmas.homeSnow = sn;
-            f.addView(sn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, tv ? 170 : 150)));
-        } else {
+            f.addView(sn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 170)));
+        } else if (!Xmas.on()) {
             Xmas.homeSnow = null;
         }
         return f;
