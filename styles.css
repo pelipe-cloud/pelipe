@@ -839,3 +839,28 @@ html.pfs-on .player .ptl{height:28px}
   #acct .btn.sm[data-ic] .lbl{display:none}
   #acct .btn.sm[data-ic]::before{content:attr(data-ic);font-size:1.05rem;line-height:1}
 }
+
+/* ===== 2.66: turquesa como color secundario (pegar al FINAL de styles.css) =====
+   Naranja (--acc): logo, botones principales, progreso, Reproducir. Turquesa (--sec): foco, seleccion, enlaces, etiquetas. */
+:root{--sec:#2ec4b6;--sec-bg:rgba(46,196,182,.14)}
+
+/* foco con teclado / control remoto */
+a:focus-visible,button:focus-visible,.card:focus-visible,select:focus-visible{outline:2px solid var(--sec);outline-offset:2px}
+
+/* menu superior: opcion activa */
+#nav a.on{color:var(--sec);box-shadow:inset 0 -2px 0 var(--sec)}
+
+/* bordes al pasar o enfocar */
+#search input:focus,.newlist input:focus,.pform input:focus,.pform textarea:focus,.pform select:focus,.pedir-in input:focus{border-color:var(--sec)}
+.filters select:hover,.sort:hover,.genre:hover,.ep:hover,.surprise:hover,.surprise:focus-visible{border-color:var(--sec)}
+
+/* seleccionado */
+.filters select:has(option:checked:not([value=""])){border-color:var(--sec)}
+.sort.on{background:rgba(46,196,182,.16);border-color:var(--sec)}
+.ep.on{border-color:var(--sec);background:var(--sec-bg)}
+.srv.on{border-color:var(--sec);background:#10262a;box-shadow:0 0 0 1px var(--sec) inset}
+.btn.on{background:var(--sec);color:#06201d}
+.checks input,.pform .chk input,.pform .chk input[type=radio]{accent-color:var(--sec)}
+
+/* enlaces, etiquetas y numeros */
+.link,.sug-all,.sel-ok,.pnext-t .pn-s,.el-h,.ep b,.el-c .el-ph,.el-ph{color:var(--sec)}
