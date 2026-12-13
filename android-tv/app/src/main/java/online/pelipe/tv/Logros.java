@@ -489,7 +489,7 @@ final class Logros {
         detail.setTextColor(0xFFFFFFFF);
         detail.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         detail.setPadding(Ui.dp(a, 12), Ui.dp(a, 8), Ui.dp(a, 12), Ui.dp(a, 8));
-        detail.setBackground(Ui.shape(0xFF14142B, 0x55FFB347, Ui.dp(a, 1), Ui.dp(a, 12)));
+        detail.setBackground(Ui.shape(0xFF17327A, 0xFF5B8CFF, Ui.dp(a, 1), Ui.dp(a, 12))); // 2.69: azul de la plataforma (antes se confundía con lo amarillo)
 
         // Cuadrícula
         final int cols = tv ? 6 : 3;

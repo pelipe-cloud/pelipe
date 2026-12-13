@@ -112,6 +112,24 @@ final class Ui {
     }
 
     /** 2.67: al crecer con el foco, ningún contenedor padre debe recortar el aro (se veía cortado en episodios, avatar y chips). */
+    /**
+     * 2.69 (TV): arriba/abajo nunca deben saltar al menú lateral (solo se entra con «izquierda»).
+     * Si no hay nada más abajo/arriba en el contenido, el sistema elegía una opción del menú y lo abría sin querer.
+     */
+    static boolean noSaltarAlMenu(Activity a, android.view.KeyEvent e) {
+        if (e == null || !tv(a)) return false;
+        int c = e.getKeyCode();
+        if (c != android.view.KeyEvent.KEYCODE_DPAD_DOWN && c != android.view.KeyEvent.KEYCODE_DPAD_UP) return false;
+        View f = a.getCurrentFocus();
+        if (f == null || esTab(f)) return false;
+        View n = f.focusSearch(c == android.view.KeyEvent.KEYCODE_DPAD_DOWN ? View.FOCUS_DOWN : View.FOCUS_UP);
+        return esTab(n);
+    }
+
+    private static boolean esTab(View v) {
+        return v != null && v.getTag() instanceof String && ((String) v.getTag()).startsWith("tab:");
+    }
+
     static void unclip(View v) {
         for (android.view.ViewParent p = v.getParent(); p instanceof ViewGroup; p = p.getParent()) {
             ViewGroup g = (ViewGroup) p;
@@ -125,8 +143,20 @@ final class Ui {
                 break;
             }
             if (g.getClipToPadding()) g.setClipToPadding(false);
-            if (g.getClipChildren()) g.setClipChildren(false);
+            // Si un hijo directo de este contenedor es una lista con scroll, NO se le quita el recorte:
+            // es el que impide que la lista se dibuje encima de la barra superior / encabezado al desplazar.
+            if (g.getClipChildren() && !tieneScroll(g)) g.setClipChildren(false);
         }
+    }
+
+    private static boolean esScroll(View v) {
+        return v instanceof android.widget.ScrollView || v instanceof android.widget.HorizontalScrollView
+                || v instanceof android.widget.AbsListView || v.getClass().getName().contains("RecyclerView");
+    }
+
+    private static boolean tieneScroll(ViewGroup g) {
+        for (int i = 0; i < g.getChildCount(); i++) if (esScroll(g.getChildAt(i))) return true;
+        return false;
     }
 
     static void pop(View v, final float scale, final float lift) {
@@ -296,8 +326,10 @@ final class Ui {
             i = new Intent(a, BrowseActivity.class);
             i.putExtra("mode", key);
         }
+        if (tv(a) && railClose != null) railClose.run(); // 2.69: el menú se cierra antes de cambiar de pantalla (no queda abierto «detrás»)
         a.startActivity(i);
         a.overridePendingTransition(R.anim.nav_in, R.anim.nav_out);
+        if (a instanceof DetailActivity && key.equals("inicio")) a.finish(); // 2.69: desde una ficha, Inicio cierra la ficha
         if (a instanceof BrowseActivity) {
             a.finish();
             a.overridePendingTransition(R.anim.nav_in, R.anim.nav_out);
@@ -448,6 +480,7 @@ final class Ui {
     }
 
     private static Runnable railOpen = null;
+    private static Runnable railClose = null;
 
     /** TV: abre (expande) el menú lateral; se usa al volver el foco a una opción. */
     static void railOpen() {
@@ -500,7 +533,7 @@ final class Ui {
             LinearLayout item = new LinearLayout(a);
             item.setOrientation(LinearLayout.HORIZONTAL);
             item.setGravity(Gravity.CENTER_VERTICAL);
-            item.setPadding(dp(a, 6), dp(a, 8), dp(a, 10), dp(a, 8));
+            item.setPadding(dp(a, perfil ? 2 : 4), dp(a, 8), dp(a, perfil ? 2 : 6), dp(a, 8)); // 2.69: más holgura para que el marco del avatar no se corte
             item.setFocusable(true);
             item.setClickable(true);
             item.setTag("tab:" + key);
@@ -532,12 +565,12 @@ final class Ui {
                 t0.setImageResource(navIcon(key));
                 t0.setColorFilter(on ? ACC2 : 0xFFC9C9D6);
                 t0.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-                t0.setPadding(dp(a, 10), dp(a, 7), dp(a, 10), dp(a, 7));
+                t0.setPadding(dp(a, 11), dp(a, 8), dp(a, 11), dp(a, 8));
                 ic = t0;
             }
-            item.addView(ic, new LinearLayout.LayoutParams(dp(a, perfil ? 50 : 42), dp(a, perfil ? 46 : 36)));
+            item.addView(ic, new LinearLayout.LayoutParams(dp(a, perfil ? 50 : 40), dp(a, perfil ? 46 : 34)));
             CharSequence lbl = perfil ? perfilLabel(a) : items[n][2];
-            TextView lb = text(a, "", perfil ? 17 : 14, on ? ACC2 : TX, on || perfil);
+            TextView lb = text(a, "", perfil ? 17 : 12.5f, on ? ACC2 : TX, on || perfil);
             lb.setText(lbl);
             if (perfil) lb.setMaxLines(2);
             else lb.setSingleLine(true);
@@ -652,6 +685,7 @@ final class Ui {
             }
         };
         railOpen = setOpen;
+        railClose = setClosed;
 
         final android.view.ViewTreeObserver.OnGlobalFocusChangeListener gl = new android.view.ViewTreeObserver.OnGlobalFocusChangeListener() {
             private boolean isTab(View v) {

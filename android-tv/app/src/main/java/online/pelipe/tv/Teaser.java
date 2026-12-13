@@ -1,6 +1,7 @@
 package online.pelipe.tv;
 
 import android.content.Context;
+import android.os.Build;
 
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -22,6 +23,12 @@ final class Teaser {
     }
 
     static boolean malo(Context c, String id) {
+        // 2.69: al instalar una versión nueva (o un teaser rehecho) se vuelve a probar: la lista de «malos» se borra
+        try {
+            long v = Build.VERSION.SDK_INT >= 28 ? c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode() : c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode;
+            if (Repo.sp(c).getLong("teaser_mal_v", 0) != v) Repo.sp(c).edit().remove("teaser_mal").putLong("teaser_mal_v", v).apply();
+        } catch (Throwable ignored) {
+        }
         return ("," + Repo.sp(c).getString("teaser_mal", "") + ",").contains("," + id + ",");
     }
 

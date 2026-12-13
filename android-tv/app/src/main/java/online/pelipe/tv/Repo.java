@@ -339,7 +339,7 @@ final class Repo {
 
 
 
-    /** Imágenes y duración de los episodios de una temporada (TMDB): {"<ep>":{"s":"/ruta.jpg","r":minutos}} o null. Se guarda en el teléfono. */
+    /** Imágenes y duración de los episodios de una temporada (TMDB): {"<ep>":{"s":"/ruta.jpg","r":minutos,"n":"nombre","o":"sinopsis"}} o null. Se guarda en el teléfono. */
     static void stills(final Context ctx, final JSONObject o, final int season, final CreditsCb cb) {
         final Context app = ctx.getApplicationContext();
         final String id = id(o);
@@ -349,7 +349,7 @@ final class Repo {
                 JSONObject res = null;
                 try {
                     SharedPreferences p = sp(app);
-                    String k = "st1_" + id + "_" + season;
+                    String k = "st2_" + id + "_" + season; // 2.69: ahora también nombre y sinopsis del episodio
                     String c = p.getString(k, null);
                     if (c != null) res = new JSONObject(c);
                     else if (!tmdbKey.isEmpty()) {
@@ -390,6 +390,8 @@ final class Repo {
             JSONObject x = new JSONObject();
             x.put("s", e.isNull("still_path") ? "" : e.optString("still_path", ""));
             x.put("r", e.optInt("runtime", 0));
+            x.put("n", e.optString("name", ""));
+            x.put("o", e.optString("overview", ""));
             out.put(String.valueOf(e.optInt("episode_number")), x);
         }
         return out;

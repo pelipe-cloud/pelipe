@@ -166,10 +166,39 @@ public class MainActivity extends AppCompatActivity {
         String id = in.getStringExtra("open_id");
         if (id == null) return;
         in.removeExtra("open_id");
-        if (Repo.byId(id) == null) return;
-        Intent d = new Intent(this, DetailActivity.class);
-        d.putExtra("id", id);
-        startActivity(d);
+        abrirTitulo(id, 0);
+    }
+
+    /**
+     * 2.69: el aviso push llega apenas se publica, pero el catálogo del sitio tarda un poco en actualizarse.
+     * Si el título aún no está, se vuelve a pedir el catálogo cada 12 s (hasta ~4 min) y entonces abre su ficha
+     * (antes se quedaba en el inicio).
+     */
+    private void abrirTitulo(final String id, final int intento) {
+        if (isFinishing()) return;
+        if (Repo.byId(id) != null) {
+            Intent d = new Intent(this, DetailActivity.class);
+            d.putExtra("id", id);
+            startActivity(d);
+            return;
+        }
+        if (intento >= 20) return;
+        if (intento == 0) Toast.makeText(this, "Preparando el título nuevo…", Toast.LENGTH_SHORT).show();
+        Repo.load(this, true, new Repo.Listener() {
+            @Override
+            public void onData() {
+            }
+
+            @Override
+            public void onError(String msg) {
+            }
+        });
+        Repo.MAIN.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                abrirTitulo(id, intento + 1);
+            }
+        }, 12000);
     }
 
     @Override
@@ -703,6 +732,12 @@ public class MainActivity extends AppCompatActivity {
     private void scheduleRotate(long ms) {
         Repo.MAIN.removeCallbacks(rotate);
         Repo.MAIN.postDelayed(rotate, ms);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        if (Ui.noSaltarAlMenu(this, e)) return true; // 2.69: abajo/arriba no abren el menú lateral por error
+        return super.dispatchKeyEvent(e);
     }
 
     @Override

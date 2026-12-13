@@ -752,15 +752,29 @@ public class DetailActivity extends AppCompatActivity {
         return null;
     }
 
+    /** Segundos (o ms) guardados → 1:02:03 / 12:34. */
+    private static String hms(long t) {
+        if (t > 100000L * 1000) t = t / 1000; // por si viniera en ms
+        long sec = t;
+        long h = sec / 3600, m = (sec % 3600) / 60, x = sec % 60;
+        return h > 0 ? String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, x) : String.format(java.util.Locale.US, "%d:%02d", m, x);
+    }
+
     private void updateButtons() {
         JSONObject p = Repo.prog(this, Repo.id(it));
         String label = "Ver ahora";
         // 2.67: solo «Continuar» (el episodio o el minuto a veces se cortaban en pantallas chicas; ya se ven en la tarjeta)
+        // 2.69: en TV sí se muestra dónde se quedó (T2·E5 12:34); en celular solo «Continuar»
         if (serie) {
-            if (p != null && p.optInt("s", 0) > 0) label = "Continuar";
+            if (p != null && p.optInt("s", 0) > 0) {
+                label = "Continuar";
+                if (tv) {
+                    label += "  T" + p.optInt("s") + "·E" + p.optInt("e") + (p.optLong("t", 0) > 10 ? "  " + hms(p.optLong("t", 0)) : "");
+                }
+            }
         } else {
             long t = p == null ? 0 : p.optLong("t", 0);
-            if (t > 10) label = "Continuar";
+            if (t > 10) label = tv ? "Continuar  " + hms(t) : "Continuar";
         }
         playBtn.setText("▶  " + label);
         boolean in = Repo.inLista(this, Repo.id(it));
@@ -1011,13 +1025,16 @@ public class DetailActivity extends AppCompatActivity {
             r.addView(tile, new LinearLayout.LayoutParams(d(tv ? 112 : 92), d(tv ? 64 : 52)));
             LinearLayout t = new LinearLayout(this);
             t.setOrientation(LinearLayout.VERTICAL);
-            String nm = ep.titulo.isEmpty() ? "Episodio " + ep.n : ep.titulo;
+            // 2.69: si el catálogo no trae el nombre / sinopsis del episodio, se usan los de TMDB
+            String tn = se == null ? "" : se.optString("n", "").trim();
+            String nm = !ep.titulo.isEmpty() ? ep.titulo : (!tn.isEmpty() ? tn : "Episodio " + ep.n);
+            String sinEp = !ep.sinopsis.isEmpty() ? ep.sinopsis : (se == null ? "" : se.optString("o", "").trim());
             TextView tt = Ui.text(this, nm, 15, Ui.TX, true);
             tt.setSingleLine(true);
             tt.setEllipsize(TextUtils.TruncateAt.END);
             t.addView(tt);
-            if (tv && !ep.sinopsis.isEmpty()) {
-                TextView sy = Ui.text(this, ep.sinopsis, 12, Ui.MUTE, false);
+            if (tv && !sinEp.isEmpty()) {
+                TextView sy = Ui.text(this, sinEp, 12, Ui.MUTE, false);
                 sy.setMaxLines(2);
                 sy.setEllipsize(TextUtils.TruncateAt.END);
                 t.addView(sy);
@@ -1197,6 +1214,12 @@ public class DetailActivity extends AppCompatActivity {
         super.onPause();
         stopPrev();
         Trailer.dismiss();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        if (Ui.noSaltarAlMenu(this, e)) return true; // 2.69: abajo/arriba no abren el menú lateral por error
+        return super.dispatchKeyEvent(e);
     }
 
     @Override

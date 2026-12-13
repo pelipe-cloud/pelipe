@@ -124,15 +124,33 @@ final class Trailer {
                     return;
                 }
                 bridge.id = id;
-                String html = "<!doctype html><html><head><meta name=viewport content='width=device-width,initial-scale=1'>"
-                        + "<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{width:100%;height:100%}</style></head>"
-                        + "<body><div id=p></div><script src='https://www.youtube.com/iframe_api'></script><script>"
-                        + "function onYouTubeIframeAPIReady(){new YT.Player('p',{videoId:'" + id + "',"
-                        + "playerVars:{autoplay:1,playsinline:1,rel:0,modestbranding:1,fs:0,origin:'https://pelipe.online'},"
-                        + "events:{onReady:function(e){e.target.playVideo()},onError:function(e){PelipeTrailer.err()}}});}"
-                        + "setTimeout(function(){if(!window.YT||!YT.Player){PelipeTrailer.err()}},9000);"
-                        + "</script></body></html>";
-                mine.loadDataWithBaseURL("https://pelipe.online/", html, "text/html", "utf-8", null);
+                // 2.69: YouTube exige el "Referer" de quien incrusta (si no, error 153 y se queda en negro): se manda pelipe.online
+                // 'playsinline' y 'autoplay' por la URL; si aparece el error de YouTube o la página falla, se abre la app de YouTube.
+                final java.util.Map<String, String> hd = new java.util.HashMap<String, String>();
+                hd.put("Referer", "https://pelipe.online/");
+                mine.setWebViewClient(new android.webkit.WebViewClient() {
+                    @Override
+                    public void onReceivedError(WebView v, android.webkit.WebResourceRequest rq, android.webkit.WebResourceError er) {
+                        if (rq != null && rq.isForMainFrame()) bridge.err();
+                    }
+
+                    @Override
+                    public void onPageFinished(final WebView v, String url) {
+                        v.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (web != v) return;
+                                v.evaluateJavascript("(function(){var e=document.querySelector('.ytp-error,.ytp-error-content-wrap');return e?'1':'0'})()", new android.webkit.ValueCallback<String>() {
+                                    @Override
+                                    public void onReceiveValue(String r) {
+                                        if (r != null && r.contains("1")) bridge.err();
+                                    }
+                                });
+                            }
+                        }, 4500);
+                    }
+                });
+                mine.loadUrl("https://www.youtube.com/embed/" + id + "?autoplay=1&playsinline=1&rel=0&modestbranding=1&fs=0&origin=https%3A%2F%2Fpelipe.online", hd);
             }
         });
         web.requestFocus();

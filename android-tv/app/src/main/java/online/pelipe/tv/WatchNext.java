@@ -25,6 +25,7 @@ final class WatchNext {
     }
 
     private static final Map<String, Long> LAST = new HashMap<String, Long>();
+    private static boolean diag = false;
 
     private static boolean on(Context c) {
         return Build.VERSION.SDK_INT >= 26 && c.getPackageManager().hasSystemFeature("android.software.leanback");
@@ -45,6 +46,12 @@ final class WatchNext {
                     JSONObject it = Repo.byId(id);
                     if (it == null) return;
                     if (t < 60 && s <= 0) return; // una película que apenas empezó no se publica
+                    // 2.69: diagnóstico (una vez por sesión) para ver en #/errores por qué no sale «Seguir mirando»
+                    if (!diag) {
+                        diag = true;
+                        boolean perm = Build.VERSION.SDK_INT < 23 || c.checkSelfPermission("com.android.providers.tv.permission.WRITE_EPG_DATA") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                        ErrLog.report(c, "watchnext", Repo.titulo(it), "", 0, "intento de publicar · permiso WRITE_EPG_DATA " + (perm ? "SÍ" : "NO concedido") + " · Android " + Build.VERSION.SDK_INT);
+                    }
                     String title = Repo.titulo(it);
                     if (s > 0) title += "  ·  T" + s + " E" + e;
                     ContentValues v = new ContentValues();

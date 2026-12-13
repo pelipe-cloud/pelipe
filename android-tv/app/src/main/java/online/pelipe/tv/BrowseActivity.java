@@ -120,11 +120,35 @@ public class BrowseActivity extends AppCompatActivity {
                 if (isFinishing()) return;
                 buildChips();
                 refresh();
+                if (Ui.tv(BrowseActivity.this) && !mode.equals("buscar")) focusFirst(0);
             }
 
             @Override
             public void onError(String msg) {
                 empty.setText(msg);
+            }
+        });
+    }
+
+    /** 2.69 (TV): al entrar a Películas / Series / Mis cosas el cursor queda en la primera tarjeta (no en una categoría al azar). */
+    private void focusFirst(final int intento) {
+        if (isFinishing() || grid == null || shown.isEmpty()) return;
+        grid.post(new Runnable() {
+            @Override
+            public void run() {
+                RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(0);
+                View c = vh == null ? null : vh.itemView;
+                if (c instanceof ViewGroup && ((ViewGroup) c).getChildCount() > 0) c = ((ViewGroup) c).getChildAt(0);
+                if (c != null && c.isFocusable()) c.requestFocus();
+                else if (intento < 8) {
+                    final int n = intento + 1;
+                    grid.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            focusFirst(n);
+                        }
+                    }, 120);
+                }
             }
         });
     }
@@ -192,6 +216,12 @@ public class BrowseActivity extends AppCompatActivity {
             });
         }
         grid.getAdapter().notifyDataSetChanged();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        if (Ui.noSaltarAlMenu(this, e)) return true; // 2.69: abajo/arriba no abren el menú lateral por error
+        return super.dispatchKeyEvent(e);
     }
 
     @Override

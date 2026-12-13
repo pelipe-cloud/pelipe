@@ -42,6 +42,8 @@ final class Personalizar {
         // ---- Título ----
         col.addView(Ui.text(a, "Título bajo tu nombre", 14, 0xFFFFD08A, true));
         List<View> ts = new ArrayList<View>();
+        final List<View> tCells = new ArrayList<View>();
+        final List<String> tVals = new ArrayList<String>();
         final String cur = Sync.title(a);
         List<String> tit = new ArrayList<String>();
         tit.add("");
@@ -52,12 +54,13 @@ final class Personalizar {
                 @Override
                 public void onClick(View v) {
                     Sync.setTitle(a, t);
-                    d.dismiss();
+                    marcar(a, tCells, tVals, t); // 2.69: la ventana se queda abierta hasta que la persona decida salir
                     Ui.refreshCuenta(a);
-                    if (done != null) done.run();
                 }
             });
             ts.add(c);
+            tCells.add(c);
+            tVals.add(t);
         }
         col.addView(grid(a, ts, tv ? 4 : 2));
 
@@ -70,6 +73,8 @@ final class Personalizar {
         col.addView(ex);
         final String curAv = Sync.avatar(a);
         List<View> as = new ArrayList<View>();
+        final List<View> aCells = new ArrayList<View>();
+        final List<String> aVals = new ArrayList<String>();
         for (final String[] e : Sync.exclusivos()) {
             final boolean ok = Sync.disponible(a, e[0]);
             TextView c = cell(a, ok ? e[0] : "🔒", 26, ok && e[0].equals(curAv));
@@ -81,20 +86,28 @@ final class Personalizar {
                         Toast.makeText(a, "Se desbloquea con el logro «" + Logros.nameOf(e[1]) + "»", Toast.LENGTH_LONG).show();
                         return;
                     }
-                    elegir(a, d, e[0], done);
+                    Sync.setAvatar(a, e[0]);
+                    marcar(a, aCells, aVals, e[0]);
+                    Ui.refreshCuenta(a);
                 }
             });
             as.add(c);
+            aCells.add(c);
+            aVals.add(ok ? e[0] : "🔒");
         }
         for (final String e : Sync.normales()) {
             TextView c = cell(a, e, 26, e.equals(curAv));
             c.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    elegir(a, d, e, done);
+                    Sync.setAvatar(a, e);
+                    marcar(a, aCells, aVals, e);
+                    Ui.refreshCuenta(a);
                 }
             });
             as.add(c);
+            aCells.add(c);
+            aVals.add(e);
         }
         col.addView(grid(a, as, tv ? 8 : 6));
 
@@ -129,14 +142,29 @@ final class Personalizar {
             w.setAttributes(lp);
             w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         }
+        d.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(android.content.DialogInterface di) {
+                if (done != null) done.run();
+            }
+        });
         d.show();
     }
 
-    private static void elegir(Activity a, Dialog d, String e, Runnable done) {
-        Sync.setAvatar(a, e);
-        d.dismiss();
-        Ui.refreshCuenta(a);
-        if (done != null) done.run();
+    /** Resalta solo la opción elegida (sin cerrar la ventana). */
+    private static void marcar(Activity a, List<View> cells, List<String> vals, String v) {
+        for (int i = 0; i < cells.size(); i++) {
+            boolean sel = vals.get(i).equals(v);
+            TextView t = (TextView) cells.get(i);
+            estilo(a, t, sel);
+        }
+    }
+
+    private static void estilo(Activity a, TextView t, boolean sel) {
+        t.setTextColor(sel ? 0xFFFFFFFF : Ui.TX);
+        t.setTypeface(null, sel ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        float r = Ui.dp(a, 12);
+        t.setBackground(Ui.states(Ui.shape(0xFF30303F, Ui.RING, Ui.dp(a, 3), r), Ui.shape(sel ? 0x33FF7A18 : Ui.BG3, sel ? Ui.ACC : Ui.LINE, Ui.dp(a, sel ? 2 : 1), r)));
     }
 
     private static TextView cell(Activity a, String label, float sp, boolean sel) {
@@ -146,8 +174,7 @@ final class Personalizar {
         t.setPadding(Ui.dp(a, 6), Ui.dp(a, 8), Ui.dp(a, 6), Ui.dp(a, 8));
         t.setFocusable(true);
         t.setClickable(true);
-        float r = Ui.dp(a, 12);
-        t.setBackground(Ui.states(Ui.shape(0xFF30303F, Ui.RING, Ui.dp(a, 3), r), Ui.shape(sel ? 0x33FF7A18 : Ui.BG3, sel ? Ui.ACC : Ui.LINE, Ui.dp(a, sel ? 2 : 1), r)));
+        estilo(a, t, sel);
         Ui.pop(t, 1.06f, 0f);
         return t;
     }
