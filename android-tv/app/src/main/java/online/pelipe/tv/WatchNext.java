@@ -25,7 +25,7 @@ final class WatchNext {
     }
 
     private static final Map<String, Long> LAST = new HashMap<String, Long>();
-    private static boolean diag = false;
+    private static boolean diag = false, insDiag = false;
 
     private static boolean on(Context c) {
         return Build.VERSION.SDK_INT >= 26 && c.getPackageManager().hasSystemFeature("android.software.leanback");
@@ -63,10 +63,19 @@ final class WatchNext {
                     String title = Repo.titulo(it);
                     if (s > 0) title += "  ·  T" + s + " E" + e;
                     ContentValues v = new ContentValues();
-                    v.put(TvContract.WatchNextPrograms.COLUMN_TYPE, TvContract.WatchNextPrograms.TYPE_MOVIE);
+                    boolean serie = s > 0;
+                    // 2.72: Google TV descarta tarjetas sin posición/duración; siempre se manda una duración (la real o una estimada)
+                    long dur = d > 0 ? d : (serie ? 2700 : 6000);
+                    long pos = Math.max(1, Math.min(t, dur - 1));
+                    v.put(TvContract.WatchNextPrograms.COLUMN_TYPE, serie ? TvContract.WatchNextPrograms.TYPE_TV_EPISODE : TvContract.WatchNextPrograms.TYPE_MOVIE);
                     v.put(TvContract.WatchNextPrograms.COLUMN_WATCH_NEXT_TYPE, TvContract.WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE);
                     v.put(TvContract.WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS, System.currentTimeMillis());
-                    v.put(TvContract.WatchNextPrograms.COLUMN_TITLE, title);
+                    v.put(TvContract.WatchNextPrograms.COLUMN_TITLE, Repo.titulo(it));
+                    if (serie) {
+                        v.put("season_display_number", String.valueOf(s));
+                        v.put("episode_display_number", String.valueOf(e));
+                        v.put("episode_title", "Temporada " + s + " · Episodio " + e);
+                    }
                     String sin = Repo.str(it, "sinopsis");
                     if (!sin.isEmpty()) v.put(TvContract.WatchNextPrograms.COLUMN_SHORT_DESCRIPTION, sin.length() > 180 ? sin.substring(0, 180) + "…" : sin);
                     String img = Repo.poster(it);
@@ -74,19 +83,21 @@ final class WatchNext {
                         v.put(TvContract.WatchNextPrograms.COLUMN_POSTER_ART_URI, img);
                         v.put(TvContract.WatchNextPrograms.COLUMN_POSTER_ART_ASPECT_RATIO, TvContract.WatchNextPrograms.ASPECT_RATIO_2_3);
                     }
-                    if (d > 0) {
-                        v.put(TvContract.WatchNextPrograms.COLUMN_DURATION_MILLIS, (int) Math.min(Integer.MAX_VALUE, d * 1000L));
-                        v.put(TvContract.WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS, (int) Math.min(Integer.MAX_VALUE, t * 1000L));
-                    }
+                    v.put(TvContract.WatchNextPrograms.COLUMN_DURATION_MILLIS, (int) Math.min(Integer.MAX_VALUE, dur * 1000L));
+                    v.put(TvContract.WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS, (int) Math.min(Integer.MAX_VALUE, pos * 1000L));
                     v.put(TvContract.WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID, id);
                     Intent open = new Intent(c, MainActivity.class).setAction("online.pelipe.tv.OPEN").putExtra("open_id", id);
                     v.put(TvContract.WatchNextPrograms.COLUMN_INTENT_URI, open.toUri(Intent.URI_INTENT_SCHEME));
-                    long row = find(c, id);
-                    if (row >= 0) c.getContentResolver().update(ContentUris.withAppendedId(TvContract.WatchNextPrograms.CONTENT_URI, row), v, null, null);
-                    else {
-                        android.net.Uri u = c.getContentResolver().insert(TvContract.WatchNextPrograms.CONTENT_URI, v);
-                        // Diagnóstico: aparece en la página de errores de la web (#/errores)
-                        ErrLog.report(c, "watchnext", Repo.titulo(it), "", 0, u == null ? "insert devolvió null (el sistema lo rechazó)" : "insertado OK: " + u);
+                    // se borran las tarjetas anteriores de este título (antes se acumulaban: 6693, 6694, 6695…) y se publica una sola
+                    int borradas = 0;
+                    try {
+                        borradas = c.getContentResolver().delete(TvContract.WatchNextPrograms.CONTENT_URI, TvContract.WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID + "=?", new String[]{id});
+                    } catch (Throwable ignored) {
+                    }
+                    android.net.Uri u = c.getContentResolver().insert(TvContract.WatchNextPrograms.CONTENT_URI, v);
+                    if (!insDiag) {
+                        insDiag = true;
+                        ErrLog.report(c, "watchnext", Repo.titulo(it), "", 0, (u == null ? "insert devolvió null (el sistema lo rechazó)" : "insertado OK: " + u) + " · borradas antes: " + borradas + " · dur " + dur + "s pos " + pos + "s");
                     }
                 } catch (Throwable ex) {
                     ErrLog.report(c, "watchnext", "", "", 0, ex.toString());

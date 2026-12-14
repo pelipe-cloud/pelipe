@@ -563,7 +563,7 @@ final class Ui {
     }
 
     private static Runnable railOpen = null;
-    private static Runnable railClose = null;
+    static Runnable railClose = null;
 
     /** TV: abre (expande) el menú lateral; se usa al volver el foco a una opción. */
     static void railOpen() {
