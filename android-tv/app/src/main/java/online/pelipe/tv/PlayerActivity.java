@@ -1199,4 +1199,10 @@ public class PlayerActivity extends AppCompatActivity {
         }
         super.onDestroy();
     }
+
+    @Override
+    public void finish() {
+        ErrLog.finishTrace(this, "Reproductor");
+        super.finish();
+    }
 }

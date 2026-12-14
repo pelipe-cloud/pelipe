@@ -66,6 +66,7 @@ public class DetailActivity extends AppCompatActivity {
         String id = getIntent().getStringExtra("id");
         it = id == null ? null : Repo.byId(id);
         if (it == null) {
+            ErrLog.report(this, "finish", "Detalle", "", 0, "se cerró porque no encontró el título id=" + id + " (catálogo con " + Repo.all.size() + " títulos)");
             finish();
             return;
         }
@@ -1324,5 +1325,11 @@ public class DetailActivity extends AppCompatActivity {
                 focusWanted = false;
             }
         }
+    }
+
+    @Override
+    public void finish() {
+        ErrLog.finishTrace(this, "Detalle");
+        super.finish();
     }
 }

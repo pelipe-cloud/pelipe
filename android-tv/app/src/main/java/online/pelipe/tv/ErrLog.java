@@ -123,6 +123,26 @@ final class ErrLog {
         }
     }
 
+    /** 2.76: anota quién llamó a finish() de una pantalla cuando NO fue el botón Atrás ni una pulsación (cierres inesperados). Tipo «finish» en #/errores. */
+    static void finishTrace(Context c, String pantalla) {
+        try {
+            StackTraceElement[] st = new Throwable().getStackTrace();
+            StringBuilder sb = new StringBuilder();
+            int k = 0;
+            for (StackTraceElement el : st) {
+                String m = el.getMethodName();
+                if (m.equals("finishTrace") || m.equals("finish")) continue;
+                if (m.contains("Back") || m.contains("KeyEvent") || m.contains("onKey") || m.contains("onClick") || m.contains("performClick")) return; // salida normal del usuario
+                if (k < 7) {
+                    sb.append(el.getClassName().replace("online.pelipe.tv.", "").replace("android.", "a.")).append('.').append(m).append(':').append(el.getLineNumber()).append(" < ");
+                    k++;
+                }
+            }
+            report(c, "finish", pantalla, "", 0, sb.toString());
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** tipo: "error" (no cargó) o "parada" (cortes de buffer). peli: título; ep: "1x5" o ""; pos: segundo del video. */
     static void report(final Context c0, final String tipo, final String peli, final String ep, final long pos, final String detalle) {
         if (sent >= 12) return; // tope por sesión de la app

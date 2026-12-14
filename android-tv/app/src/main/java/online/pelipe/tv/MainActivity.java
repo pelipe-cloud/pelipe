@@ -749,7 +749,12 @@ public class MainActivity extends AppCompatActivity {
         Sync.pull(this, new Runnable() {
             @Override
             public void run() {
-                if (built && !isFinishing() && !Repo.all.isEmpty()) fill();
+                if (built && !isFinishing() && !Repo.all.isEmpty()) {
+                    fill();
+                    // 2.76: al reconstruir el inicio el cursor vuelve a «Reproducir» de la portada (antes quedaba en cualquier parte)
+                    View fc = getCurrentFocus();
+                    if (Ui.tv(MainActivity.this) && heroPlay != null && (fc == null || !fc.isAttachedToWindow() || Ui.esTab(fc))) heroPlay.requestFocus();
+                }
             }
         });
         // Al volver del reproductor o de una ficha: refrescar "Continuar viendo" / "Mi lista" si cambiaron
@@ -807,5 +812,11 @@ public class MainActivity extends AppCompatActivity {
         Xmas.homeSnow = null;
         super.onDestroy();
         stopTeaser();
+    }
+
+    @Override
+    public void finish() {
+        ErrLog.finishTrace(this, "Inicio");
+        super.finish();
     }
 }

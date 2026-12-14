@@ -141,6 +141,20 @@ final class Ui {
         View f = a.getCurrentFocus();
         if (f == null || esTab(f)) return false;
         if ((up || down) && filaVertical(f, down)) return true;
+        // 2.76: viniendo de fuera de una fila (portada, «¿No encuentras…?», etc.) siempre se entra a la PRIMERA tarjeta de la fila
+        if ((up || down) && filaDe(f) == null) {
+            View n0 = f.focusSearch(up ? View.FOCUS_UP : View.FOCUS_DOWN);
+            ViewGroup in0 = n0 == null ? null : filaDe(n0);
+            if (in0 != null) {
+                View first = null;
+                for (int k = 0; k < in0.getChildCount() && first == null; k++) if (in0.getChildAt(k).isFocusable()) first = in0.getChildAt(k);
+                if (first != null) {
+                    if (in0.getParent() instanceof HorizontalScrollView) ((HorizontalScrollView) in0.getParent()).scrollTo(0, 0);
+                    first.requestFocus();
+                    return true;
+                }
+            }
+        }
         View n = f.focusSearch(up ? View.FOCUS_UP : down ? View.FOCUS_DOWN : View.FOCUS_LEFT);
         if (!esTab(n)) return false;
         if (left) {
@@ -160,6 +174,17 @@ final class Ui {
      * 2.73: arriba/abajo entre filas de tarjetas siempre cae en la PRIMERA tarjeta de la fila vecina (antes caía en la 2.ª o 3.ª según
      * lo desplazada que estuviera) y la fila que se deja vuelve a su inicio, para que todo quede alineado.
      */
+    /** El contenedor de tarjetas de una fila (LinearLayout dentro de un HorizontalScrollView) al que pertenece la vista, o null. */
+    private static ViewGroup filaDe(View v) {
+        View c = v;
+        while (c != null && c.getParent() instanceof View) {
+            View pr = (View) c.getParent();
+            if (pr instanceof LinearLayout && pr.getParent() instanceof HorizontalScrollView) return (ViewGroup) pr;
+            c = pr;
+        }
+        return null;
+    }
+
     private static boolean filaVertical(View f, boolean down) {
         View c = f;
         while (c != null && c.getParent() instanceof View) {
