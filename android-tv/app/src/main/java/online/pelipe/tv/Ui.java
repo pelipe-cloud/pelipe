@@ -591,7 +591,7 @@ final class Ui {
         rail.setOrientation(LinearLayout.VERTICAL);
         // 2.70: el menú se difumina hacia el contenido (como HBO Max), sin línea de división ni sombra dura
         rail.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFF11111B, 0xFF11111B, 0xE011111B, 0x9011111B, 0x0011111B}));
-        rail.setOutlineProvider(android.view.ViewOutlineProvider.NONE);
+        rail.setOutlineProvider(null);
         rail.setPadding(dp(a, 12), dp(a, 14), dp(a, 12), dp(a, 14));
         rail.setClipChildren(false);
         rail.setClipToPadding(false);
