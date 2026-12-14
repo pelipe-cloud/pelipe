@@ -321,7 +321,7 @@ function avisarNivel() {
 }
 
 /* ---------- ventana «Personalizar» ---------- */
-function personalizar(nombre, alCerrar) {
+export function personalizar(nombre, alCerrar) {
   document.getElementById('lgpers')?.remove();
   const ov = document.createElement('div');
   ov.id = 'lgpers'; ov.className = 'lgp-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Personalizar');
