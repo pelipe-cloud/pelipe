@@ -62,42 +62,41 @@ final class WatchNext {
                     }
                     String title = Repo.titulo(it);
                     if (s > 0) title += "  ·  T" + s + " E" + e;
+                    // 2.74: vuelve al contenido exacto de la 2.70 (con el que el sistema sí aceptaba la tarjeta); los campos añadidos en 2.71/2.72
+                    // (descripción, episodio, duración siempre) coinciden con los cierres de la app al salir del reproductor
                     ContentValues v = new ContentValues();
-                    boolean serie = s > 0;
-                    // 2.72: Google TV descarta tarjetas sin posición/duración; siempre se manda una duración (la real o una estimada)
-                    long dur = d > 0 ? d : (serie ? 2700 : 6000);
-                    long pos = Math.max(1, Math.min(t, dur - 1));
-                    v.put(TvContract.WatchNextPrograms.COLUMN_TYPE, serie ? TvContract.WatchNextPrograms.TYPE_TV_EPISODE : TvContract.WatchNextPrograms.TYPE_MOVIE);
+                    v.put(TvContract.WatchNextPrograms.COLUMN_TYPE, TvContract.WatchNextPrograms.TYPE_MOVIE);
                     v.put(TvContract.WatchNextPrograms.COLUMN_WATCH_NEXT_TYPE, TvContract.WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE);
                     v.put(TvContract.WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS, System.currentTimeMillis());
-                    v.put(TvContract.WatchNextPrograms.COLUMN_TITLE, Repo.titulo(it));
-                    if (serie) {
-                        v.put("season_display_number", String.valueOf(s));
-                        v.put("episode_display_number", String.valueOf(e));
-                        v.put("episode_title", "Temporada " + s + " · Episodio " + e);
-                    }
-                    String sin = Repo.str(it, "sinopsis");
-                    if (!sin.isEmpty()) v.put(TvContract.WatchNextPrograms.COLUMN_SHORT_DESCRIPTION, sin.length() > 180 ? sin.substring(0, 180) + "…" : sin);
+                    String title = Repo.titulo(it);
+                    if (s > 0) title += "  ·  T" + s + " E" + e;
+                    v.put(TvContract.WatchNextPrograms.COLUMN_TITLE, title);
                     String img = Repo.poster(it);
                     if (img != null && img.startsWith("http")) {
                         v.put(TvContract.WatchNextPrograms.COLUMN_POSTER_ART_URI, img);
                         v.put(TvContract.WatchNextPrograms.COLUMN_POSTER_ART_ASPECT_RATIO, TvContract.WatchNextPrograms.ASPECT_RATIO_2_3);
                     }
-                    v.put(TvContract.WatchNextPrograms.COLUMN_DURATION_MILLIS, (int) Math.min(Integer.MAX_VALUE, dur * 1000L));
-                    v.put(TvContract.WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS, (int) Math.min(Integer.MAX_VALUE, pos * 1000L));
+                    if (d > 0) {
+                        v.put(TvContract.WatchNextPrograms.COLUMN_DURATION_MILLIS, (int) Math.min(Integer.MAX_VALUE, d * 1000L));
+                        v.put(TvContract.WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS, (int) Math.min(Integer.MAX_VALUE, t * 1000L));
+                    }
                     v.put(TvContract.WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID, id);
                     Intent open = new Intent(c, MainActivity.class).setAction("online.pelipe.tv.OPEN").putExtra("open_id", id);
                     v.put(TvContract.WatchNextPrograms.COLUMN_INTENT_URI, open.toUri(Intent.URI_INTENT_SCHEME));
-                    // se borran las tarjetas anteriores de este título (antes se acumulaban: 6693, 6694, 6695…) y se publica una sola
-                    int borradas = 0;
-                    try {
-                        borradas = c.getContentResolver().delete(TvContract.WatchNextPrograms.CONTENT_URI, TvContract.WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID + "=?", new String[]{id});
-                    } catch (Throwable ignored) {
+                    if (!insDiag) ErrLog.report(c, "watchnext", Repo.titulo(it), "paso1", 0, "preparado, voy a buscar tarjetas anteriores");
+                    // tarjetas anteriores de este título (por la misma vía de consulta que ya funcionaba): se borran una por una y se publica una sola
+                    java.util.ArrayList<Long> viejas = findAll(c, id);
+                    for (Long row : viejas) {
+                        try {
+                            c.getContentResolver().delete(ContentUris.withAppendedId(TvContract.WatchNextPrograms.CONTENT_URI, row), null, null);
+                        } catch (Throwable ignored) {
+                        }
                     }
+                    if (!insDiag) ErrLog.report(c, "watchnext", Repo.titulo(it), "paso2", 0, "borradas " + viejas.size() + ", voy a insertar");
                     android.net.Uri u = c.getContentResolver().insert(TvContract.WatchNextPrograms.CONTENT_URI, v);
                     if (!insDiag) {
                         insDiag = true;
-                        ErrLog.report(c, "watchnext", Repo.titulo(it), "", 0, (u == null ? "insert devolvió null (el sistema lo rechazó)" : "insertado OK: " + u) + " · borradas antes: " + borradas + " · dur " + dur + "s pos " + pos + "s");
+                        ErrLog.report(c, "watchnext", Repo.titulo(it), "paso3", 0, u == null ? "insert devolvió null (el sistema lo rechazó)" : "insertado OK: " + u);
                     }
                 } catch (Throwable ex) {
                     ErrLog.report(c, "watchnext", "", "", 0, ex.toString());
@@ -121,6 +120,22 @@ final class WatchNext {
                 }
             }
         });
+    }
+
+    private static java.util.ArrayList<Long> findAll(Context c, String id) {
+        java.util.ArrayList<Long> out = new java.util.ArrayList<Long>();
+        Cursor cur = null;
+        try {
+            cur = c.getContentResolver().query(TvContract.WatchNextPrograms.CONTENT_URI,
+                    new String[]{TvContract.WatchNextPrograms._ID, TvContract.WatchNextPrograms.COLUMN_INTERNAL_PROVIDER_ID}, null, null, null);
+            while (cur != null && cur.moveToNext()) {
+                if (id.equals(cur.getString(1))) out.add(cur.getLong(0));
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (cur != null) cur.close();
+        }
+        return out;
     }
 
     private static long find(Context c, String id) {
