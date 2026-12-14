@@ -43,6 +43,41 @@ final class ErrLog {
         final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
         if (old instanceof Handler) return;
         Thread.setDefaultUncaughtExceptionHandler(new Handler(c, old));
+        // 2.75: motivo con el que el sistema cerró la app la última vez (memoria baja, cierre nativo, ANR, error…): Android 11+
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+                java.util.List<android.app.ApplicationExitInfo> l = am == null ? null : am.getHistoricalProcessExitReasons(c.getPackageName(), 0, 4);
+                long seen = Repo.sp(c).getLong("exit_seen", 0);
+                long maxTs = seen;
+                if (l != null) {
+                    for (android.app.ApplicationExitInfo x : l) {
+                        if (x.getTimestamp() <= seen) continue;
+                        maxTs = Math.max(maxTs, x.getTimestamp());
+                        int r = x.getReason();
+                        // 10 = el usuario/sistema lo cerró normal (ruido): solo se anotan salidas anormales
+                        if (r == android.app.ApplicationExitInfo.REASON_EXIT_SELF || r == android.app.ApplicationExitInfo.REASON_USER_REQUESTED
+                                || r == android.app.ApplicationExitInfo.REASON_USER_STOPPED || r == android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE) continue;
+                        String nombre;
+                        switch (r) {
+                            case android.app.ApplicationExitInfo.REASON_LOW_MEMORY: nombre = "MEMORIA BAJA (el sistema la mató)"; break;
+                            case android.app.ApplicationExitInfo.REASON_CRASH: nombre = "error de Java"; break;
+                            case android.app.ApplicationExitInfo.REASON_CRASH_NATIVE: nombre = "cierre NATIVO (códec/librería)"; break;
+                            case android.app.ApplicationExitInfo.REASON_ANR: nombre = "ANR (no respondía)"; break;
+                            case android.app.ApplicationExitInfo.REASON_SIGNALED: nombre = "señal del sistema"; break;
+                            case android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE: nombre = "fallo al iniciar"; break;
+                            case android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE: nombre = "uso excesivo de recursos"; break;
+                            case android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED: nombre = "murió una dependencia"; break;
+                            default: nombre = "otro (" + r + ")";
+                        }
+                        String desc = x.getDescription() == null ? "" : x.getDescription();
+                        report(c, "salida", "app", "r" + r + "-" + x.getTimestamp() % 100000, 0, nombre + " · " + desc + " · rss " + (x.getRss() / 1024) + " MB · pss " + (x.getPss() / 1024) + " MB · importancia " + x.getImportance());
+                    }
+                }
+                if (maxTs > seen) Repo.sp(c).edit().putLong("exit_seen", maxTs).apply();
+            }
+        } catch (Throwable ignored) {
+        }
         try {
             String prev = Repo.sp(c).getString("crash_last", null);
             if (prev != null) {
@@ -119,7 +154,7 @@ final class ErrLog {
                     o.put("ver", ver);
                     o.put("fuente", "app");
                     String d = detalle == null ? "" : detalle;
-                    o.put("detalle", d.length() > (tipo.equals("crash") ? 900 : 300) ? d.substring(0, tipo.equals("crash") ? 900 : 300) : d);
+                    o.put("detalle", d.length() > (tipo.equals("crash") || tipo.equals("salida") ? 900 : 300) ? d.substring(0, tipo.equals("crash") || tipo.equals("salida") ? 900 : 300) : d);
                     o.put("t", System.currentTimeMillis());
                     JSONObject body = new JSONObject().put("fields", Sync.toFs(o).getJSONObject("mapValue").getJSONObject("fields"));
                     Repo.http("POST", "https://firestore.googleapis.com/v1/projects/" + Repo.fbProject + "/databases/(default)/documents/errores", body.toString(), 10000, tk);

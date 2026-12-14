@@ -704,7 +704,7 @@ public class PlayerActivity extends AppCompatActivity {
         // 2.55: colchón más grande. Sigue cargando hasta tener 4 min adelantados (rellena si baja de 60 s) y, tras una parada, espera 15 s de reserva.
         // El tope en memoria depende de cada equipo (la app usa "largeHeap"): ~40 % del máximo de la app, entre 80 y 200 MB.
         long heapMax = Runtime.getRuntime().maxMemory();
-        int bufMb = (int) Math.max(80L, Math.min(200L, heapMax / (1024L * 1024L) * 40L / 100L));
+        int bufMb = (int) Math.max(64L, Math.min(110L, heapMax / (1024L * 1024L) * 25L / 100L)); // 2.75: tope más bajo (antes hasta 200 MB): con videos de 10 Mbps sobraba memoria en el Chromecast y la app podía cerrarse al volver
         DefaultLoadControl lc = new DefaultLoadControl.Builder()
                 .setBufferDurationsMs(60000, 240000, 5000, 15000)
                 .setTargetBufferBytes(bufMb * 1024 * 1024)
