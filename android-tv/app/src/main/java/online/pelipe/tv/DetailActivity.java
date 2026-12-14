@@ -44,6 +44,7 @@ public class DetailActivity extends AppCompatActivity {
     private LinearLayout langBox, epsBox, seasonBox, contBox, castBox, simBox, tabsRow, tabBody;
     private View selView, focusEp, tabSel;
     private int lastS = -1, lastE = -1;
+    private ScrollView bodyScroll;
     private int curTab = 0;
     private JSONObject epMap;
     private int epsGen = 0;
@@ -502,6 +503,7 @@ public class DetailActivity extends AppCompatActivity {
         ths.addView(tabsRow, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         right.addView(ths);
         ScrollView bs = new ScrollView(this);
+        bodyScroll = bs;
         bs.setVerticalScrollBarEnabled(false);
         bs.setClipChildren(false);
         bs.setClipToPadding(false);
@@ -955,6 +957,11 @@ public class DetailActivity extends AppCompatActivity {
             });
         }
         JSONObject p = Repo.prog(this, Repo.id(it));
+        // 2.71: al abrir, la lista se ubica en el episodio donde ibas
+        if (lastS < 0 && p != null && p.optInt("s", -1) == s.n) {
+            lastS = p.optInt("s", -1);
+            lastE = p.optInt("e", -1);
+        }
         TextView h = Ui.text(this, "Episodios", 13, Ui.MUTE, true);
         h.setPadding(0, d(10), 0, d(4));
         epsBox.addView(h);
@@ -1092,6 +1099,16 @@ public class DetailActivity extends AppCompatActivity {
             if (s.n == lastS && ep.n == lastE) {
                 focusEp = r;
                 if (focusWanted) r.requestFocus();
+                final View rr = r;
+                r.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (bodyScroll == null || !rr.isAttachedToWindow()) return;
+                        android.graphics.Rect rc = new android.graphics.Rect(0, 0, rr.getWidth(), rr.getHeight());
+                        bodyScroll.offsetDescendantRectToMyCoords(rr, rc);
+                        bodyScroll.scrollTo(0, Math.max(0, rc.top - d(60)));
+                    }
+                });
             }
     }
 

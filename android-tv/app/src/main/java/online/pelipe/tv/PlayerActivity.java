@@ -847,6 +847,18 @@ public class PlayerActivity extends AppCompatActivity {
         return m.matches() ? m.group(1) + "-thumbs-" : null;
     }
 
+    private String tituloEp(String tmdbName) {
+        StringBuilder t = new StringBuilder();
+        if (it != null) t.append(Repo.titulo(it));
+        if (it != null && Repo.isSerie(it) && season > 0) {
+            Repo.Ep e = Nav.findEp(Repo.seasons(it), season, ep);
+            t.append("   ·   T").append(season).append(" E").append(ep);
+            String n = e != null && !e.titulo.isEmpty() ? e.titulo : (tmdbName == null ? "" : tmdbName);
+            if (!n.isEmpty()) t.append("  ·  ").append(n);
+        }
+        return t.toString();
+    }
+
     private void load(String url) {
         thumbBase = thumbBaseOf(url);
         if (thumbBase != null) fetchSheet(0); // 2.66: la primera hoja ya está lista cuando se empieza a arrastrar (celular)
@@ -858,14 +870,23 @@ public class PlayerActivity extends AppCompatActivity {
         ended = false;
         loadedAt = System.currentTimeMillis();
         errBox.setVisibility(View.GONE);
-        StringBuilder t = new StringBuilder();
-        if (it != null) t.append(Repo.titulo(it));
+        titleTv.setText(tituloEp(null));
         if (it != null && Repo.isSerie(it) && season > 0) {
-            Repo.Ep e = Nav.findEp(Repo.seasons(it), season, ep);
-            t.append("   ·   T").append(season).append(" E").append(ep);
-            if (e != null && !e.titulo.isEmpty()) t.append("  ").append(e.titulo);
+            Repo.Ep e0 = Nav.findEp(Repo.seasons(it), season, ep);
+            if (e0 == null || e0.titulo.isEmpty()) {
+                // 2.71: si el catálogo no trae el nombre del episodio se usa el de TMDB (queda guardado en el teléfono)
+                final int s0 = season, e1 = ep;
+                Repo.stills(this, it, season, new Repo.CreditsCb() {
+                    @Override
+                    public void done(JSONObject st) {
+                        if (isFinishing() || s0 != season || e1 != ep || st == null) return;
+                        JSONObject x = st.optJSONObject(String.valueOf(e1));
+                        String n = x == null ? "" : x.optString("n", "").trim();
+                        if (!n.isEmpty()) titleTv.setText(tituloEp(n));
+                    }
+                });
+            }
         }
-        titleTv.setText(t.toString());
         // Marcas de intro/créditos de este episodio y cuál sigue
         double[] mk = Repo.marks(it, season, ep);
         introA = mk[0];

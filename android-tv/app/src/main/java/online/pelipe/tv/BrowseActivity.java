@@ -130,17 +130,23 @@ public class BrowseActivity extends AppCompatActivity {
         });
     }
 
-    /** 2.69 (TV): al entrar a Películas / Series / Mis cosas el cursor queda en la primera tarjeta (no en una categoría al azar). */
-    private void focusFirst(final int intento) {
+    /** TV: el cursor va a la primera tarjeta de la lista (al entrar y al pulsar la opción actual del menú). */
+    void focusFirst(final int intento) {
         if (isFinishing() || grid == null || shown.isEmpty()) return;
         grid.post(new Runnable() {
             @Override
             public void run() {
                 RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(0);
                 View c = vh == null ? null : vh.itemView;
-                if (c instanceof ViewGroup && ((ViewGroup) c).getChildCount() > 0) c = ((ViewGroup) c).getChildAt(0);
-                if (c != null && c.isFocusable()) c.requestFocus();
-                else if (intento < 8) {
+                if (c != null && !c.isFocusable()) {
+                    java.util.ArrayList<View> fl = new java.util.ArrayList<View>();
+                    c.addFocusables(fl, View.FOCUS_DOWN);
+                    c = fl.isEmpty() ? null : fl.get(0);
+                }
+                if (c != null) {
+                    grid.scrollToPosition(0);
+                    c.requestFocus();
+                } else if (intento < 10) {
                     final int n = intento + 1;
                     grid.postDelayed(new Runnable() {
                         @Override
@@ -220,7 +226,15 @@ public class BrowseActivity extends AppCompatActivity {
 
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent e) {
-        if (Ui.noSaltarAlMenu(this, e)) return true; // 2.69: abajo/arriba no abren el menú lateral por error
+        if (Ui.noSaltarAlMenu(this, e)) return true; // abajo/arriba no abren el menú lateral por error
+        // TV: «abajo» desde las categorías va a la PRIMERA tarjeta (no a la que quede justo debajo)
+        if (Ui.tv(this) && e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_DOWN && chips != null) {
+            View f = getCurrentFocus();
+            if (f != null && f.getParent() == chips && !shown.isEmpty()) {
+                focusFirst(0);
+                return true;
+            }
+        }
         return super.dispatchKeyEvent(e);
     }
 

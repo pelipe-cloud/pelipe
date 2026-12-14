@@ -33,7 +33,15 @@ final class WatchNext {
 
     /** Publica o actualiza la tarjeta. t y d en segundos (d = duración; 0 si aún no se empezó, p. ej. «siguiente episodio»). */
     static void update(final Context c0, final String id, final long t, final long d, final int s, final int e) {
-        if (id == null || !on(c0) || Perfiles.activo(c0) != 0) return;
+        if (id == null || !on(c0)) return;
+        if (Perfiles.activo(c0) != 0) {
+            // 2.71: solo el perfil principal publica en Google TV; se avisa una vez para saber si ese es el motivo
+            if (!diag) {
+                diag = true;
+                ErrLog.report(c0.getApplicationContext(), "watchnext", id, "", 0, "no se publica: hay un perfil extra activo (solo el principal publica «Seguir mirando»)");
+            }
+            return;
+        }
         long now = System.currentTimeMillis();
         Long last = LAST.get(id);
         if (last != null && now - last < 30000) return; // como mucho una vez cada 30 s por título
@@ -59,6 +67,8 @@ final class WatchNext {
                     v.put(TvContract.WatchNextPrograms.COLUMN_WATCH_NEXT_TYPE, TvContract.WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE);
                     v.put(TvContract.WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS, System.currentTimeMillis());
                     v.put(TvContract.WatchNextPrograms.COLUMN_TITLE, title);
+                    String sin = Repo.str(it, "sinopsis");
+                    if (!sin.isEmpty()) v.put(TvContract.WatchNextPrograms.COLUMN_SHORT_DESCRIPTION, sin.length() > 180 ? sin.substring(0, 180) + "…" : sin);
                     String img = Repo.poster(it);
                     if (img != null && img.startsWith("http")) {
                         v.put(TvContract.WatchNextPrograms.COLUMN_POSTER_ART_URI, img);

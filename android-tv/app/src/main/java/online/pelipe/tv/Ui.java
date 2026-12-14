@@ -112,18 +112,73 @@ final class Ui {
     }
 
     /** 2.67: al crecer con el foco, ningún contenedor padre debe recortar el aro (se veía cortado en episodios, avatar y chips). */
+    static String selKey = "inicio";
+
+    /** Quita emojis (en TV los títulos y categorías van minimalistas). */
+    static String sinEmoji(String t) {
+        if (t == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < t.length(); ) {
+            int cp = t.codePointAt(i);
+            i += Character.charCount(cp);
+            boolean emo = cp >= 0x1F000 || (cp >= 0x2600 && cp <= 0x27BF) || (cp >= 0x2B00 && cp <= 0x2BFF) || cp == 0x200D || cp == 0xFE0F || cp == 0x20E3 || cp == 0x2122 || (cp >= 0x2300 && cp <= 0x23FF);
+            if (!emo) sb.appendCodePoint(cp);
+        }
+        return sb.toString().replaceAll("\\s+", " ").trim();
+    }
+
     /**
-     * 2.69 (TV): arriba/abajo nunca deben saltar al menú lateral (solo se entra con «izquierda»).
-     * Si no hay nada más abajo/arriba en el contenido, el sistema elegía una opción del menú y lo abría sin querer.
+     * 2.70 (TV): manejo de las flechas para que el menú lateral solo se abra con «izquierda»:
+     *  - izquierda desde el contenido: va directo a la opción actual del menú (sin «rastro» saltando por las demás);
+     *  - arriba/abajo: si el sistema elegiría una opción del menú, se busca la vista más cercana del contenido (antes los dos primeros
+     *    títulos de una fila no podían subir y a veces se abría el menú sin querer).
      */
     static boolean noSaltarAlMenu(Activity a, android.view.KeyEvent e) {
-        if (e == null || !tv(a)) return false;
+        if (e == null || !tv(a) || e.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
         int c = e.getKeyCode();
-        if (c != android.view.KeyEvent.KEYCODE_DPAD_DOWN && c != android.view.KeyEvent.KEYCODE_DPAD_UP) return false;
+        boolean up = c == android.view.KeyEvent.KEYCODE_DPAD_UP, down = c == android.view.KeyEvent.KEYCODE_DPAD_DOWN, left = c == android.view.KeyEvent.KEYCODE_DPAD_LEFT;
+        if (!up && !down && !left) return false;
         View f = a.getCurrentFocus();
         if (f == null || esTab(f)) return false;
-        View n = f.focusSearch(c == android.view.KeyEvent.KEYCODE_DPAD_DOWN ? View.FOCUS_DOWN : View.FOCUS_UP);
-        return esTab(n);
+        View n = f.focusSearch(up ? View.FOCUS_UP : down ? View.FOCUS_DOWN : View.FOCUS_LEFT);
+        if (!esTab(n)) return false;
+        if (left) {
+            View cur = f.getRootView().findViewWithTag("tab:" + selKey);
+            if (cur != null && cur != n) {
+                cur.requestFocus();
+                return true;
+            }
+            return false;
+        }
+        View alt = vecino(f, up);
+        if (alt != null) alt.requestFocus();
+        return true;
+    }
+
+    /** La vista enfocable más cercana por encima (o por debajo) de f, sin contar el menú. */
+    private static View vecino(View f, boolean up) {
+        java.util.ArrayList<View> l = new java.util.ArrayList<View>();
+        f.getRootView().addFocusables(l, up ? View.FOCUS_UP : View.FOCUS_DOWN);
+        int[] a = new int[2];
+        f.getLocationOnScreen(a);
+        int fl = a[0], ft = a[1], fr = a[0] + f.getWidth(), fb = a[1] + f.getHeight(), fcy = (ft + fb) / 2;
+        View best = null;
+        long bs = Long.MAX_VALUE;
+        for (View v : l) {
+            if (v == f || esTab(v) || !v.isShown() || v.getWidth() == 0) continue;
+            int[] b = new int[2];
+            v.getLocationOnScreen(b);
+            int vl = b[0], vt = b[1], vr = b[0] + v.getWidth(), vb = b[1] + v.getHeight(), vcy = (vt + vb) / 2;
+            if (up ? !(vcy < fcy && vb <= fcy) : !(vcy > fcy && vt >= fcy)) continue;
+            long gap = up ? Math.max(0, ft - vb) : Math.max(0, vt - fb);
+            long dx = vr < fl ? fl - vr : vl > fr ? vl - fr : 0;
+            long sc = gap + dx * 3;
+            if (sc < bs) {
+                bs = sc;
+                best = v;
+            }
+        }
+        return best;
     }
 
     private static boolean esTab(View v) {
@@ -269,6 +324,7 @@ final class Ui {
 
     /** Botón pequeño tipo "chip" (idioma, temporada, género). */
     static TextView chip(Context c, String label, boolean selected) {
+        if (tv(c)) label = sinEmoji(label);
         TextView t = text(c, label, 14, selected ? 0xFFFFFFFF : TX, selected);
         t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
@@ -317,7 +373,13 @@ final class Ui {
             Logros.show(a);
             return;
         }
-        if (key.equals(sel) && !(a instanceof DetailActivity)) return;
+        if (key.equals(sel) && !(a instanceof DetailActivity)) {
+            // 2.70: tocar la opción en la que ya estás cierra el menú y deja el cursor en el contenido (antes no pasaba nada)
+            if (railClose != null) railClose.run();
+            if (a instanceof BrowseActivity && !key.equals("buscar")) ((BrowseActivity) a).focusFirst(0);
+            else enfocarContenido(a);
+            return;
+        }
         Intent i;
         if (key.equals("inicio")) {
             i = new Intent(a, MainActivity.class);
@@ -334,6 +396,27 @@ final class Ui {
             a.finish();
             a.overridePendingTransition(R.anim.nav_in, R.anim.nav_out);
         }
+    }
+
+    /** Cursor al primer elemento del contenido (arriba a la izquierda), fuera del menú. */
+    static void enfocarContenido(Activity a) {
+        View root = a.getWindow().getDecorView();
+        java.util.ArrayList<View> l = new java.util.ArrayList<View>();
+        root.addFocusables(l, View.FOCUS_DOWN);
+        View best = null;
+        long bs = Long.MAX_VALUE;
+        for (View v : l) {
+            if (esTab(v) || !v.isShown() || v.getWidth() == 0) continue;
+            int[] b = new int[2];
+            v.getLocationOnScreen(b);
+            if (b[1] < 0) continue;
+            long sc = (long) b[1] * 10000 + b[0];
+            if (sc < bs) {
+                bs = sc;
+                best = v;
+            }
+        }
+        if (best != null) best.requestFocus();
     }
 
     /** Logo "P" con su play + "ELIPE" (con luces y nieve en Navidad). Devuelve la vista y el texto "ELIPE" por si se oculta. */
@@ -492,6 +575,7 @@ final class Ui {
      * que se abre con los nombres al ponerse encima). shell es la columna con el contenido.
      */
     static View finish(final Activity a, final String sel, LinearLayout shell) {
+        selKey = sel;
         if (!tv(a)) {
             shell.addView(bottomBar(a, sel));
             return shell;
@@ -505,7 +589,9 @@ final class Ui {
 
         final LinearLayout rail = new LinearLayout(a);
         rail.setOrientation(LinearLayout.VERTICAL);
-        rail.setBackground(shape(0xFF11111B, 0x33FFFFFF, 0, 0));
+        // 2.70: el menú se difumina hacia el contenido (como HBO Max), sin línea de división ni sombra dura
+        rail.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFF11111B, 0xFF11111B, 0xE011111B, 0x9011111B, 0x0011111B}));
+        rail.setOutlineProvider(android.view.ViewOutlineProvider.NONE);
         rail.setPadding(dp(a, 12), dp(a, 14), dp(a, 12), dp(a, 14));
         rail.setClipChildren(false);
         rail.setClipToPadding(false);
@@ -900,7 +986,7 @@ final class Ui {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setClipChildren(false);
         box.setClipToPadding(false);
-        TextView h = text(a, title, tv(a) ? 20 : 17, TX, true);
+        TextView h = text(a, tv(a) ? sinEmoji(title) : title, tv(a) ? 20 : 17, TX, true);
         h.setPadding(margin(a), dp(a, 14), margin(a), dp(a, 4));
         box.addView(h);
         HorizontalScrollView hs = new HorizontalScrollView(a);
