@@ -181,7 +181,7 @@ final class Ui {
         return best;
     }
 
-    private static boolean esTab(View v) {
+    static boolean esTab(View v) {
         return v != null && v.getTag() instanceof String && ((String) v.getTag()).startsWith("tab:");
     }
 
@@ -590,7 +590,7 @@ final class Ui {
         final LinearLayout rail = new LinearLayout(a);
         rail.setOrientation(LinearLayout.VERTICAL);
         // 2.70: el menú se difumina hacia el contenido (como HBO Max), sin línea de división ni sombra dura
-        rail.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFF11111B, 0xFF11111B, 0xE011111B, 0x9011111B, 0x0011111B}));
+        rail.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFF11111B, 0xFF11111B, 0xFF11111B, 0xB011111B, 0x0011111B}));
         rail.setOutlineProvider(null);
         rail.setPadding(dp(a, 12), dp(a, 14), dp(a, 12), dp(a, 14));
         rail.setClipChildren(false);

@@ -756,13 +756,13 @@ public class MainActivity extends AppCompatActivity {
             fill();
             if (heroPlay != null) heroPlay.requestFocus();
         }
-        // TV: al volver (atrás o desde otra pestaña) el foco debe quedar en "Inicio", no en la pestaña que se había visitado
+        // TV: al volver (atrás o desde otra pestaña) el menú se cierra y el cursor queda en el contenido (antes quedaba en «Inicio» con el menú abierto)
         if (built && Ui.tv(this)) {
             View f = getCurrentFocus();
-            Object tg = f == null ? null : f.getTag();
-            if (tg instanceof String && ((String) tg).startsWith("tab:") && !"tab:inicio".equals(tg)) {
-                View home = getWindow().getDecorView().findViewWithTag("tab:inicio");
-                if (home != null) home.requestFocus();
+            if (Ui.esTab(f)) {
+                if (Ui.railClose != null) Ui.railClose.run();
+                if (heroPlay != null) heroPlay.requestFocus();
+                else Ui.enfocarContenido(this);
             }
         }
         Repo.MAIN.removeCallbacks(autoSync);

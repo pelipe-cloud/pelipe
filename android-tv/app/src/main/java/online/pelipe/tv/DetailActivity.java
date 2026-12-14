@@ -45,6 +45,9 @@ public class DetailActivity extends AppCompatActivity {
     private View selView, focusEp, tabSel;
     private int lastS = -1, lastE = -1;
     private ScrollView bodyScroll;
+    private LinearLayout btnsRow, btnsRow2;
+    private final List<TextView> iconList = new ArrayList<TextView>();
+    private int epNext = 0, epLimit = 40;
     private int curTab = 0;
     private JSONObject epMap;
     private int epsGen = 0;
@@ -476,11 +479,23 @@ public class DetailActivity extends AppCompatActivity {
             ib.setTextSize(14);
             ib.setMinWidth(0);
             ib.setMinHeight(0);
+            ib.setTag("ico");
             LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(d(34), d(34));
             ip.leftMargin = d(10);
             btns.addView(ib, ip);
+            iconList.add(ib);
         }
+        btnsRow = btns;
         col.addView(btns);
+        // 2.72: si «Continuar T·E minuto» es muy largo, los iconos bajan a su propia fila (debajo del botón)
+        btnsRow2 = new LinearLayout(this);
+        btnsRow2.setOrientation(LinearLayout.HORIZONTAL);
+        btnsRow2.setGravity(Gravity.CENTER_VERTICAL);
+        btnsRow2.setClipChildren(false);
+        btnsRow2.setClipToPadding(false);
+        btnsRow2.setPadding(d(14), 0, d(8), d(10));
+        btnsRow2.setVisibility(View.GONE);
+        col.addView(btnsRow2);
         langBox.setPadding(d(16), 0, 0, 0); // junto con las pildoras (que ya llevan 14 de margen interno) alinea con «Leer todo»
         col.addView(langBox);
 
@@ -505,7 +520,7 @@ public class DetailActivity extends AppCompatActivity {
         ScrollView bs = new ScrollView(this);
         bodyScroll = bs;
         bs.setVerticalScrollBarEnabled(false);
-        bs.setClipChildren(false);
+        bs.setClipChildren(true); // 2.72: los episodios ya no se dibujan encima de las pestañas
         bs.setClipToPadding(false);
         tabBody = new LinearLayout(this);
         tabBody.setOrientation(LinearLayout.VERTICAL);
@@ -762,6 +777,19 @@ public class DetailActivity extends AppCompatActivity {
         return h > 0 ? String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, x) : String.format(java.util.Locale.US, "%d:%02d", m, x);
     }
 
+    private void reflowIcons(boolean abajo) {
+        LinearLayout dst = abajo ? btnsRow2 : btnsRow;
+        if (iconList.isEmpty() || iconList.get(0).getParent() == dst) return;
+        for (TextView ib : iconList) {
+            ViewGroup pr = (ViewGroup) ib.getParent();
+            if (pr != null) pr.removeView(ib);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(d(34), d(34));
+            ip.leftMargin = d(10);
+            dst.addView(ib, ip);
+        }
+        btnsRow2.setVisibility(abajo ? View.VISIBLE : View.GONE);
+    }
+
     private void updateButtons() {
         JSONObject p = Repo.prog(this, Repo.id(it));
         String label = "Ver ahora";
@@ -779,6 +807,7 @@ public class DetailActivity extends AppCompatActivity {
             if (t > 10) label = tv ? "Continuar  " + hms(t) : "Continuar";
         }
         playBtn.setText("▶  " + label);
+        if (tv && btnsRow != null) reflowIcons(label.length() >= 24);
         boolean in = Repo.inLista(this, Repo.id(it));
         listBtn.setText("🔖"); // 2.67: la cinta de «Mis cosas» (naranja = ya está guardado)
         listBtn.setContentDescription(in ? "Quitar de Mis cosas" : "Agregar a Mis cosas");
@@ -974,27 +1003,31 @@ public class DetailActivity extends AppCompatActivity {
         } catch (Exception ignored) {
         }
         epsGen++;
-        int first = 12;
-        if (s.n == lastS) for (int i = 0; i < s.eps.size(); i++) if (s.eps.get(i).n == lastE) first = Math.max(first, i + 4);
-        addEpBatch(s, p, 0, first, epsGen);
+        // 2.72: series largas (Rebelde, 440 eps): se arman pocas filas y el resto bajo demanda (antes todas hasta el episodio actual, y la ficha iba lenta)
+        int target = 0;
+        if (s.n == lastS) for (int i = 0; i < s.eps.size(); i++) if (s.eps.get(i).n == lastE) target = i;
+        epLimit = Math.max(40, target + 20);
+        epNext = 0;
+        addEpBatch(s, p, 0, 12, epsGen);
     }
 
     private void addEpBatch(final Repo.Season s, final JSONObject p, int from, int count, final int gen) {
         if (gen != epsGen || isFinishing()) return;
         int to = Math.min(s.eps.size(), from + count);
-        for (int i = from; i < to; i++) addEpRow(s, s.eps.get(i), p);
-        if (to < s.eps.size()) {
+        for (int i = from; i < to; i++) addEpRow(s, s.eps.get(i), p, i);
+        epNext = Math.max(epNext, to);
+        if (to < s.eps.size() && to < epLimit) {
             final int next = to;
             epsBox.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    addEpBatch(s, p, next, 25, gen);
+                    addEpBatch(s, p, next, 20, gen);
                 }
             }, 60);
         }
     }
 
-    private void addEpRow(final Repo.Season s, final Repo.Ep ep, JSONObject p) {
+    private void addEpRow(final Repo.Season s, final Repo.Ep ep, final JSONObject p, final int idx) {
             LinearLayout r = new LinearLayout(this);
             r.setOrientation(LinearLayout.HORIZONTAL);
             r.setGravity(Gravity.CENTER_VERTICAL);
@@ -1091,6 +1124,17 @@ public class DetailActivity extends AppCompatActivity {
                     lastS = s.n;
                     lastE = ep.n;
                     Nav.play(DetailActivity.this, it, s.n, ep.n, Repo.pick(ep.srv, lang));
+                }
+            });
+            final int gen0 = epsGen;
+            r.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                @Override
+                public void onFocusChange(View v, boolean has) {
+                    // al acercarse al final de lo armado se agregan 30 más
+                    if (has && idx >= epNext - 6 && epNext < s.eps.size()) {
+                        epLimit = epNext + 30;
+                        addEpBatch(s, p, epNext, 30, gen0);
+                    }
                 }
             });
             LinearLayout.LayoutParams rp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1236,6 +1280,23 @@ public class DetailActivity extends AppCompatActivity {
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         if (Ui.noSaltarAlMenu(this, e)) return true; // 2.69: abajo/arriba no abren el menú lateral por error
+        // 2.72: «abajo» desde corazón / Mis cosas / tráiler va a Idioma (antes saltaba a los episodios)
+        if (tv && e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+            View f = getCurrentFocus();
+            if (f != null && "ico".equals(f.getTag()) && langBox != null) {
+                View tgt = null;
+                for (android.view.ViewParent pp = selView == null ? null : selView.getParent(); pp != null; pp = pp.getParent()) if (pp == langBox) tgt = selView;
+                if (tgt == null) {
+                    java.util.ArrayList<View> fl = new java.util.ArrayList<View>();
+                    langBox.addFocusables(fl, View.FOCUS_DOWN);
+                    if (!fl.isEmpty()) tgt = fl.get(0);
+                }
+                if (tgt != null) {
+                    tgt.requestFocus();
+                    return true;
+                }
+            }
+        }
         return super.dispatchKeyEvent(e);
     }
 
@@ -1244,7 +1305,7 @@ public class DetailActivity extends AppCompatActivity {
         super.onResume();
         if (prevTex != null) {
             Repo.MAIN.removeCallbacks(prevRun);
-            Repo.MAIN.postDelayed(prevRun, 2500);
+            Repo.MAIN.postDelayed(prevRun, serie && seasons != null && !seasons.isEmpty() && seasons.get(0).eps.size() > 100 ? 7000 : 2500);
         }
         if (it != null && playBtn != null) {
             updateButtons();
