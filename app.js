@@ -139,7 +139,7 @@ import * as Lg from './logros.js';
     const nom = esc(pf.apodo || (user ? (user.displayName || user.email || '').split(/[\s@]/)[0] : ''));
     const foto = user && user.photoURL ? `<img class="avatar" src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : '';
     acct.innerHTML = user
-      ? `<button type="button" class="avbtn" title="Personalizar tu perfil" aria-label="Personalizar tu perfil: animalito, apodo y título">${pf.avatar ? Lg.avatarHtml(32) : foto}<span class="uname">${nom}${pf.titulo ? `<small class="utitle">${esc(pf.titulo)}</small>` : ''}</span></button><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><a class="btn ghost sm" href="#/vincular" data-ic="👤" title="Tu cuenta: vincular la App o la TV" aria-label="Vincular App/TV"><span class="lbl">Vincular App/TV</span></a><button class="btn ghost sm logout" data-ic="🚪" aria-label="Salir"><span class="lbl">Salir</span></button>`
+      ? `<button type="button" class="avbtn" title="Personalizar tu perfil" aria-label="Personalizar tu perfil: animalito, apodo y título">${pf.avatar ? Lg.avatarHtml(32) : (foto || '<span class="avemo" style="--px:32px">🙂</span>')}<span class="uname">${nom}${pf.titulo ? `<small class="utitle">${esc(pf.titulo)}</small>` : ''}</span></button><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><a class="btn ghost sm" href="#/vincular" data-ic="⚙️" title="Tu cuenta: vincular la App o la TV" aria-label="Vincular App/TV"><span class="lbl">Vincular App/TV</span></a><button class="btn ghost sm logout" data-ic="🚪" aria-label="Salir"><span class="lbl">Salir</span></button>`
       : `<a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><span class="loginstack"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button><button class="btn ghost sm maillogin" type="button">✉ Con correo</button></span>`;
   }
   function note() {
@@ -808,7 +808,7 @@ import * as Lg from './logros.js';
       const semS = top([...serAll].sort((a, b) => n(b.id, 'sem') - n(a.id, 'sem') || n(b.id, 'tot') - n(a.id, 'tot') || (b.creado || 0) - (a.creado || 0)), () => ({}));
       r1.innerHTML = rowLocal('Top Pelipe Semanales 🎬', sem);
       if (rs) rs.innerHTML = rowLocal('Top Series Semanales 📺', semS);
-      r2.innerHTML = rowLocal('10 más votadas', votadas);
+      r2.innerHTML = rowLocal('Las que más encantan ❤️', votadas);
     });
     rkPending = fillRank; // si la página se vuelve a dibujar antes de que se active, solo cuenta la última versión
     if (rankCached()) fillRank(); else onActive(() => { if (rkPending === fillRank) fillRank(); });
