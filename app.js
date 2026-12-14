@@ -41,7 +41,7 @@ import * as Lg from './logros.js';
   const LS_REC = 'pelipe:recientes';
   const LS_CAT = 'pelipe:catalogo';
   const LS_SUB = 'pelipe:subtitulo';
-  const LS_RANK = 'pelipe:ranking2';
+  const LS_RANK = 'pelipe:ranking3';
   const LS_BK = 'pelipe:copia';
   const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
@@ -595,7 +595,7 @@ import * as Lg from './logros.js';
   async function ranking(list) {
     try { const c = JSON.parse(lsGet(LS_RANK)); if (c && c.tot && Date.now() - c.t < 1800000) return c; } catch { }
     try {
-      const since = Date.now() - 7 * 864e5, ids = list.slice(0, 150).map(p => p.id), tot = {}, sem = {};
+      const since = Date.now() - 7 * 864e5, ids = list.slice(0, 200).map(p => p.id), tot = {}, sem = {};
       for (let i = 0; i < ids.length; i += 10) {
         await Promise.all(ids.slice(i, i + 10).map(async id => { [tot[id], sem[id]] = await Promise.all([Cloud.countAll(id), Cloud.countAll(id, since)]); }));
       }
@@ -797,14 +797,14 @@ import * as Lg from './logros.js';
     }));
     // Rankings por reacciones: se rellenan cuando llegan los conteos (en caché 30 min)
     // Se cuentan películas (100 más recientes) y series (50 más recientes) en la misma pasada
-    const rankIn = [...list.slice(0, 100), ...serAll.slice(0, 50)];
+    const rankIn = [...list.slice(0, 120), ...serAll.slice(0, 60)];
     const fillRank = () => ranking(rankIn).then(rk => {
       const r1 = document.getElementById('rk1'), r2 = document.getElementById('rk2'), rs = document.getElementById('rks');
       if (!rk || !r1 || !r2) return;
       const n = (id, k) => (rk[k] && rk[k][id]) || 0;
       const top = (arr, extra) => arr.slice(0, 10).map((x, i) => ({ ...x, rank: i + 1, ...extra(x) }));
       const sem = top([...list].sort((a, b) => n(b.id, 'sem') - n(a.id, 'sem') || n(b.id, 'tot') - n(a.id, 'tot') || (b.creado || 0) - (a.creado || 0)), () => ({}));
-      const votadas = top([...list].filter(x => n(x.id, 'tot') > 0).sort((a, b) => n(b.id, 'tot') - n(a.id, 'tot') || (b.creado || 0) - (a.creado || 0)), x => ({ votos: n(x.id, 'tot') }));
+      const votadas = top([...list, ...serAll].filter(x => n(x.id, 'tot') > 0).sort((a, b) => n(b.id, 'tot') - n(a.id, 'tot') || (b.creado || 0) - (a.creado || 0)), x => ({ votos: n(x.id, 'tot') }));
       const semS = top([...serAll].sort((a, b) => n(b.id, 'sem') - n(a.id, 'sem') || n(b.id, 'tot') - n(a.id, 'tot') || (b.creado || 0) - (a.creado || 0)), () => ({}));
       r1.innerHTML = rowLocal('Top Pelipe Semanales 🎬', sem);
       if (rs) rs.innerHTML = rowLocal('Top Series Semanales 📺', semS);
