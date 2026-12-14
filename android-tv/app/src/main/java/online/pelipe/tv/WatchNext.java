@@ -68,8 +68,6 @@ final class WatchNext {
                     v.put(TvContract.WatchNextPrograms.COLUMN_TYPE, TvContract.WatchNextPrograms.TYPE_MOVIE);
                     v.put(TvContract.WatchNextPrograms.COLUMN_WATCH_NEXT_TYPE, TvContract.WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE);
                     v.put(TvContract.WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS, System.currentTimeMillis());
-                    String title = Repo.titulo(it);
-                    if (s > 0) title += "  ·  T" + s + " E" + e;
                     v.put(TvContract.WatchNextPrograms.COLUMN_TITLE, title);
                     String img = Repo.poster(it);
                     if (img != null && img.startsWith("http")) {
