@@ -135,11 +135,8 @@ import * as Lg from './logros.js';
   function renderAcct() {
     document.getElementById('navadmin').hidden = !canPublish();
     if (!Cloud.enabled) { acct.innerHTML = ''; return; }
-    const pf = Lg.perfil();
-    const nom = esc(pf.apodo || (user ? (user.displayName || user.email || '').split(/[\s@]/)[0] : ''));
-    const foto = user && user.photoURL ? `<img class="avatar" src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : '';
     acct.innerHTML = user
-      ? `${pf.avatar ? Lg.avatarHtml(32) : foto}<span class="uname">${nom}${pf.titulo ? `<small class="utitle">${esc(pf.titulo)}</small>` : ''}</span><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><a class="btn ghost sm" href="#/vincular" data-ic="👤" title="Tu cuenta: vincular la App o la TV" aria-label="Vincular App/TV"><span class="lbl">Vincular App/TV</span></a><button class="btn ghost sm logout" data-ic="🚪" aria-label="Salir"><span class="lbl">Salir</span></button>`
+      ? `${user.photoURL ? `<img class="avatar" src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : ''}<span class="uname">${esc((user.displayName || user.email || '').split(' ')[0])}</span><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><a class="btn ghost sm" href="#/vincular" data-ic="👤" title="Tu cuenta: vincular la App o la TV" aria-label="Vincular App/TV"><span class="lbl">Vincular App/TV</span></a><button class="btn ghost sm logout" data-ic="🚪" aria-label="Salir"><span class="lbl">Salir</span></button>`
       : `<a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><span class="loginstack"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button><button class="btn ghost sm maillogin" type="button">✉ Con correo</button></span>`;
   }
   function note() {
@@ -523,7 +520,7 @@ import * as Lg from './logros.js';
     let AV = AV0, fin = 0, marcado = false; // AV = duración de la cuenta, fin = segundo en que termina la cuenta
     let box = null, cancelado = false, ido = false;
     const quitar = () => { if (box) { box.remove(); box = null; } };
-    const ir = () => { if (ido) return; if (window.__pelipeStop && window.__pelipeStop()) { ido = true; quitar(); return; } /* temporizador «al terminar el episodio» */ ido = true; quitar(); autoplayNext = true; opts.goNext(); };
+    const ir = () => { if (ido) return; ido = true; quitar(); autoplayNext = true; opts.goNext(); };
     const mostrar = () => {
       box = document.createElement('div');
       box.className = 'pnext';
@@ -611,9 +608,9 @@ import * as Lg from './logros.js';
         <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="9" width="30" height="24" rx="3"/><path d="M5 15h30M12 9v6M20 9v6M28 9v6"/><circle cx="36" cy="34" r="9" fill="#14141c"/><path d="M36 29.5v9M31.5 34h9"/></svg>
         <span><b>¿No encuentras tu Película/Serie?</b><small>Solicítala y la buscamos</small></span>
       </button>
-      <a class="apkbtn" href="/app/" aria-label="Descargar la app de Pelipe para TV, Chromecast y celulares">
+      <a class="apkbtn" href="/app/" aria-label="Descargar la app de Pelipe para Android TV, Chromecast y celulares">
         <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="30" height="20" rx="3"/><path d="M13 34h10M18 28v6"/><rect x="33" y="17" width="12" height="23" rx="3" fill="#14141c"/><path d="M37.5 36.5h3"/><path d="M14 14.5l8 3.5-8 3.5z" fill="currentColor" stroke="none"/></svg>
-        <span><b>¡Ya somos APP!</b><small>Para TV · Chromecast · Celulares</small></span><span class="go">›</span>
+        <span><b>¡Ya somos APP!</b><small>Para Android TV · Chromecast · Celulares</small></span><span class="go">›</span>
       </a>
       <div class="pedir-box" id="pd-caja" hidden role="dialog" aria-label="Solicita tu película">
         <div id="pd-v1">
@@ -1709,9 +1706,6 @@ import * as Lg from './logros.js';
         if (!eps.has(E)) eps.set(E, { n: E, titulo: c[1], servidores: [] });
         const ep = eps.get(E);
         if (c[1] && !ep.titulo) ep.titulo = c[1];
-        // Opcional: 6.ª columna = sinopsis del episodio, 7.ª = imagen (https) del episodio
-        if (c[5] && !ep.sinopsis) ep.sinopsis = c[5].slice(0, 400);
-        if (c[6] && /^https:\/\//i.test(c[6]) && !ep.img) ep.img = c[6];
         ep.servidores.push({ q: 'HD', i: lang, n: c[4] || '', u: c[3] });
       });
       return { errs, temporadas: [...temps.entries()].sort((a, b) => a[0] - b[0]).map(([n, eps]) => ({ n, episodios: [...eps.values()].sort((a, b) => a.n - b.n) })) };
@@ -1734,7 +1728,7 @@ import * as Lg from './logros.js';
           const { errs, temporadas } = parseEps(g('episodios'));
           if (errs.length) return toast(errs[0]);
           let sin = {}; try { sin = JSON.parse(sf.elements.epsin.value || '{}') || {}; } catch { }
-          temporadas.forEach(t => t.episodios.forEach(e => { const x = String(sin[t.n + 'x' + e.n] || '').trim(); if (x && !e.sinopsis) e.sinopsis = x.slice(0, 400); }));
+          temporadas.forEach(t => t.episodios.forEach(e => { const x = String(sin[t.n + 'x' + e.n] || '').trim(); if (x) e.sinopsis = x.slice(0, 400); }));
           // Al editar, lo que no está en el cuadro de texto (miniatura manual del episodio, tiempos por temporada) se conserva
           if (curSerie && Array.isArray(curSerie.temporadas)) {
             temporadas.forEach(t => {
@@ -1745,7 +1739,7 @@ import * as Lg from './logros.js';
               t.episodios.forEach(e => {
                 const oe = (Array.isArray(ot.episodios) ? ot.episodios : []).find(x => Number(x.n) === e.n);
                 if (!oe) return;
-                if (oe.img && !e.img) e.img = oe.img;
+                if (oe.img) e.img = oe.img;
                 if (oe.miniatura) e.miniatura = oe.miniatura;
               });
             });
@@ -2063,7 +2057,7 @@ import * as Lg from './logros.js';
     [/^#\/listas\/([^?]+)/, m => listaDetalle(m[1])],
     [/^#\/listas/, listas],
     [/^#\/errores/, () => { erroresPage(); }],
-    [/^#\/logros/, () => { document.title = 'Logros — Pelipe.online'; Lg.render(app, { nombre: user ? (user.displayName || user.email || '').split(/[\s@]/)[0] : '', logged: !!user }); }],
+    [/^#\/logros/, () => { document.title = 'Logros — Pelipe.online'; Lg.render(app); }],
     [/^#\/vincular/, vincularPage],
     [/^#\/admin/, adminPage],
   ];
@@ -2215,9 +2209,8 @@ import * as Lg from './logros.js';
     document.addEventListener('visibilitychange', async () => {
       if (document.visibilityState !== 'visible' || !user || saveTimer || !cloudReady || Date.now() - lastPull < 10000) return;
       lastPull = Date.now();
-      try { const doc = await Cloud.load(user.uid); data = normalize(doc); Lg.mergeCloud(doc && doc.logros); Lg.mergePerfil(doc); if (/^#\/(favoritas|listas)/.test(location.hash) || /^(#\/?)?$/.test(location.hash)) route(); } catch { }
+      try { const doc = await Cloud.load(user.uid); data = normalize(doc); Lg.mergeCloud(doc && doc.logros); if (/^#\/(favoritas|listas)/.test(location.hash) || /^(#\/?)?$/.test(location.hash)) route(); } catch { }
     });
-    Lg.onPerfil(() => { if (Cloud.enabled) renderAcct(); }); // apodo / animalito / título cambiaron: se repinta la cabecera
     Cloud.onUser(async raw => {
       const first = !started;
       startPresence(); // ya se conoce el estado de la sesión: evita crear una cuenta anónima encima de una de Google
@@ -2232,7 +2225,7 @@ import * as Lg from './logros.js';
         try {
           const doc = await Cloud.load(u.uid);
           data = normalize(doc);
-          Lg.mergeCloud(doc && doc.logros); Lg.mergePerfil(doc);
+          Lg.mergeCloud(doc && doc.logros);
         } catch (err) {
           cloudReady = false;
           data = blank();
@@ -2248,7 +2241,6 @@ import * as Lg from './logros.js';
         data = readLocal();
       }
       Lg.setSync(u ? o => Cloud.saveLogros(u.uid, o) : null);
-      Lg.setPerfilSync(u ? p => Cloud.savePerfil(u.uid, p) : null);
       editor = false;
       if (u && u.email && !isAdmin()) {
         try { editor = await Cloud.isEditor(u.email.toLowerCase()); } catch (err) { editor = false; }
