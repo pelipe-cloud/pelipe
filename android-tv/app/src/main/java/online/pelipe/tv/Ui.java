@@ -140,6 +140,7 @@ final class Ui {
         if (!up && !down && !left) return false;
         View f = a.getCurrentFocus();
         if (f == null || esTab(f)) return false;
+        if ((up || down) && filaVertical(f, down)) return true;
         View n = f.focusSearch(up ? View.FOCUS_UP : down ? View.FOCUS_DOWN : View.FOCUS_LEFT);
         if (!esTab(n)) return false;
         if (left) {
@@ -152,6 +153,45 @@ final class Ui {
         }
         View alt = vecino(f, up);
         if (alt != null) alt.requestFocus();
+        return true;
+    }
+
+    /**
+     * 2.73: arriba/abajo entre filas de tarjetas siempre cae en la PRIMERA tarjeta de la fila vecina (antes caía en la 2.ª o 3.ª según
+     * lo desplazada que estuviera) y la fila que se deja vuelve a su inicio, para que todo quede alineado.
+     */
+    private static boolean filaVertical(View f, boolean down) {
+        View c = f;
+        while (c != null && c.getParent() instanceof View) {
+            View pr = (View) c.getParent();
+            if (pr instanceof LinearLayout && pr.getParent() instanceof HorizontalScrollView) break;
+            c = pr;
+        }
+        if (c == null || !(c.getParent() instanceof LinearLayout) || !(c.getParent().getParent() instanceof HorizontalScrollView)) return false;
+        HorizontalScrollView hs = (HorizontalScrollView) c.getParent().getParent();
+        if (!(hs.getParent() instanceof LinearLayout)) return false;
+        View box = (View) hs.getParent();
+        if (!(box.getParent() instanceof LinearLayout)) return false;
+        LinearLayout content = (LinearLayout) box.getParent();
+        int i = content.indexOfChild(box) + (down ? 1 : -1);
+        if (i < 0 || i >= content.getChildCount()) return false;
+        View nx = content.getChildAt(i);
+        if (!(nx instanceof LinearLayout) || ((LinearLayout) nx).getChildCount() < 2 || !(((LinearLayout) nx).getChildAt(1) instanceof HorizontalScrollView)) return false;
+        HorizontalScrollView hs2 = (HorizontalScrollView) ((LinearLayout) nx).getChildAt(1);
+        if (hs2.getChildCount() == 0 || !(hs2.getChildAt(0) instanceof ViewGroup)) return false;
+        ViewGroup in2 = (ViewGroup) hs2.getChildAt(0);
+        View tgt = null;
+        for (int k = 0; k < in2.getChildCount() && tgt == null; k++) if (in2.getChildAt(k).isFocusable()) tgt = in2.getChildAt(k);
+        if (tgt == null) return false;
+        hs2.scrollTo(0, 0);
+        tgt.requestFocus();
+        final HorizontalScrollView old = hs;
+        old.post(new Runnable() {
+            @Override
+            public void run() {
+                old.smoothScrollTo(0, 0);
+            }
+        });
         return true;
     }
 
@@ -179,6 +219,10 @@ final class Ui {
             }
         }
         return best;
+    }
+
+    private static boolean isTabView(View v) {
+        return esTab(v);
     }
 
     static boolean esTab(View v) {
@@ -781,6 +825,11 @@ final class Ui {
             @Override
             public void onGlobalFocusChanged(View old, final View nw) {
                 boolean oldTab = isTab(old), newTab = isTab(nw);
+                // 2.73: con el cursor fuera del menú solo la opción actual es enfocable: así «izquierda» cae directo en ella (sin pasar por las demás)
+                for (View ri : railItems) {
+                    Object tg = ri.getTag();
+                    ri.setFocusable(newTab || (tg instanceof String && ((String) tg).equals("tab:" + sel)));
+                }
                 if (!newTab) {
                     if (oldTab) setClosed.run();
                     return;
@@ -801,6 +850,18 @@ final class Ui {
                 if (fromContent || oldTab) setOpen.run();
             }
         };
+        root.post(new Runnable() {
+            @Override
+            public void run() {
+                View fcur = root.findFocus();
+                if (!isTabView(fcur)) {
+                    for (View ri : railItems) {
+                        Object tg = ri.getTag();
+                        ri.setFocusable(tg instanceof String && ((String) tg).equals("tab:" + sel));
+                    }
+                }
+            }
+        });
         root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override
             public void onViewAttachedToWindow(View v) {

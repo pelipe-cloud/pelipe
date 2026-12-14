@@ -61,6 +61,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        ErrLog.install(this);
         setContentView(splash("Cargando…"));
         Repo.loadConfig(this, new Runnable() {
             @Override

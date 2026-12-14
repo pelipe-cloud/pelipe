@@ -37,6 +37,57 @@ final class ErrLog {
         }
     }
 
+    /** 2.73: si la app se cierra por un error, se guarda y se envía (tipo «crash») la próxima vez que abre. Se ve en #/errores. */
+    static void install(final Context c0) {
+        final Context c = c0.getApplicationContext();
+        final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
+        if (old instanceof Handler) return;
+        Thread.setDefaultUncaughtExceptionHandler(new Handler(c, old));
+        try {
+            String prev = Repo.sp(c).getString("crash_last", null);
+            if (prev != null) {
+                Repo.sp(c).edit().remove("crash_last").apply();
+                report(c, "crash", "app", "", 0, prev);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static final class Handler implements Thread.UncaughtExceptionHandler {
+        private final Context c;
+        private final Thread.UncaughtExceptionHandler old;
+
+        Handler(Context c, Thread.UncaughtExceptionHandler old) {
+            this.c = c;
+            this.old = old;
+        }
+
+        @Override
+        public void uncaughtException(Thread t, Throwable e) {
+            try {
+                StringBuilder sb = new StringBuilder();
+                Throwable x = e;
+                int n = 0;
+                while (x != null && n < 3) {
+                    sb.append(n == 0 ? "" : " ← causa: ").append(x.toString());
+                    int k = 0;
+                    for (StackTraceElement el : x.getStackTrace()) {
+                        if (k >= 4) break;
+                        if (el.getClassName().startsWith("online.pelipe") || k == 0) {
+                            sb.append(" @ ").append(el.getClassName().replace("online.pelipe.tv.", "")).append('.').append(el.getMethodName()).append(':').append(el.getLineNumber());
+                            k++;
+                        }
+                    }
+                    x = x.getCause();
+                    n++;
+                }
+                Repo.sp(c).edit().putString("crash_last", sb.toString()).commit();
+            } catch (Throwable ignored) {
+            }
+            if (old != null) old.uncaughtException(t, e);
+        }
+    }
+
     /** tipo: "error" (no cargó) o "parada" (cortes de buffer). peli: título; ep: "1x5" o ""; pos: segundo del video. */
     static void report(final Context c0, final String tipo, final String peli, final String ep, final long pos, final String detalle) {
         if (sent >= 12) return; // tope por sesión de la app
@@ -68,7 +119,7 @@ final class ErrLog {
                     o.put("ver", ver);
                     o.put("fuente", "app");
                     String d = detalle == null ? "" : detalle;
-                    o.put("detalle", d.length() > 300 ? d.substring(0, 300) : d);
+                    o.put("detalle", d.length() > (tipo.equals("crash") ? 900 : 300) ? d.substring(0, tipo.equals("crash") ? 900 : 300) : d);
                     o.put("t", System.currentTimeMillis());
                     JSONObject body = new JSONObject().put("fields", Sync.toFs(o).getJSONObject("mapValue").getJSONObject("fields"));
                     Repo.http("POST", "https://firestore.googleapis.com/v1/projects/" + Repo.fbProject + "/databases/(default)/documents/errores", body.toString(), 10000, tk);

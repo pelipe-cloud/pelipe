@@ -721,7 +721,48 @@ public class PlayerActivity extends AppCompatActivity {
                 .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build(), false); // sin manejo de foco de audio: otras apps/sonidos del sistema ya no lo pausan
         player.setHandleAudioBecomingNoisy(true);
-        pv.setPlayer(player);
+        // 2.73: en series los botones «anterior» / «siguiente» del control saltan de episodio (antes salían deshabilitados: el reproductor solo tiene un video)
+        pv.setPlayer(new androidx.media3.common.ForwardingPlayer(player) {
+            private boolean serieOn() {
+                return it != null && Repo.isSerie(it) && season > 0;
+            }
+
+            @Override
+            public boolean isCommandAvailable(int command) {
+                if (serieOn() && (command == COMMAND_SEEK_TO_NEXT || command == COMMAND_SEEK_TO_NEXT_MEDIA_ITEM
+                        || command == COMMAND_SEEK_TO_PREVIOUS || command == COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)) return true;
+                return super.isCommandAvailable(command);
+            }
+
+            @Override
+            public Player.Commands getAvailableCommands() {
+                Player.Commands c = super.getAvailableCommands();
+                if (!serieOn()) return c;
+                return c.buildUpon().addAll(COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, COMMAND_SEEK_TO_PREVIOUS, COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM).build();
+            }
+
+            @Override
+            public void seekToNext() {
+                if (serieOn()) goNextNow();
+                else super.seekToNext();
+            }
+
+            @Override
+            public void seekToNextMediaItem() {
+                seekToNext();
+            }
+
+            @Override
+            public void seekToPrevious() {
+                if (serieOn()) playPrev();
+                else super.seekToPrevious();
+            }
+
+            @Override
+            public void seekToPreviousMediaItem() {
+                seekToPrevious();
+            }
+        });
         player.addListener(new Player.Listener() {
             @Override
             public void onIsPlayingChanged(boolean playing) {
@@ -982,6 +1023,41 @@ public class PlayerActivity extends AppCompatActivity {
             return true;
         }
         return false;
+    }
+
+    /** Episodio anterior (botón «anterior» del control). */
+    private void playPrev() {
+        if (it == null || !Repo.isSerie(it) || season <= 0) return;
+        Repo.Ep prev = null;
+        int ps = 0;
+        for (Repo.Season sn : Repo.seasons(it)) {
+            for (Repo.Ep e : sn.eps) {
+                if (sn.n < season || (sn.n == season && e.n < ep)) {
+                    prev = e;
+                    ps = sn.n;
+                }
+            }
+        }
+        if (prev == null) {
+            android.widget.Toast.makeText(this, "Este es el primer episodio", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Repo.Srv sv = Repo.pick(prev.srv, lang);
+        if (sv == null) return;
+        markWatched();
+        hideNext();
+        Repo.putProg(this, id, 0, 0, ps, prev.n);
+        if (sv.direct) {
+            season = ps;
+            ep = prev.n;
+            lang = sv.lang;
+            Repo.dropProg(this, id);
+            Repo.putProg(this, id, 0, 0, ps, prev.n);
+            load(sv.url);
+        } else {
+            Nav.play(this, it, ps, prev.n, sv);
+            finish();
+        }
     }
 
     private void onEnded() {

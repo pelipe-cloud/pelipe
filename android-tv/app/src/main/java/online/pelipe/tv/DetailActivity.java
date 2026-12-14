@@ -807,7 +807,10 @@ public class DetailActivity extends AppCompatActivity {
             if (t > 10) label = tv ? "Continuar  " + hms(t) : "Continuar";
         }
         playBtn.setText("▶  " + label);
-        if (tv && btnsRow != null) reflowIcons(label.length() >= 24);
+        try {
+            if (tv && btnsRow != null && btnsRow2 != null) reflowIcons(label.length() >= 24);
+        } catch (Throwable ignored) {
+        }
         boolean in = Repo.inLista(this, Repo.id(it));
         listBtn.setText("🔖"); // 2.67: la cinta de «Mis cosas» (naranja = ya está guardado)
         listBtn.setContentDescription(in ? "Quitar de Mis cosas" : "Agregar a Mis cosas");
@@ -1127,9 +1130,11 @@ public class DetailActivity extends AppCompatActivity {
                 }
             });
             final int gen0 = epsGen;
+            final View.OnFocusChangeListener prevFl = r.getOnFocusChangeListener();
             r.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                 @Override
                 public void onFocusChange(View v, boolean has) {
+                    if (prevFl != null) prevFl.onFocusChange(v, has);
                     // al acercarse al final de lo armado se agregan 30 más
                     if (has && idx >= epNext - 6 && epNext < s.eps.size()) {
                         epLimit = epNext + 30;
@@ -1147,10 +1152,13 @@ public class DetailActivity extends AppCompatActivity {
                 r.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (bodyScroll == null || !rr.isAttachedToWindow()) return;
-                        android.graphics.Rect rc = new android.graphics.Rect(0, 0, rr.getWidth(), rr.getHeight());
-                        bodyScroll.offsetDescendantRectToMyCoords(rr, rc);
-                        bodyScroll.scrollTo(0, Math.max(0, rc.top - d(60)));
+                        try {
+                            if (bodyScroll == null || !rr.isAttachedToWindow()) return;
+                            android.graphics.Rect rc = new android.graphics.Rect(0, 0, rr.getWidth(), rr.getHeight());
+                            bodyScroll.offsetDescendantRectToMyCoords(rr, rc);
+                            bodyScroll.scrollTo(0, Math.max(0, rc.top - d(60)));
+                        } catch (Throwable ignored) {
+                        }
                     }
                 });
             }
