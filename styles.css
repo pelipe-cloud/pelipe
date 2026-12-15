@@ -920,3 +920,17 @@ html.pfs-on .player .popt{font-size:.95rem;padding:7px 16px}
 .lgp-msg.on{opacity:1}
 html.lgp-open{overflow:hidden}
 .lg-detail{padding:10px 14px;border-radius:12px;background:#17327a;border:1px solid #5b8cff;color:#fff;font-weight:700}
+
+
+/* ===== celular: avatar + botón «⋯» que agrupa Logros, Vincular App/TV y Salir ===== */
+.acctmenu{display:contents}
+.acctmore,.lbl2{display:none}
+@media (max-width:560px){
+  #acct{position:relative}
+  #acct .acctmore{display:inline-flex;align-items:center;justify-content:center;padding:8px 14px;font-size:1.15rem;line-height:1;font-weight:700}
+  #acct .acctmenu{display:none;position:absolute;right:0;top:calc(100% + 8px);z-index:60;flex-direction:column;align-items:stretch;gap:4px;min-width:200px;padding:8px;background:var(--bg2);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.6)}
+  #acct.open .acctmenu{display:flex}
+  #acct .acctmenu .btn.sm{justify-content:flex-start;gap:10px;padding:11px 14px;font-size:.95rem}
+  #acct .acctmenu .btn.sm[data-ic] .lbl{display:inline}
+  #acct .acctmenu .lbl2{display:inline}
+}

@@ -139,7 +139,7 @@ import * as Lg from './logros.js';
     const nom = esc(pf.apodo || (user ? (user.displayName || user.email || '').split(/[\s@]/)[0] : ''));
     const foto = user && user.photoURL ? `<img class="avatar" src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : '';
     acct.innerHTML = user
-      ? `<button type="button" class="avbtn" title="Personalizar tu perfil" aria-label="Personalizar tu perfil: animalito, apodo y título">${pf.avatar ? Lg.avatarHtml(32) : (foto || '<span class="avemo" style="--px:32px">🙂</span>')}<span class="uname">${nom}${pf.titulo ? `<small class="utitle">${esc(pf.titulo)}</small>` : ''}</span></button><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><a class="btn ghost sm" href="#/vincular" data-ic="⚙️" title="Tu cuenta: vincular la App o la TV" aria-label="Vincular App/TV"><span class="lbl">Vincular App/TV</span></a><button class="btn ghost sm logout" data-ic="🚪" aria-label="Salir"><span class="lbl">Salir</span></button>`
+      ? `<button type="button" class="avbtn" title="Personalizar tu perfil" aria-label="Personalizar tu perfil: animalito, apodo y título">${pf.avatar ? Lg.avatarHtml(32) : (foto || '<span class="avemo" style="--px:32px">🙂</span>')}<span class="uname">${nom}${pf.titulo ? `<small class="utitle">${esc(pf.titulo)}</small>` : ''}</span></button><button type="button" class="btn ghost sm acctmore" aria-label="Más opciones: Logros, Vincular App/TV y Salir" aria-expanded="false">⋯</button><span class="acctmenu"><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆<span class="lbl2">Logros</span></a><a class="btn ghost sm" href="#/vincular" data-ic="⚙️" title="Tu cuenta: vincular la App o la TV" aria-label="Vincular App/TV"><span class="lbl">Vincular App/TV</span></a><button class="btn ghost sm logout" data-ic="🚪" aria-label="Salir"><span class="lbl">Salir</span></button></span>`
       : `<a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><span class="loginstack"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button><button class="btn ghost sm maillogin" type="button">✉ Con correo</button></span>`;
   }
   function note() {
@@ -1984,6 +1984,15 @@ import * as Lg from './logros.js';
 
   /* ---------- acciones globales ---------- */
   document.addEventListener('click', e => {
+    // celular: el botón «⋯» abre / cierra el menú de la cuenta (Logros, Vincular, Salir); tocar fuera o una opción lo cierra
+    const mo = e.target.closest('.acctmore');
+    const ab = document.getElementById('acct');
+    if (ab) {
+      const open = !!mo && !ab.classList.contains('open');
+      if (mo || !e.target.closest('.acctmenu') || e.target.closest('.acctmenu a,.acctmenu button')) ab.classList.toggle('open', open);
+      const mb = ab.querySelector('.acctmore'); if (mb) mb.setAttribute('aria-expanded', String(open));
+    }
+    if (mo) return;
     const t = e.target.closest('.login,.maillogin,.logout,.rm,.dellist,.avbtn');
     if (!t) return;
     if (t.classList.contains('avbtn')) {
