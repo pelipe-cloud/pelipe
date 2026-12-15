@@ -1,5 +1,6 @@
 import { Cloud } from './auth.js';
 import * as Lg from './logros.js';
+import * as Pd from './pedidos.js';
 
 (() => {
   const C = window.CONFIG || {};
@@ -141,6 +142,25 @@ import * as Lg from './logros.js';
     acct.innerHTML = user
       ? `<button type="button" class="avbtn" title="Personalizar tu perfil" aria-label="Personalizar tu perfil: animalito, apodo y título">${pf.avatar ? Lg.avatarHtml(32) : (foto || '<span class="avemo" style="--px:32px">🙂</span>')}<span class="uname">${nom}${pf.titulo ? `<small class="utitle">${esc(pf.titulo)}</small>` : ''}</span></button><button type="button" class="btn ghost sm acctmore" aria-label="Más opciones: Logros, Vincular App/TV y Salir" aria-expanded="false">⋯</button><span class="acctmenu"><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆<span class="lbl2">Logros</span></a><a class="btn ghost sm" href="#/vincular" data-ic="⚙️" title="Tu cuenta: vincular la App o la TV" aria-label="Vincular App/TV"><span class="lbl">Vincular App/TV</span></a><button class="btn ghost sm logout" data-ic="🚪" aria-label="Salir"><span class="lbl">Salir</span></button></span>`
       : `<a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><span class="loginstack"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button><button class="btn ghost sm maillogin" type="button">✉ Con correo</button></span>`;
+    pintaCampana();
+  }
+
+  /* ---------- campana: solo aparece cuando algo que pediste ya está en el catálogo ---------- */
+  async function pintaCampana() {
+    const viejo = document.getElementById('campana');
+    if (!Cloud.enabled || !Pd.hayPendientes()) { if (viejo) viejo.remove(); return; }
+    let todo = [];
+    try { todo = (await catalogRaw()).filter(visible); } catch { return; }
+    const pend = Pd.pendientes(todo);
+    const cur = document.getElementById('campana');
+    if (!pend.length) { if (cur) cur.remove(); return; }
+    const abierto = !!(cur && cur.classList.contains('open'));
+    if (cur) cur.remove();
+    const items = pend.map(({ x, p }) => {
+      const href = p.href ? esc(p.href) : '#/ver/' + encodeURIComponent(p.id);
+      return `<div class="campit"><a href="${href}" data-k="${esc(x.k)}">${httpsUrl(p.poster) ? `<img src="${esc(tmdbImg(p.poster, 92))}" alt="" loading="lazy">` : ''}<span>🎉 Ya está: <b>${esc(p.titulo)}</b>${p.anio ? ' (' + esc(p.anio) + ')' : ''}<small>Toca para verla</small></span></a><button type="button" class="campx" data-k="${esc(x.k)}" aria-label="Descartar este aviso">✕</button></div>`;
+    }).join('');
+    acct.insertAdjacentHTML('afterbegin', `<div class="campana${abierto ? ' open' : ''}" id="campana"><button type="button" class="btn ghost sm campbtn" aria-label="Avisos: ${pend.length} novedad(es) de lo que pediste" aria-expanded="${abierto}">🔔<b class="campn">${pend.length}</b></button><div class="camppanel" role="region" aria-label="Lo que pediste ya está">${items}</div></div>`);
   }
   function note() {
     if (Cloud.enabled && !user) return `<div class="notice slim"><p>Inicia sesión con Google para guardar tus favoritas y listas en la nube y verlas desde cualquier dispositivo.</p><p style="margin-top:10px"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button> <button class="btn ghost sm maillogin" type="button">✉ Con correo (enlace)</button></p></div>`;
@@ -712,6 +732,7 @@ import * as Lg from './logros.js';
         const j = await r.json().catch(() => ({}));
         if (!r.ok || String(j.success) === 'false') throw new Error(j.message || 'HTTP ' + r.status);
         u.n++; u.t.push(clave); lsSet('pelipe:pedidos', JSON.stringify(u));
+        Pd.add({ id: sel.libre ? '' : sel.id, titulo: nombre, ot: sel.libre ? '' : (sel.original_title || sel.original_name || ''), anio, tipo: sel.libre ? 'libre' : sel.media_type });
         $('pd-okt').textContent = 'Recibimos tu solicitud de «' + nombre + (anio ? ' (' + anio + ')' : '') + '». La revisaremos pronto.';
         $('pd-v1').hidden = true; $('pd-v2').hidden = false;
       } catch (err) {
@@ -1204,6 +1225,7 @@ import * as Lg from './logros.js';
       if (!p) { try { p = draft ? await Cloud.getBorrador(id) : await Cloud.getPelicula(id); } catch (e) { if (!draft) throw e; } }
       const mine = canPublish() && p && (isAdmin() || p.por === user.email);
       if (!p || (draft && !mine) || (!draft && !visible(p) && !mine)) { app.innerHTML = '<div class="wrap"><p class="empty">No encontramos esta película.</p></div>'; return; }
+      if (!draft) { Pd.vistoPorTitulo(p); setTimeout(pintaCampana, 0); } // si abrió algo que había pedido, el aviso ya cuenta como visto
       // Series: el episodio sale de la dirección (#/ver/ID?t=temporada&e=episodio); sin indicar, el primero
       const serie = isSerie(p);
       const seasons = serie ? epsOf(p) : [];
@@ -1984,6 +2006,15 @@ import * as Lg from './logros.js';
 
   /* ---------- acciones globales ---------- */
   document.addEventListener('click', e => {
+    // campana de «ya está lo que pediste»
+    const cb = e.target.closest('.campbtn');
+    const cw = document.getElementById('campana');
+    if (cb && cw) { const ab2 = !cw.classList.contains('open'); cw.classList.toggle('open', ab2); cb.setAttribute('aria-expanded', String(ab2)); return; }
+    const cx = e.target.closest('.campx');
+    if (cx) { Pd.visto(cx.dataset.k); pintaCampana(); return; }
+    const ca = e.target.closest('.campit a');
+    if (ca) { Pd.visto(ca.dataset.k); setTimeout(pintaCampana, 50); return; }
+    if (cw && cw.classList.contains('open') && !e.target.closest('#campana')) { cw.classList.remove('open'); const b2 = cw.querySelector('.campbtn'); if (b2) b2.setAttribute('aria-expanded', 'false'); }
     // celular: el botón «⋯» abre / cierra el menú de la cuenta (Logros, Vincular, Salir); tocar fuera o una opción lo cierra
     const mo = e.target.closest('.acctmore');
     const ab = document.getElementById('acct');
@@ -2081,6 +2112,7 @@ import * as Lg from './logros.js';
   ];
   window.addEventListener('pagehide', () => { if (leave) leave(); });
   function route() {
+    pintaCampana();
     if (leave) { try { leave(); } catch { } leave = null; } // guarda el progreso de la película que se deja
     if (pager) { pager.disconnect(); pager = null; }
     closeModal();
@@ -2227,7 +2259,7 @@ import * as Lg from './logros.js';
     document.addEventListener('visibilitychange', async () => {
       if (document.visibilityState !== 'visible' || !user || saveTimer || !cloudReady || Date.now() - lastPull < 10000) return;
       lastPull = Date.now();
-      try { const doc = await Cloud.load(user.uid); data = normalize(doc); Lg.mergeCloud(doc && doc.logros); Lg.mergePerfil(doc); if (/^#\/(favoritas|listas)/.test(location.hash) || /^(#\/?)?$/.test(location.hash)) route(); } catch { }
+      try { const doc = await Cloud.load(user.uid); data = normalize(doc); Lg.mergeCloud(doc && doc.logros); Lg.mergePerfil(doc); Pd.mergeCloud(doc && doc.pedidos); if (/^#\/(favoritas|listas)/.test(location.hash) || /^(#\/?)?$/.test(location.hash)) route(); } catch { }
     });
     Lg.onPerfil(() => { if (Cloud.enabled) renderAcct(); }); // apodo / animalito / título cambiaron: se repinta la cabecera
     Cloud.onUser(async raw => {
@@ -2244,7 +2276,7 @@ import * as Lg from './logros.js';
         try {
           const doc = await Cloud.load(u.uid);
           data = normalize(doc);
-          Lg.mergeCloud(doc && doc.logros); Lg.mergePerfil(doc);
+          Lg.mergeCloud(doc && doc.logros); Lg.mergePerfil(doc); Pd.mergeCloud(doc && doc.pedidos);
         } catch (err) {
           cloudReady = false;
           data = blank();
@@ -2260,6 +2292,7 @@ import * as Lg from './logros.js';
         data = readLocal();
       }
       Lg.setSync(u ? o => Cloud.saveLogros(u.uid, o) : null);
+      Pd.setSync(u ? a => Cloud.savePedidos(u.uid, a) : null);
       Lg.setPerfilSync(u ? p => Cloud.savePerfil(u.uid, p) : null);
       editor = false;
       if (u && u.email && !isAdmin()) {
