@@ -949,3 +949,14 @@ html.lgp-open{overflow:hidden}
 .campit small{display:block;opacity:.65;font-size:.78rem;margin-top:2px}
 .campx{flex:none;background:none;border:0;color:inherit;opacity:.55;font-size:1rem;padding:8px;cursor:pointer}
 .campx:hover{opacity:1}
+
+/* ===== Reproductor: el naranja pasa a turquesa (progreso, perilla, botones de 10 s, play central, aviso «Siguiente episodio») ===== */
+.pplayed{background:var(--sec)}
+.pknob{background:var(--sec)}
+.pvr{accent-color:var(--sec)}
+.pplay:hover,.pplay:focus-visible{background:var(--sec);border-color:var(--sec)}
+.pskip{background:var(--sec);color:#06201d}
+.pskip:hover,.pskip:focus-visible{background:var(--sec)}
+.pnext-bar i{background:var(--sec)}
+.pnext .btn:not(.ghost){background:var(--sec);color:#06201d}
+.theater .player{box-shadow:0 0 0 5px rgba(0,0,0,.4),0 30px 90px rgba(0,0,0,.8),0 0 160px rgba(46,196,182,.16)}
