@@ -1757,6 +1757,28 @@ import * as Pd from './pedidos.js';
           if (errs.length) return toast(errs[0]);
           let sin = {}; try { sin = JSON.parse(sf.elements.epsin.value || '{}') || {}; } catch { }
           temporadas.forEach(t => t.episodios.forEach(e => { const x = String(sin[t.n + 'x' + e.n] || '').trim(); if (x && !e.sinopsis) e.sinopsis = x.slice(0, 400); }));
+          // Episodios con el título vacío (p. ej. pegados desde el script): se completan solos con el nombre oficial de TMDB. Los que ya tienen título no se tocan.
+          let nTit = 0, sinTmdb = false;
+          const sinTit = e => !e.titulo || /^episodio\s*\d+$/i.test(e.titulo);
+          const faltan = temporadas.filter(t => t.episodios.some(sinTit));
+          if (faltan.length && hasTmdb()) {
+            try {
+              const y = /^\d{4}$/.test(g('anio')) ? g('anio') : '', t0 = norm(g('titulo'));
+              let rs = (await tmdb('/search/tv', { query: g('titulo'), include_adult: 'false', first_air_date_year: y })).results || [];
+              if (!rs.length && y) rs = (await tmdb('/search/tv', { query: g('titulo'), include_adult: 'false' })).results || [];
+              const m = rs.find(r => norm(r.name) === t0 || norm(r.original_name) === t0) || rs.find(r => norm(r.name).includes(t0) || t0.includes(norm(r.name)));
+              if (m) {
+                const seas = await Promise.all(faltan.map(t => tmdbSeason(m.id, t.n)));
+                seas.forEach((ts, i) => ts && (ts.episodes || []).forEach(x => {
+                  const e = faltan[i].episodios.find(z => z.n === x.episode_number);
+                  if (!e) return;
+                  const nm = String(x.name || '').replace(/\|/g, '-').trim();
+                  if (sinTit(e) && nm && !/^episod[io]\s*\d+$/i.test(nm)) { e.titulo = nm; nTit++; }
+                  if (!e.sinopsis && x.overview && !x._en) { e.sinopsis = String(x.overview).replace(/\s+/g, ' ').trim().slice(0, 400); sinTmdb = true; }
+                }));
+              } else toast('No encontré esta serie en TMDB para completar los nombres; quedaron como los escribiste.');
+            } catch { /* sin conexión con TMDB: se guarda igual, sin nombres */ }
+          }
           // Al editar, lo que no está en el cuadro de texto (miniatura manual del episodio, tiempos por temporada) se conserva
           if (curSerie && Array.isArray(curSerie.temporadas)) {
             temporadas.forEach(t => {
@@ -1795,7 +1817,7 @@ import * as Pd from './pedidos.js';
           const id = curSerie ? curSerie.id : 's' + Date.now().toString(36);
           const d = { tipo: 'serie', titulo: g('titulo'), anio: g('anio'), calificacion: cal ? Number(Number(cal).toFixed(1)) : '', generos: g('generos'), sinopsis: g('sinopsis'), poster: g('poster'), fondo: g('fondo'), trailer: g('trailer'), licencia: g('licencia'), creditos: g('creditos'), ...(intro ? { intro } : {}), ...(finD > 0 ? { finalDesde: finD } : {}), temporadas, calidad: 'HD', calidades: ['HD'], url: temporadas[0].episodios[0].servidores[0].u, creado: curSerie ? (curSerie.creado || Date.now()) : Date.now(), publicarEn: 0, actualizado: Date.now(), por: curSerie?.por || user.email };
           await Cloud.savePelicula(id, d);
-          bust(); editing = null; toast(curSerie ? 'Serie actualizada.' : 'Serie publicada.'); adminPage();
+          bust(); editing = null; toast((curSerie ? 'Serie actualizada.' : 'Serie publicada.') + (nTit ? ` Completé el nombre de ${nTit} episodio(s) con TMDB.` : '')); adminPage();
         } catch (err) { toast('No se pudo guardar: ' + (err.code || err.message)); }
         finally { btn.disabled = false; }
       });
