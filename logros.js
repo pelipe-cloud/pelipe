@@ -7,46 +7,147 @@ const LV_N = ['Espectador', 'Curioso', 'Aficionado', 'Habitual', 'Fanático', 'C
 // id, emoji, nombre, descripción, tipo, meta  (h horas · s racha · n noctámbulo · e madrugador · d horas en un día · m películas · p episodios · c series completas)
 export const DEFS = [
   ['h1', '🎟', 'Primera función', 'Ve 1 hora en total', 'h', 1],
+  ['h2', '🥤', 'Dos horas', 'Ve 2 horas en total', 'h', 2],
+  ['h3', '🍫', 'Tres horas', 'Ve 3 horas en total', 'h', 3],
+  ['h5', '🍩', 'Cinco horas', 'Ve 5 horas en total', 'h', 5],
+  ['h8', '🥪', 'Una jornada', 'Ve 8 horas en total', 'h', 8],
   ['h10', '🍿', 'Diez horas', 'Ve 10 horas en total', 'h', 10],
+  ['h12', '🌗', 'Medio día', 'Ve 12 horas en total', 'h', 12],
+  ['h15', '🍪', 'Quince horas', 'Ve 15 horas en total', 'h', 15],
+  ['h20', '🥳', 'Veinte horas', 'Ve 20 horas en total', 'h', 20],
   ['h25', '🎯', 'Veinticinco horas', 'Ve 25 horas en total', 'h', 25],
+  ['h35', '🎲', 'Treinta y cinco horas', 'Ve 35 horas en total', 'h', 35],
+  ['h40', '🕹', 'Semana laboral', 'Ve 40 horas en total', 'h', 40],
   ['h50', '📺', 'Media centena', 'Ve 50 horas en total', 'h', 50],
+  ['h60', '🍹', 'Sesenta horas', 'Ve 60 horas en total', 'h', 60],
+  ['h75', '🎠', 'Setenta y cinco horas', 'Ve 75 horas en total', 'h', 75],
+  ['h90', '🧩', 'Noventa horas', 'Ve 90 horas en total', 'h', 90],
   ['h100', '🕓', '100 horas', 'Ve 100 horas en total', 'h', 100],
+  ['h125', '🎡', 'Ciento veinticinco horas', 'Ve 125 horas en total', 'h', 125],
+  ['h150', '🌈', 'Ciento cincuenta horas', 'Ve 150 horas en total', 'h', 150],
+  ['h200', '🏄', 'Doscientas horas', 'Ve 200 horas en total', 'h', 200],
   ['h250', '⭐', '250 horas', 'Ve 250 horas en total', 'h', 250],
+  ['h300', '🔭', 'Trescientas horas', 'Ve 300 horas en total', 'h', 300],
+  ['h350', '🧭', 'Trescientas cincuenta horas', 'Ve 350 horas en total', 'h', 350],
+  ['h400', '🛰', 'Cuatrocientas horas', 'Ve 400 horas en total', 'h', 400],
   ['h500', '👑', '500 horas', 'Ve 500 horas en total', 'h', 500],
+  ['h600', '🌌', 'Seiscientas horas', 'Ve 600 horas en total', 'h', 600],
+  ['h700', '🔱', 'Setecientas horas', 'Ve 700 horas en total', 'h', 700],
   ['h750', '🚀', '750 horas', 'Ve 750 horas en total', 'h', 750],
+  ['h800', '🏔', 'Ochocientas horas', 'Ve 800 horas en total', 'h', 800],
   ['h1000', '💎', 'Mil horas', 'Ve 1000 horas en total', 'h', 1000],
+  ['h1200', '🧿', 'Mil doscientas horas', 'Ve 1200 horas en total', 'h', 1200],
+  ['h1500', '🦄', 'Mil quinientas horas', 'Ve 1500 horas en total', 'h', 1500],
+  ['h1750', '🐉', 'Mil setecientas cincuenta horas', 'Ve 1750 horas en total', 'h', 1750],
+  ['h2000', '🌞', 'Dos mil horas', 'Ve 2000 horas en total', 'h', 2000],
+  ['h2500', '🏰', 'Dos mil quinientas horas', 'Ve 2500 horas en total', 'h', 2500],
+  ['h3000', '⚜', 'Tres mil horas', 'Ve 3000 horas en total', 'h', 3000],
+  ['h4000', '🗿', 'Cuatro mil horas', 'Ve 4000 horas en total', 'h', 4000],
+  ['h5000', '♾', 'Cinco mil horas', 'Ve 5000 horas en total', 'h', 5000],
+  ['s2', '🌱', 'Racha de 2', 'Ve al menos 10 min durante 2 días seguidos', 's', 2],
   ['s3', '🔥', 'Racha de 3', 'Ve al menos 10 min durante 3 días seguidos', 's', 3],
+  ['s5', '🌿', 'Racha de 5', 'Ve al menos 10 min durante 5 días seguidos', 's', 5],
   ['s7', '🔥', 'Racha de 7', 'Ve al menos 10 min durante 7 días seguidos', 's', 7],
+  ['s10', '🍀', 'Racha de 10', 'Ve al menos 10 min durante 10 días seguidos', 's', 10],
   ['s14', '⚡', 'Racha de 14', 'Ve al menos 10 min durante 14 días seguidos', 's', 14],
+  ['s21', '🌸', 'Tres semanas seguidas', 'Ve al menos 10 min durante 21 días seguidos', 's', 21],
   ['s30', '🌋', 'Racha de 30', 'Ve al menos 10 min durante 30 días seguidos', 's', 30],
+  ['s45', '🌻', 'Racha de 45', 'Ve al menos 10 min durante 45 días seguidos', 's', 45],
   ['s60', '🌟', 'Racha de 60', 'Ve al menos 10 min durante 60 días seguidos', 's', 60],
+  ['s75', '🌳', 'Racha de 75', 'Ve al menos 10 min durante 75 días seguidos', 's', 75],
   ['s100', '💯', 'Racha de 100', 'Ve al menos 10 min durante 100 días seguidos', 's', 100],
+  ['s120', '🏹', 'Racha de 120', 'Ve al menos 10 min durante 120 días seguidos', 's', 120],
+  ['s150', '🧗', 'Racha de 150', 'Ve al menos 10 min durante 150 días seguidos', 's', 150],
+  ['s180', '⛰', 'Medio año seguido', 'Ve al menos 10 min durante 180 días seguidos', 's', 180],
+  ['s200', '🎪', 'Racha de 200', 'Ve al menos 10 min durante 200 días seguidos', 's', 200],
+  ['s250', '🛡', 'Racha de 250', 'Ve al menos 10 min durante 250 días seguidos', 's', 250],
+  ['s300', '⚔', 'Racha de 300', 'Ve al menos 10 min durante 300 días seguidos', 's', 300],
   ['s365', '🌍', 'Un año seguido', 'Ve al menos 10 min durante 365 días seguidos', 's', 365],
+  ['s500', '🏯', 'Racha de 500', 'Ve al menos 10 min durante 500 días seguidos', 's', 500],
+  ['s730', '🗽', 'Dos años seguidos', 'Ve al menos 10 min durante 730 días seguidos', 's', 730],
   ['n10', '🌙', 'Noctámbulo', 'Ve 10 min pasada la 1 a. m.', 'n', 10],
+  ['n30', '🌃', 'Trasnochador', 'Ve 30 min en total pasada la 1 a. m.', 'n', 30],
   ['n60', '🦉', 'Búho', 'Ve 60 min en total pasada la 1 a. m.', 'n', 60],
+  ['n120', '🦇', 'Murciélago', 'Ve 2 horas en total pasada la 1 a. m.', 'n', 120],
+  ['n240', '🧛', 'Vampiro', 'Ve 4 horas en total pasada la 1 a. m.', 'n', 240],
+  ['n600', '🌑', 'Medianoche eterna', 'Ve 10 horas en total pasada la 1 a. m.', 'n', 600],
+  ['n1200', '👻', 'Fantasma', 'Ve 20 horas en total pasada la 1 a. m.', 'n', 1200],
   ['e10', '🌅', 'Madrugador', 'Ve 10 min entre las 5 y las 7 a. m.', 'e', 10],
+  ['e30', '☕', 'Café temprano', 'Ve 30 min en total entre las 5 y las 7 a. m.', 'e', 30],
   ['e60', '🐓', 'Gallo', 'Ve 60 min en total entre las 5 y las 7 a. m.', 'e', 60],
+  ['e120', '🥐', 'Desayuno de cine', 'Ve 2 horas en total entre las 5 y las 7 a. m.', 'e', 120],
+  ['e240', '🌄', 'Amanecer', 'Ve 4 horas en total entre las 5 y las 7 a. m.', 'e', 240],
+  ['e600', '🐤', 'Pájaro madrugador', 'Ve 10 horas en total entre las 5 y las 7 a. m.', 'e', 600],
+  ['e1200', '☀', 'Rey del alba', 'Ve 20 horas en total entre las 5 y las 7 a. m.', 'e', 1200],
+  ['d1', '🍔', 'Un ratito', 'Ve 1 hora en un solo día', 'd', 1],
+  ['d2', '🍟', 'Doble función', 'Ve 2 horas en un solo día', 'd', 2],
   ['d3', '🍕', 'Tarde de sofá', 'Ve 3 horas en un solo día', 'd', 3],
+  ['d4', '🍗', 'Tarde larga', 'Ve 4 horas en un solo día', 'd', 4],
+  ['d5', '🧸', 'Cinco de corrido', 'Ve 5 horas en un solo día', 'd', 5],
   ['d6', '🛋', 'Maratón', 'Ve 6 horas en un solo día', 'd', 6],
+  ['d8', '🛏', 'Jornada completa', 'Ve 8 horas en un solo día', 'd', 8],
   ['d10', '🛌', 'Maratón extremo', 'Ve 10 horas en un solo día', 'd', 10],
+  ['d12', '🧟', 'Medio día pegado', 'Ve 12 horas en un solo día', 'd', 12],
+  ['d14', '🥴', 'Zombi de pantalla', 'Ve 14 horas en un solo día', 'd', 14],
+  ['d16', '😵', 'Sin parpadear', 'Ve 16 horas en un solo día', 'd', 16],
   ['m1', '🎬', 'Primera película', 'Termina 1 película', 'm', 1],
+  ['m2', '🎦', 'Dos películas', 'Termina 2 películas', 'm', 2],
+  ['m3', '🎭', 'Tres películas', 'Termina 3 películas', 'm', 3],
   ['m5', '🎥', 'Cinco películas', 'Termina 5 películas', 'm', 5],
   ['m10', '🎞', 'Diez películas', 'Termina 10 películas', 'm', 10],
+  ['m15', '🎫', 'Quince películas', 'Termina 15 películas', 'm', 15],
+  ['m20', '🎤', 'Veinte películas', 'Termina 20 películas', 'm', 20],
   ['m25', '📽', 'Veinticinco películas', 'Termina 25 películas', 'm', 25],
+  ['m30', '🎼', 'Treinta películas', 'Termina 30 películas', 'm', 30],
+  ['m40', '🎨', 'Cuarenta películas', 'Termina 40 películas', 'm', 40],
   ['m50', '🏆', 'Cincuenta películas', 'Termina 50 películas', 'm', 50],
+  ['m60', '🧨', 'Sesenta películas', 'Termina 60 películas', 'm', 60],
+  ['m75', '🏟', 'Setenta y cinco películas', 'Termina 75 películas', 'm', 75],
   ['m100', '🎖', 'Cien películas', 'Termina 100 películas', 'm', 100],
+  ['m150', '🏺', 'Ciento cincuenta películas', 'Termina 150 películas', 'm', 150],
   ['m200', '🏛', 'Doscientas películas', 'Termina 200 películas', 'm', 200],
+  ['m250', '🗺', 'Doscientas cincuenta películas', 'Termina 250 películas', 'm', 250],
+  ['m300', '🕍', 'Trescientas películas', 'Termina 300 películas', 'm', 300],
+  ['m400', '🗼', 'Cuatrocientas películas', 'Termina 400 películas', 'm', 400],
+  ['m500', '🌐', 'Quinientas películas', 'Termina 500 películas', 'm', 500],
+  ['m750', '💫', 'Setecientas cincuenta películas', 'Termina 750 películas', 'm', 750],
+  ['m1000', '🔮', 'Mil películas', 'Termina 1000 películas', 'm', 1000],
+  ['p5', '📎', 'Cinco episodios', 'Termina 5 episodios', 'p', 5],
   ['p10', '📼', 'Diez episodios', 'Termina 10 episodios', 'p', 10],
+  ['p15', '📌', 'Quince episodios', 'Termina 15 episodios', 'p', 15],
+  ['p20', '📍', 'Veinte episodios', 'Termina 20 episodios', 'p', 20],
   ['p25', '💿', 'Veinticinco episodios', 'Termina 25 episodios', 'p', 25],
+  ['p30', '📆', 'Treinta episodios', 'Termina 30 episodios', 'p', 30],
+  ['p40', '📅', 'Cuarenta episodios', 'Termina 40 episodios', 'p', 40],
   ['p50', '📚', 'Cincuenta episodios', 'Termina 50 episodios', 'p', 50],
+  ['p60', '🗒', 'Sesenta episodios', 'Termina 60 episodios', 'p', 60],
+  ['p75', '📓', 'Setenta y cinco episodios', 'Termina 75 episodios', 'p', 75],
   ['p100', '📀', 'Cien episodios', 'Termina 100 episodios', 'p', 100],
+  ['p150', '📖', 'Ciento cincuenta episodios', 'Termina 150 episodios', 'p', 150],
   ['p200', '🗂', 'Doscientos episodios', 'Termina 200 episodios', 'p', 200],
+  ['p300', '📒', 'Trescientos episodios', 'Termina 300 episodios', 'p', 300],
+  ['p400', '📕', 'Cuatrocientos episodios', 'Termina 400 episodios', 'p', 400],
   ['p500', '🏅', 'Quinientos episodios', 'Termina 500 episodios', 'p', 500],
+  ['p750', '📗', 'Setecientos cincuenta episodios', 'Termina 750 episodios', 'p', 750],
   ['p1000', '🥇', 'Mil episodios', 'Termina 1000 episodios', 'p', 1000],
+  ['p1500', '📘', 'Mil quinientos episodios', 'Termina 1500 episodios', 'p', 1500],
+  ['p2000', '📙', 'Dos mil episodios', 'Termina 2000 episodios', 'p', 2000],
+  ['p2500', '🎗', 'Dos mil quinientos episodios', 'Termina 2500 episodios', 'p', 2500],
+  ['p3000', '🥈', 'Tres mil episodios', 'Termina 3000 episodios', 'p', 3000],
+  ['p5000', '🧬', 'Cinco mil episodios', 'Termina 5000 episodios', 'p', 5000],
   ['c1', '✅', 'Serie completa', 'Termina una serie hasta su último episodio', 'c', 1],
+  ['c2', '🧩', 'Dos series completas', 'Termina 2 series hasta su último episodio', 'c', 2],
   ['c3', '🎓', 'Tres series completas', 'Termina 3 series hasta su último episodio', 'c', 3],
+  ['c5', '🏁', 'Cinco series completas', 'Termina 5 series hasta su último episodio', 'c', 5],
+  ['c7', '🚩', 'Siete series completas', 'Termina 7 series hasta su último episodio', 'c', 7],
   ['c10', '🌠', 'Diez series completas', 'Termina 10 series hasta su último episodio', 'c', 10],
+  ['c15', '🧱', 'Quince series', 'Termina 15 series hasta su último episodio', 'c', 15],
+  ['c20', '🔑', 'Veinte series', 'Termina 20 series hasta su último episodio', 'c', 20],
   ['c25', '🪐', 'Veinticinco series', 'Termina 25 series hasta su último episodio', 'c', 25],
+  ['c35', '🧲', 'Treinta y cinco series', 'Termina 35 series hasta su último episodio', 'c', 35],
+  ['c50', '🛸', 'Cincuenta series', 'Termina 50 series hasta su último episodio', 'c', 50],
+  ['c75', '🔝', 'Setenta y cinco series', 'Termina 75 series hasta su último episodio', 'c', 75],
+  ['c100', '🌌', 'Cien series completas', 'Termina 100 series hasta su último episodio', 'c', 100],
 ];
 const SUM = ['ms', 'nightMs', 'earlyMs', 'mv', 'ep', 'sd'];
 const DEV = 'web';
@@ -146,6 +247,13 @@ function showToast(d, head) {
   next();
 }
 
+// si se desbloquean muchos de golpe (logros nuevos que ya cumplías), un solo aviso en vez de una cola larga
+function anunciar(n) {
+  if (!n || !n.length) return;
+  if (n.length > 3) showToast(['lote', '🏆', n.length + ' logros desbloqueados', 'Míralos en Logros']);
+  else n.forEach(d => showToast(d));
+}
+
 /* ---------- registro del tiempo ---------- */
 function add(ms) {
   const s = load();
@@ -159,12 +267,12 @@ function add(ms) {
   if (hr >= 5 && hr < 7) s.earlyMs = (Number(s.earlyMs) || 0) + ms;
   if (s.dayMs >= 600000) {
     s.days = Array.isArray(s.days) ? s.days : [];
-    if (!s.days.includes(today)) s.days = [...s.days, today].slice(-120);
+    if (!s.days.includes(today)) s.days = [...s.days, today].slice(-800);
     s.best = Math.max(Number(s.best) || 0, streak(s.days, today));
   }
   const n = check(s);
   store(s);
-  n.forEach(d => showToast(d));
+  anunciar(n);
   schedule();
 }
 
@@ -177,7 +285,7 @@ function finished(key, serie) {
   if (serie) s.ep = (Number(s.ep) || 0) + 1; else s.mv = (Number(s.mv) || 0) + 1;
   const n = check(s);
   store(s);
-  n.forEach(d => showToast(d));
+  anunciar(n);
   schedule();
 }
 
@@ -214,7 +322,7 @@ export function mergeCloud(c) {
   for (const [id, d] of Object.entries(c.dev || {})) if (id !== DEV && d) for (const k of SUM) oth[k] = (oth[k] || 0) + (Number(d[k]) || 0);
   s.oth = oth;
   s.maxDayMs = Math.max(Number(s.maxDayMs) || 0, Number(c.maxDayMs) || 0);
-  s.days = [...new Set([...(s.days || []), ...(c.days || []).map(Number)])].sort((a, b) => a - b).slice(-120);
+  s.days = [...new Set([...(s.days || []), ...(c.days || []).map(Number)])].sort((a, b) => a - b).slice(-800);
   s.best = Math.max(Number(s.best) || 0, streak(s.days, dayNum()));
   s.un = s.un || {};
   for (const [k, t] of Object.entries(c.un || {})) if (!s.un[k] || (t && t < s.un[k])) s.un[k] = t;
