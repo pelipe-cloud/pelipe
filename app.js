@@ -383,7 +383,7 @@ import { vistasPage } from './admin-vistas.js';
     return 'WEBVTT\n\n' + txt + '\n';
   }
   async function fetchSub(u) {
-    const r = await fetch(u);
+    const r = await fetch(u, { cache: 'reload' }); // sin caché: una respuesta antigua sin permiso CORS no debe quedarse guardada
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const buf = await r.arrayBuffer();
     let t = new TextDecoder('utf-8').decode(buf);
@@ -492,16 +492,21 @@ import { vistasPage } from './admin-vistas.js';
       renderBar();
     };
     v.addEventListener('loadedmetadata', nativeAudio);
-    // Audio original aparte (#x=archivo.m4a): Chrome/Firefox no cambian de pista dentro del MP4, así que el video se silencia y este audio suena sincronizado
+    // Audio original aparte (#x=archivo.m4a): Chrome/Firefox no cambian de pista dentro del MP4, así que el video queda mudo y este audio suena sincronizado.
+    // Sin Web Audio (podía dejar el video congelado): el <video> real queda silenciado y «muted/volume» se vuelven virtuales para que los controles sigan funcionando.
     const fxa = fragOf.get('x'), fa0 = fragOf.get('a');
     if (p && p.url && fxa && /^[\w.\-]+\.(m4a|aac|mp3)$/.test(fxa) && /^[1-9]\d*$/.test(fa0 || '') && !('audioTracks' in HTMLMediaElement.prototype)) {
       try {
         const ax = new Audio(new URL(fxa, String(p.url).split('#')[0]).href);
         ax.preload = 'auto';
-        let ctx = null;
-        try { ctx = new (window.AudioContext || window.webkitAudioContext)(); const g = ctx.createGain(); g.gain.value = 0; ctx.createMediaElementSource(v).connect(g); g.connect(ctx.destination); } catch { v.muted = true; }
+        const dm = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'muted');
+        let um = v.muted, uv = v.volume;
+        dm.set.call(v, true);
+        Object.defineProperty(v, 'muted', { configurable: true, get: () => um, set: x => { um = !!x; ax.muted = um; v.dispatchEvent(new Event('volumechange')); } });
+        Object.defineProperty(v, 'volume', { configurable: true, get: () => uv, set: x => { uv = Math.max(0, Math.min(1, Number(x) || 0)); ax.volume = uv; v.dispatchEvent(new Event('volumechange')); } });
+        ax.muted = um; ax.volume = uv;
         const drift = lim => { if (isFinite(v.currentTime) && Math.abs(ax.currentTime - v.currentTime) > lim) { try { ax.currentTime = v.currentTime; } catch { } } };
-        const go = () => { drift(0.2); ax.playbackRate = v.playbackRate; if (!v.paused && !v.seeking && v.readyState > 2) ax.play().catch(() => { }); };
+        const go = () => { drift(0.2); ax.playbackRate = v.playbackRate; if (!v.paused && !v.seeking && v.readyState > 2 && ax.paused) ax.play().catch(() => { }); };
         v.addEventListener('play', go);
         v.addEventListener('playing', go);
         v.addEventListener('pause', () => ax.pause());
@@ -510,11 +515,10 @@ import { vistasPage } from './admin-vistas.js';
         v.addEventListener('seeked', go);
         v.addEventListener('ended', () => ax.pause());
         v.addEventListener('ratechange', () => { ax.playbackRate = v.playbackRate; });
-        v.addEventListener('timeupdate', () => drift(0.35));
-        v.addEventListener('volumechange', () => { ax.volume = v.volume; ax.muted = v.muted; });
-        ax.volume = v.volume; ax.muted = v.muted;
+        v.addEventListener('timeupdate', () => { drift(0.35); if (!v.paused && ax.paused && ax.readyState > 2) go(); });
+        ax.addEventListener('canplay', go);
         v._ax = ax;
-        const guard = setInterval(() => { if (!v.isConnected) { ax.pause(); clearInterval(guard); if (ctx) ctx.close().catch(() => { }); } }, 1000);
+        const guard = setInterval(() => { if (!v.isConnected) { ax.pause(); clearInterval(guard); } }, 1000);
       } catch { }
     }
     renderBar();
