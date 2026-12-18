@@ -2,6 +2,7 @@ import { Cloud } from './auth.js';
 import * as Lg from './logros.js';
 import * as Pd from './pedidos.js';
 import { saludPage } from './admin-salud.js';
+import { vistasPage } from './admin-vistas.js';
 
 (() => {
   const C = window.CONFIG || {};
@@ -434,6 +435,7 @@ import { saludPage } from './admin-salud.js';
     if (!v) return;
     const st = { hls: null };
     v._st = st; // para poder detener HLS al cambiar de servidor
+    const fragOf = (() => { try { return new URLSearchParams(new URL(String((p && p.url) || '')).hash.slice(1)); } catch { return new URLSearchParams(); } })();
     const main = p ? parseSource(p.url) : (v.dataset.hls ? { tipo: 'hls', url: v.dataset.hls } : null);
     const bar = root.querySelector('#pbar');
     const ui = { subs: [], audios: [], sub: -1, aud: 0 };
@@ -480,6 +482,7 @@ import { saludPage } from './admin-salud.js';
       if (vers.length) return;
       const at = v.audioTracks;
       if (!at || at.length < 2) return;
+      if (fragOf.get('a') !== null && /^\d+$/.test(fragOf.get('a'))) { const w = Number(fragOf.get('a')); [...at].forEach((x, k) => { x.enabled = k === w; }); }
       ui.audios = [...at].map((t, i) => ({ n: t.label || t.language || 'Audio ' + (i + 1), apply: () => { [...at].forEach((x, k) => { x.enabled = k === i; }); } }));
       ui.aud = [...at].findIndex(t => t.enabled);
       renderBar();
@@ -522,7 +525,10 @@ import { saludPage } from './admin-salud.js';
     }
 
     // Subtítulos opcionales: la persona decide si los activa (se recuerda su última elección)
-    const subs = p && Array.isArray(p.subtitulos) ? p.subtitulos : [];
+    // Un MP4 con dos audios (#a=pista) y subtítulos aparte (#s=archivo.vtt en la misma carpeta): lo genera pelipe.ps1 en «un solo archivo»
+    const subs0 = p && Array.isArray(p.subtitulos) ? p.subtitulos : [];
+    const fs = fragOf.get('s');
+    const subs = fs && /^[\w.\-]+\.(vtt|srt)$/.test(fs) ? [...subs0, { n: 'Español', u: new URL(fs, String(p.url).split('#')[0]).href }] : subs0;
     if (subs.length) {
       v.textTracks.addEventListener('change', () => {
         const i = ui.subs.findIndex(s => s.track.mode === 'showing');
@@ -540,7 +546,7 @@ import { saludPage } from './admin-salud.js';
           ui.subs.push({ n: r.value.n, track: el.track });
         }
         renderBar();
-        const pref = lsGet(LS_SUB), i = ui.subs.findIndex(s => s.n === pref);
+        const pref = lsGet(LS_SUB), i = fs ? ui.subs.findIndex(s => s.n === 'Español') : ui.subs.findIndex(s => s.n === pref);
         if (i >= 0) setSub(i);
       });
     }
@@ -1539,6 +1545,17 @@ import { saludPage } from './admin-salud.js';
     };
   }
 
+  // Estadísticas de visualización (solo administrador): archivo aparte admin-vistas.js
+  async function vistasRoute() {
+    document.title = 'Estadísticas — Pelipe.online';
+    if (!Cloud.enabled) { app.innerHTML = needCloud(); return; }
+    if (!isAdmin()) { app.innerHTML = '<div class="wrap"><div class="notice"><h2>Solo administrador</h2><p>Inicia sesión con la cuenta de administrador.</p></div></div>'; return; }
+    loading();
+    const dias = 30;
+    try { vistasPage(app, await Cloud.listVistas(dias), { esc, dias }); }
+    catch (e) { app.innerHTML = `<div class="wrap"><div class="notice"><h2>No se pudo leer</h2><p>${esc(e.code || e.message)}. Publica en Firestore la regla de la colección “vistas” (y, si lo pide, crea el índice que sugiere la consola).</p></div></div>`; }
+  }
+
   // Salud del catálogo (solo administrador): archivo aparte admin-salud.js
   async function saludRoute() {
     document.title = 'Salud del catálogo — Pelipe.online';
@@ -2177,6 +2194,7 @@ import { saludPage } from './admin-salud.js';
     [/^#\/listas\/([^?]+)/, m => listaDetalle(m[1])],
     [/^#\/listas/, listas],
     [/^#\/errores/, () => { erroresPage(); }],
+    [/^#\/vistas/, () => { vistasRoute(); }],
     [/^#\/salud/, () => { saludRoute(); }],
     [/^#\/ninos/, ninosPage],
     [/^#\/logros/, () => { document.title = 'Logros — Pelipe.online'; Lg.render(app, { nombre: user ? (user.displayName || user.email || '').split(/[\s@]/)[0] : '', logged: !!user }); }],
