@@ -960,3 +960,11 @@ html.lgp-open{overflow:hidden}
 .pnext-bar i{background:var(--sec)}
 .pnext .btn:not(.ghost){background:var(--sec);color:#06201d}
 .theater .player{box-shadow:0 0 0 5px rgba(0,0,0,.4),0 30px 90px rgba(0,0,0,.8),0 0 160px rgba(46,196,182,.16)}
+
+/* Idioma de las series: barra propia justo debajo del video (pegar al FINAL de styles.css) */
+.langbar{justify-content:center;gap:10px 14px;margin:18px 0 8px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg2)}
+.langbar .eps-lb{min-width:0}
+.langbar .seas{justify-content:center}
+.langbar .sort{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;font-weight:600}
+.langbar .sort .flag{width:22px;height:15px;border-radius:2px;flex:none}
+@media (max-width:640px){.langbar{padding:10px}.langbar .eps-lb{min-width:100%;text-align:center}}
