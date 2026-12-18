@@ -183,7 +183,10 @@ import { vistasPage } from './admin-vistas.js';
   function serversOf(p) {
     const has = Array.isArray(p.servidores) && p.servidores.some(x => x && x.u);
     const raw = has ? p.servidores.filter(x => x && x.u) : p.url ? [{ q: nq(p.calidad), i: '', n: '', u: p.url }] : [];
-    return raw.map((x, k) => ({ q: nq(x.q), i: IDIOMAS[x.i] ? x.i : '', n: String(x.n || ''), u: x.u, k })).sort((a, b) => qRank(a.q) - qRank(b.q) || a.k - b.k);
+    // Un MP4 con dos audios (#a=1...): si el navegador no puede cambiar de pista (Chrome/Firefox), esa opción no se ofrece en la web (en la app sí)
+    const puedePista = typeof HTMLMediaElement !== 'undefined' && 'audioTracks' in HTMLMediaElement.prototype;
+    const util = raw.filter(x => puedePista || !/#(?:.*&)?a=[1-9]/.test(String(x.u || '')));
+    return (util.length ? util : raw).map((x, k) => ({ q: nq(x.q), i: IDIOMAS[x.i] ? x.i : '', n: String(x.n || ''), u: x.u, k })).sort((a, b) => qRank(a.q) - qRank(b.q) || (a.i === 'lat' ? 0 : 1) - (b.i === 'lat' ? 0 : 1) || a.k - b.k); // a igual calidad, el latino siempre primero
   }
   // Banderas en SVG (los emojis de bandera no se ven en Windows)
   const FLAGS = (() => {
@@ -1285,13 +1288,12 @@ import { vistasPage } from './admin-vistas.js';
           ${QORD.filter(q => srvs.some(s => s.q === q)).map(q => `<div class="srv-group"><span class="srv-q">${esc(q)}</span><div class="srv-btns">${srvs.map((s, idx) => ({ s, idx })).filter(x => x.s.q === q).map(({ s, idx }, n) => `<button type="button" class="srv ${idx === 0 ? 'on' : ''}" data-k="${idx}" aria-label="${esc(q + ' ' + (IDIOMAS[s.i] || '') + ' ' + (s.n || 'Servidor ' + (n + 1)))}">${flagOf(s.i)}<span class="srv-t"><b>${esc(IDIOMAS[s.i] || 'Idioma original')}</b><small>${esc(s.n || 'Servidor ' + (n + 1))}</small></span></button>`).join('')}</div></div>`).join('')}
         </div>` : '';
       // Series: idiomas como botones pequeños (solo si hay más de una opción; con una sola se muestra como etiqueta)
-      const srvPills = serie && srvs.length > 1 ? `<div class="eps-row" id="servers" role="group" aria-label="Idioma"><span class="eps-lb">Idioma</span><div class="seas">${srvs.map((s, k) => `<button type="button" class="sort ${k === 0 ? 'on' : ''}" data-k="${k}" aria-pressed="${k === 0}">${flagOf(s.i)}${esc(IDIOMAS[s.i] || 'Idioma original')}${srvs.filter(x => x.i === s.i).length > 1 ? ' · ' + esc(s.n || 'Servidor ' + (k + 1)) : ''}</button>`).join('')}</div></div>` : '';
+      const srvPills = serie && srvs.length > 1 ? `<div class="eps-row langbar" id="servers" role="group" aria-label="Idioma"><span class="eps-lb">Idioma</span><div class="seas">${srvs.map((s, k) => `<button type="button" class="sort ${k === 0 ? 'on' : ''}" data-k="${k}" aria-pressed="${k === 0}">${flagOf(s.i)}${esc(IDIOMAS[s.i] || 'Idioma original')}${srvs.filter(x => x.i === s.i).length > 1 ? ' · ' + esc(s.n || 'Servidor ' + (k + 1)) : ''}</button>`).join('')}</div></div>` : '';
       const oneLang = serie && srvs.length === 1 && srvs[0].i ? `<span class="eps-chip">${flagOf(srvs[0].i)}${esc(IDIOMAS[srvs[0].i])}</span>` : '';
       // Temporadas y episodios (solo series)
       const epsPanel = serie ? (ep ? `<div class="eps" id="eps">
           <div class="eps-h"><div class="eps-now"><b>${esc(epTag)}${ep.titulo ? ' — ' + esc(ep.titulo) : ''}</b>${ep.sinopsis ? `<p class="eps-syn">${esc(ep.sinopsis)}</p>` : ''}</div>${oneLang}
             <span class="eps-nav">${at > 0 ? `<a class="btn ghost sm" href="${epHref(flat[at - 1])}">‹ Anterior</a>` : ''}${at >= 0 && at < flat.length - 1 ? `<a class="btn sm" href="${epHref(flat[at + 1])}">Siguiente ▶</a>` : ''}</span></div>
-          ${srvPills}
           ${seasons.length > 1 ? `<div class="eps-row" id="seasons" role="group" aria-label="Temporada"><span class="eps-lb">Temporada</span><div class="seas">${seasons.map(t => `<button type="button" class="sort ${t.n === season.n ? 'on' : ''}" data-t="${t.n}" aria-pressed="${t.n === season.n}">${t.n}</button>`).join('')}</div></div>` : ''}
           <div class="eps-list" role="list">${season.episodios.map(e => `<a role="listitem" class="ep ${e.n === ep.n ? 'on' : ''}" href="${epHref({ t: season.n, e: e.n })}" ${e.n === ep.n ? 'aria-current="true"' : ''}><b>${e.n}</b><span>${esc(e.titulo || 'Episodio ' + e.n)}</span></a>`).join('')}</div>
         </div>` : '<div class="notice slim"><p>Esta serie aún no tiene episodios disponibles.</p></div>') : '';
@@ -1302,7 +1304,7 @@ import { vistasPage } from './admin-vistas.js';
         ${first ? playerHtml(parseSource(first), coverOf(p)) : ''}
         <div class="resume" id="resume" hidden></div>
         <div class="pbar" id="pbar" hidden></div>
-        ${serie ? '' : srvPanel}
+        ${serie ? srvPills : srvPanel}
         ${epsPanel}
         ${live ? reactHtml() : ''}
         ${p.sinopsis ? `<section class="syn"><h2 class="syn-h">Sinopsis</h2><p class="overview">${esc(p.sinopsis)}</p></section>` : ''}
