@@ -1,6 +1,7 @@
 import { Cloud } from './auth.js';
 import * as Lg from './logros.js';
 import * as Pd from './pedidos.js';
+import { saludPage } from './admin-salud.js';
 
 (() => {
   const C = window.CONFIG || {};
@@ -134,14 +135,14 @@ import * as Pd from './pedidos.js';
   const canPublish = () => isAdmin() || editor;
 
   function renderAcct() {
-    document.getElementById('navadmin').hidden = !canPublish();
+    document.getElementById('navadmin').hidden = !canPublish() || kidsOn();
     if (!Cloud.enabled) { acct.innerHTML = ''; return; }
     const pf = Lg.perfil();
     const nom = esc(pf.apodo || (user ? (user.displayName || user.email || '').split(/[\s@]/)[0] : ''));
     const foto = user && user.photoURL ? `<img class="avatar" src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : '';
     acct.innerHTML = user
-      ? `<button type="button" class="avbtn" title="Personalizar tu perfil" aria-label="Personalizar tu perfil: animalito, apodo y título">${pf.avatar ? Lg.avatarHtml(32) : (foto || '<span class="avemo" style="--px:32px">🙂</span>')}<span class="uname">${nom}${pf.titulo ? `<small class="utitle">${esc(pf.titulo)}</small>` : ''}</span></button><button type="button" class="btn ghost sm acctmore" aria-label="Más opciones: Logros, Vincular App/TV y Salir" aria-expanded="false">⋯</button><span class="acctmenu"><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆<span class="lbl2">Logros</span></a><a class="btn ghost sm" href="#/vincular" data-ic="⚙️" title="Tu cuenta: vincular la App o la TV" aria-label="Vincular App/TV"><span class="lbl">Vincular App/TV</span></a><button class="btn ghost sm logout" data-ic="🚪" aria-label="Salir"><span class="lbl">Salir</span></button></span>`
-      : `<a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><span class="loginstack"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button><button class="btn ghost sm maillogin" type="button">✉ Con correo</button></span>`;
+      ? `<button type="button" class="avbtn" title="Personalizar tu perfil" aria-label="Personalizar tu perfil: animalito, apodo y título">${pf.avatar ? Lg.avatarHtml(32) : (foto || '<span class="avemo" style="--px:32px">🙂</span>')}<span class="uname">${nom}${pf.titulo ? `<small class="utitle">${esc(pf.titulo)}</small>` : ''}</span></button><button type="button" class="btn ghost sm acctmore" aria-label="Más opciones: Logros, Vincular App/TV y Salir" aria-expanded="false">⋯</button><span class="acctmenu"><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆<span class="lbl2">Logros</span></a><a class="btn ghost sm" href="#/ninos" title="Modo infantil" aria-label="Modo infantil">🧒<span class="lbl2">Infantil</span></a><a class="btn ghost sm" href="#/vincular" data-ic="⚙️" title="Tu cuenta: vincular la App o la TV" aria-label="Vincular App/TV"><span class="lbl">Vincular App/TV</span></a><button class="btn ghost sm logout" data-ic="🚪" aria-label="Salir"><span class="lbl">Salir</span></button></span>`
+      : `<a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><a class="btn ghost sm lgbtn" href="#/ninos" title="Modo infantil" aria-label="Modo infantil">🧒</a><span class="loginstack"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button><button class="btn ghost sm maillogin" type="button">✉ Con correo</button></span>`;
     pintaCampana();
   }
 
@@ -206,7 +207,22 @@ import * as Pd from './pedidos.js';
   const flagOf = i => FLAGS[i] || '';
   const qBadges = (p, cls = 'badge q') => qualsOf(p).map(q => `<span class="${cls}">${esc(q)}</span>`).join('');
   let cat = null, catT = 0, catS = '';
-  const visible = p => !p.publicarEn || p.publicarEn <= Date.now(); // programadas: ocultas hasta su hora
+  // Modo infantil (2.90): solo en este navegador. Solo deja ver títulos aptos; para salir hace falta el PIN.
+  const kidsOn = () => lsGet('pelipe:ninos') === '1';
+  const aptoNinos = p => {
+    if (!kidsOn()) return true;
+    if (p && typeof p.ninos === 'boolean') return p.ninos;
+    const cl = String((p && p.clasificacion) || '').trim().toUpperCase();
+    if (cl) return ['G', 'PG', 'TV-Y', 'TV-Y7', 'TV-G', 'TV-PG'].includes(cl);
+    let inf = false;
+    for (const g of gensOf(p || {})) {
+      const x = norm(g);
+      if (/terror|crimen|suspens|thriller|belic|guerra|erotic/.test(x)) return false;
+      if (/animaci|familia|infantil|kids/.test(x)) inf = true;
+    }
+    return inf;
+  };
+  const visible = p => (!p.publicarEn || p.publicarEn <= Date.now()) && aptoNinos(p); // programadas: ocultas hasta su hora
   // Las series se guardan junto a las películas (tipo:'serie'); aquí se separan: catalog() = solo películas, seriesCat() = solo series
   const isSerie = p => !!p && p.tipo === 'serie';
   async function catalog(force) { return (await catalogRaw(force)).filter(visible).filter(p => !isSerie(p)); }
@@ -791,7 +807,7 @@ import * as Pd from './pedidos.js';
         ${slides.length > 1 ? `<button class="arrow prev" aria-label="Anterior">‹</button><button class="arrow next" aria-label="Siguiente">›</button>
         <div class="dots">${slides.map((_, i) => `<button class="${i === 0 ? 'on' : ''}" aria-label="Película ${i + 1}"></button>`).join('')}</div>` : ''}
       </section>
-      ${pedirHtml()}
+      ${kidsOn() ? '' : pedirHtml()}
       <div class="wrap" data-nosnippet>
         ${rowCont('Continuar viendo 👀', cont)}
         ${rowLocal('Subidas recientes 🍿', recientes)}
@@ -808,7 +824,7 @@ import * as Pd from './pedidos.js';
         nb.replaceWith(preBg);
       }
     }
-    initPedir([...list, ...serAll]);
+    if (!kidsOn()) initPedir([...list, ...serAll]);
     app.querySelectorAll('.cx').forEach(b => b.addEventListener('click', e => {
       e.preventDefault(); e.stopPropagation();
       dropProgress(b.dataset.cx); persist(true);
@@ -1523,6 +1539,39 @@ import * as Pd from './pedidos.js';
     };
   }
 
+  // Salud del catálogo (solo administrador): archivo aparte admin-salud.js
+  async function saludRoute() {
+    document.title = 'Salud del catálogo — Pelipe.online';
+    if (!Cloud.enabled) { app.innerHTML = needCloud(); return; }
+    if (!isAdmin()) { app.innerHTML = '<div class="wrap"><div class="notice"><h2>Solo administrador</h2><p>Inicia sesión con la cuenta de administrador.</p></div></div>'; return; }
+    loading();
+    let raw = [];
+    try { raw = await catalogRaw(true); } catch (e) { return failCloud(e); }
+    saludPage(app, raw, { esc });
+  }
+
+  // Modo infantil: se activa con un PIN de 4 dígitos y solo se sale con ese PIN (vale para este navegador)
+  const sha = async t => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('pelipe-ninos:' + t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch { return 'x' + t; } };
+  function ninosPage() {
+    document.title = 'Modo infantil — Pelipe.online';
+    const on = kidsOn();
+    app.innerHTML = `<div class="wrap"><h1>🧒 Modo infantil</h1>
+      <p class="muted" style="max-width:62ch;margin:6px 0 16px">${on ? 'Está activado: solo se ven títulos aptos para menores y no se pueden pedir títulos. Escribe el PIN para salir.' : 'Solo muestra títulos de animación y familia (o los marcados como aptos) y oculta lo de adultos. Elige un PIN de 4 dígitos: sin él no se puede salir. Vale solo para este navegador.'}</p>
+      <form id="kf" class="mailf"><input id="kp" type="password" inputmode="numeric" maxlength="4" pattern="\\d{4}" required placeholder="PIN de 4 dígitos" autocomplete="off"><button class="btn" type="submit">${on ? 'Salir del modo infantil' : 'Activar modo infantil'}</button></form>
+      <p id="km" class="muted"></p></div>`;
+    document.getElementById('kf').addEventListener('submit', async e => {
+      e.preventDefault();
+      const v = document.getElementById('kp').value.trim(), km = document.getElementById('km');
+      if (!/^\d{4}$/.test(v)) { km.textContent = 'El PIN tiene 4 números.'; return; }
+      const h = await sha(v);
+      if (!on) { lsSet('pelipe:ninospin', h); lsSet('pelipe:ninos', '1'); toast('Modo infantil activado.'); }
+      else { if (h !== lsGet('pelipe:ninospin')) { km.textContent = 'PIN incorrecto.'; return; } try { localStorage.removeItem('pelipe:ninos'); } catch { } toast('Modo infantil desactivado.'); }
+      renderAcct();
+      location.hash = '#/';
+      route();
+    });
+  }
+
   async function adminPage() {
     setNav('admin');
     if (!Cloud.enabled) { app.innerHTML = needCloud(); return; }
@@ -2128,6 +2177,8 @@ import * as Pd from './pedidos.js';
     [/^#\/listas\/([^?]+)/, m => listaDetalle(m[1])],
     [/^#\/listas/, listas],
     [/^#\/errores/, () => { erroresPage(); }],
+    [/^#\/salud/, () => { saludRoute(); }],
+    [/^#\/ninos/, ninosPage],
     [/^#\/logros/, () => { document.title = 'Logros — Pelipe.online'; Lg.render(app, { nombre: user ? (user.displayName || user.email || '').split(/[\s@]/)[0] : '', logged: !!user }); }],
     [/^#\/vincular/, vincularPage],
     [/^#\/admin/, adminPage],

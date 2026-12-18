@@ -429,6 +429,7 @@ function avisarNivel() {
 }
 
 /* ---------- ventana «Personalizar» ---------- */
+const LIM_T = 50; // títulos visibles antes del botón «Ver más logros»
 export function personalizar(nombre, alCerrar) {
   document.getElementById('lgpers')?.remove();
   const ov = document.createElement('div');
@@ -457,11 +458,18 @@ export function personalizar(nombre, alCerrar) {
     <p class="muted lgp-info">${q0.marcoNombre ? '✨ ' + esc(q0.marcoNombre) + ' (por tu nivel: ' + esc(LV_N[q0.nivel - 1]) + ')' : 'El marco del animalito se desbloquea al llegar al nivel 4 (Habitual).'}</p>
     <label class="lgp-nick">Apodo <input type="text" maxlength="20" placeholder="${esc(nombre || 'Tu apodo')}" value="${esc(q0.apodo)}" autocomplete="off"></label>
     <h3>Título bajo tu nombre</h3>
-    <div class="lgp-tit">${tits.map((t, i) => `<button type="button" class="lgp-c${t === q0.titulo ? ' sel' : ''}" data-t="${i}">${t ? esc(t) : 'Sin título'}</button>`).join('')}</div>
+    <div class="lgp-tit">${tits.map((t, i) => `<button type="button" class="lgp-c${t === q0.titulo ? ' sel' : ''}" data-t="${i}"${i >= LIM_T && tits.indexOf(q0.titulo) < LIM_T ? ' style="display:none" data-mas="1"' : ''}>${t ? esc(t) : 'Sin título'}</button>`).join('')}${tits.length > LIM_T && tits.indexOf(q0.titulo) < LIM_T ? `<button type="button" class="btn ghost sm" data-vermas>Ver más logros (${tits.length - LIM_T})</button>` : ''}</div>
     <h3>Animalito</h3>
     <p class="muted lgp-info">Los de la primera fila se consiguen con logros (🔒 = aún bloqueado).</p>
     <div class="lgp-av">${EXC.map((e, i) => { const ok = has(e[1]); return `<button type="button" class="lgp-c lgp-a${ok && e[0] === q0.avatar ? ' sel' : ''}${ok ? '' : ' lock'}" data-x="${i}" aria-label="${ok ? esc(e[0]) : 'Bloqueado: logro ' + esc(nameOf(e[1]))}">${ok ? e[0] : '🔒'}</button>`; }).join('')}${AV.map((e, i) => `<button type="button" class="lgp-c lgp-a${e === q0.avatar ? ' sel' : ''}" data-n="${i}">${e}</button>`).join('')}</div>
     <div class="lgp-foot"><button type="button" class="btn" data-ok>Cerrar</button></div>`;
+  const vm = box.querySelector('[data-vermas]');
+  if (vm) vm.addEventListener('click', () => {
+    box.querySelectorAll('[data-mas]').forEach(x => { x.style.display = ''; });
+    const first = box.querySelector('[data-mas]');
+    vm.remove();
+    if (first) first.focus({ preventScroll: false });
+  });
   const inp = box.querySelector('.lgp-nick input');
   let tn;
   inp.addEventListener('input', () => { clearTimeout(tn); tn = setTimeout(() => setPerfil({ apodo: inp.value.trim().slice(0, 20) }), 500); });
@@ -508,6 +516,7 @@ export function render(box, o = {}) {
       <div><b>${sum(s, 'ep')}</b><small>episodios</small></div>
       <div><b>${racha}</b><small>días de racha</small></div>
     </div>
+    ${(Number(s.maxDayMs) || 0) > 0 ? `<p class="muted lg-extra">Mayor maratón: <b>${fmtH((Number(s.maxDayMs) || 0) / 3600000)}</b> en un día</p>` : ''}
     <div class="lg-grid">${cells}</div>
     <p class="lg-detail" id="lgd">Toca una medalla para ver cómo se gana.</p>
   </div>`;
