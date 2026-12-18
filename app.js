@@ -185,7 +185,7 @@ import { vistasPage } from './admin-vistas.js';
     const raw = has ? p.servidores.filter(x => x && x.u) : p.url ? [{ q: nq(p.calidad), i: '', n: '', u: p.url }] : [];
     // Un MP4 con dos audios (#a=1...): si el navegador no puede cambiar de pista (Chrome/Firefox), esa opción no se ofrece en la web (en la app sí)
     const puedePista = typeof HTMLMediaElement !== 'undefined' && 'audioTracks' in HTMLMediaElement.prototype;
-    const util = raw.filter(x => puedePista || !/#(?:.*&)?a=[1-9]/.test(String(x.u || '')));
+    const util = raw.filter(x => puedePista || !/#(?:.*&)?a=[1-9]/.test(String(x.u || '')) || /[#&]x=[\w.\-]+\.(?:m4a|aac|mp3)/.test(String(x.u || '')));
     return (util.length ? util : raw).map((x, k) => ({ q: nq(x.q), i: IDIOMAS[x.i] ? x.i : '', n: String(x.n || ''), u: x.u, k })).sort((a, b) => qRank(a.q) - qRank(b.q) || (a.i === 'lat' ? 0 : 1) - (b.i === 'lat' ? 0 : 1) || a.k - b.k); // a igual calidad, el latino siempre primero
   }
   // Banderas en SVG (los emojis de bandera no se ven en Windows)
@@ -491,6 +491,31 @@ import { vistasPage } from './admin-vistas.js';
       renderBar();
     };
     v.addEventListener('loadedmetadata', nativeAudio);
+    // Audio original aparte (#x=archivo.m4a): Chrome/Firefox no cambian de pista dentro del MP4, así que el video se silencia y este audio suena sincronizado
+    const fxa = fragOf.get('x'), fa0 = fragOf.get('a');
+    if (p && p.url && fxa && /^[\w.\-]+\.(m4a|aac|mp3)$/.test(fxa) && /^[1-9]\d*$/.test(fa0 || '') && !('audioTracks' in HTMLMediaElement.prototype)) {
+      try {
+        const ax = new Audio(new URL(fxa, String(p.url).split('#')[0]).href);
+        ax.preload = 'auto';
+        let ctx = null;
+        try { ctx = new (window.AudioContext || window.webkitAudioContext)(); const g = ctx.createGain(); g.gain.value = 0; ctx.createMediaElementSource(v).connect(g); g.connect(ctx.destination); } catch { v.muted = true; }
+        const drift = lim => { if (isFinite(v.currentTime) && Math.abs(ax.currentTime - v.currentTime) > lim) { try { ax.currentTime = v.currentTime; } catch { } } };
+        const go = () => { drift(0.2); ax.playbackRate = v.playbackRate; if (!v.paused && !v.seeking && v.readyState > 2) ax.play().catch(() => { }); };
+        v.addEventListener('play', go);
+        v.addEventListener('playing', go);
+        v.addEventListener('pause', () => ax.pause());
+        v.addEventListener('waiting', () => ax.pause());
+        v.addEventListener('seeking', () => { ax.pause(); try { ax.currentTime = v.currentTime; } catch { } });
+        v.addEventListener('seeked', go);
+        v.addEventListener('ended', () => ax.pause());
+        v.addEventListener('ratechange', () => { ax.playbackRate = v.playbackRate; });
+        v.addEventListener('timeupdate', () => drift(0.35));
+        v.addEventListener('volumechange', () => { ax.volume = v.volume; ax.muted = v.muted; });
+        ax.volume = v.volume; ax.muted = v.muted;
+        v._ax = ax;
+        const guard = setInterval(() => { if (!v.isConnected) { ax.pause(); clearInterval(guard); if (ctx) ctx.close().catch(() => { }); } }, 1000);
+      } catch { }
+    }
     renderBar();
 
     if (main && main.tipo === 'hls') {
@@ -1334,7 +1359,7 @@ import { vistasPage } from './admin-vistas.js';
         const old = app.querySelector('.player video');
         const t = old && isFinite(old.currentTime) ? old.currentTime : 0, was = !!old && !old.paused;
         if (leave) { try { leave(); } catch { } leave = null; }
-        if (old) { if (old._st && old._st.hls) old._st.hls.destroy(); old.pause(); old.removeAttribute('src'); old.load(); }
+        if (old) { if (old._st && old._st.hls) old._st.hls.destroy(); old.pause(); if (old._ax) { old._ax.pause(); old._ax = null; } old.removeAttribute('src'); old.load(); }
         const tmp = document.createElement('div');
         tmp.innerHTML = playerHtml(parseSource(s.u), coverOf(p));
         app.querySelector('.player').replaceWith(tmp.firstElementChild);
