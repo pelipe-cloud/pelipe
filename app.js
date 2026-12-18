@@ -143,7 +143,7 @@ import { vistasPage } from './admin-vistas.js';
     const foto = user && user.photoURL ? `<img class="avatar" src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : '';
     acct.innerHTML = user
       ? `<button type="button" class="avbtn" title="Personalizar tu perfil" aria-label="Personalizar tu perfil: animalito, apodo y título">${pf.avatar ? Lg.avatarHtml(32) : (foto || '<span class="avemo" style="--px:32px">🙂</span>')}<span class="uname">${nom}${pf.titulo ? `<small class="utitle">${esc(pf.titulo)}</small>` : ''}</span></button><button type="button" class="btn ghost sm acctmore" aria-label="Más opciones: Logros, Vincular App/TV y Salir" aria-expanded="false">⋯</button><span class="acctmenu"><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆<span class="lbl2">Logros</span></a><a class="btn ghost sm" href="#/ninos" title="Modo infantil" aria-label="Modo infantil">🧒<span class="lbl2">Infantil</span></a><a class="btn ghost sm" href="#/vincular" data-ic="⚙️" title="Tu cuenta: vincular la App o la TV" aria-label="Vincular App/TV"><span class="lbl">Vincular App/TV</span></a><button class="btn ghost sm logout" data-ic="🚪" aria-label="Salir"><span class="lbl">Salir</span></button></span>`
-      : `<a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><a class="btn ghost sm lgbtn" href="#/ninos" title="Modo infantil" aria-label="Modo infantil">🧒</a><span class="loginstack"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button><button class="btn ghost sm maillogin" type="button">✉ Con correo</button></span>`;
+      : `<span class="lgstack"><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><a class="btn ghost sm lgbtn" href="#/ninos" title="Modo infantil" aria-label="Modo infantil">🧒</a></span><span class="loginstack"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button><button class="btn ghost sm maillogin" type="button">✉ Con correo</button></span>`;
     pintaCampana();
   }
 
@@ -439,6 +439,7 @@ import { vistasPage } from './admin-vistas.js';
     const st = { hls: null };
     v._st = st; // para poder detener HLS al cambiar de servidor
     const fragOf = (() => { try { return new URLSearchParams(new URL(String((p && p.url) || '')).hash.slice(1)); } catch { return new URLSearchParams(); } })();
+    let fragNow = fragOf; // #a/#s/#x del idioma activo (cambia sin recargar cuando dos idiomas comparten el mismo MP4)
     const main = p ? parseSource(p.url) : (v.dataset.hls ? { tipo: 'hls', url: v.dataset.hls } : null);
     const bar = root.querySelector('#pbar');
     const ui = { subs: [], audios: [], sub: -1, aud: 0 };
@@ -459,9 +460,9 @@ import { vistasPage } from './admin-vistas.js';
     function renderBar() {
       if (!bar) return;
       const parts = [];
-      const subSolo = !!fragOf.get('s') && !(p && Array.isArray(p.subtitulos) && p.subtitulos.length); // subtítulo propio del chip «English (sub. español)»: sin selector aparte
+      const subSolo = ui.subs.length > 0 && ui.subs.every(x => x.frag); // subtítulos propios de las banderas (English · sub. español): sin selector aparte
       if (ui.subs.length && !subSolo) parts.push(`<label>Subtítulos <select id="selsub"><option value="-1">Desactivados</option>${ui.subs.map((s, i) => `<option value="${i}">${esc(s.n)}</option>`).join('')}</select></label>`);
-      if (ui.audios.length > 1 && fragOf.get('a') === null) parts.push(`<label>Audio <select id="selaud">${ui.audios.map((a, i) => `<option value="${i}">${esc(a.n)}</option>`).join('')}</select></label>`);
+      if (ui.audios.length > 1 && fragNow.get('a') === null) parts.push(`<label>Audio <select id="selaud">${ui.audios.map((a, i) => `<option value="${i}">${esc(a.n)}</option>`).join('')}</select></label>`);
       // Enviar a la TV: Chromecast (Chrome/Edge, Remote Playback API). Safari trae AirPlay propio. Solo para videos directos (.mp4/.webm), no HLS por MSE
       const castOk = !!v.remote && !v.webkitShowPlaybackTargetPicker && !(v.src || '').startsWith('blob:'); // Safari ya trae su icono de AirPlay en los controles
       if (castOk) parts.push('<button type="button" id="btncast" class="btn ghost" title="Ver en la TV">📺 Ver en la TV</button>');
@@ -486,41 +487,75 @@ import { vistasPage } from './admin-vistas.js';
       if (vers.length) return;
       const at = v.audioTracks;
       if (!at || at.length < 2) return;
-      if (fragOf.get('a') !== null && /^\d+$/.test(fragOf.get('a'))) { const w = Number(fragOf.get('a')); [...at].forEach((x, k) => { x.enabled = k === w; }); }
+      if (fragNow.get('a') !== null && /^\d+$/.test(fragNow.get('a'))) { const w = Number(fragNow.get('a')); [...at].forEach((x, k) => { x.enabled = k === w; }); }
       ui.audios = [...at].map((t, i) => ({ n: t.label || t.language || 'Audio ' + (i + 1), apply: () => { [...at].forEach((x, k) => { x.enabled = k === i; }); } }));
       ui.aud = [...at].findIndex(t => t.enabled);
       renderBar();
     };
     v.addEventListener('loadedmetadata', nativeAudio);
-    // Audio original aparte (#x=archivo.m4a): Chrome/Firefox no cambian de pista dentro del MP4, así que el video queda mudo y este audio suena sincronizado.
-    // Sin Web Audio (podía dejar el video congelado): el <video> real queda silenciado y «muted/volume» se vuelven virtuales para que los controles sigan funcionando.
-    const fxa = fragOf.get('x'), fa0 = fragOf.get('a');
-    if (p && p.url && fxa && /^[\w.\-]+\.(m4a|aac|mp3)$/.test(fxa) && /^[1-9]\d*$/.test(fa0 || '') && !('audioTracks' in HTMLMediaElement.prototype)) {
-      try {
-        const ax = new Audio(new URL(fxa, String(p.url).split('#')[0]).href);
-        ax.preload = 'auto';
-        const dm = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'muted');
-        let um = v.muted, uv = v.volume;
-        dm.set.call(v, true);
-        Object.defineProperty(v, 'muted', { configurable: true, get: () => um, set: x => { um = !!x; ax.muted = um; v.dispatchEvent(new Event('volumechange')); } });
-        Object.defineProperty(v, 'volume', { configurable: true, get: () => uv, set: x => { uv = Math.max(0, Math.min(1, Number(x) || 0)); ax.volume = uv; v.dispatchEvent(new Event('volumechange')); } });
-        ax.muted = um; ax.volume = uv;
-        const drift = lim => { if (isFinite(v.currentTime) && Math.abs(ax.currentTime - v.currentTime) > lim) { try { ax.currentTime = v.currentTime; } catch { } } };
-        const go = () => { drift(0.2); ax.playbackRate = v.playbackRate; if (!v.paused && !v.seeking && v.readyState > 2 && ax.paused) ax.play().catch(() => { }); };
-        v.addEventListener('play', go);
-        v.addEventListener('playing', go);
-        v.addEventListener('pause', () => ax.pause());
-        v.addEventListener('waiting', () => ax.pause());
-        v.addEventListener('seeking', () => { ax.pause(); try { ax.currentTime = v.currentTime; } catch { } });
-        v.addEventListener('seeked', go);
-        v.addEventListener('ended', () => ax.pause());
-        v.addEventListener('ratechange', () => { ax.playbackRate = v.playbackRate; });
-        v.addEventListener('timeupdate', () => { drift(0.35); if (!v.paused && ax.paused && ax.readyState > 2) go(); });
-        ax.addEventListener('canplay', go);
-        v._ax = ax;
-        const guard = setInterval(() => { if (!v.isConnected) { ax.pause(); clearInterval(guard); } }, 1000);
-      } catch { }
+    // Idiomas de UN solo MP4 (pelipe.ps1 «un archivo»): el enlace trae #a=pista, #s=subtítulos aparte y #x=audio original aparte.
+    // Chrome/Firefox no cambian de pista dentro del MP4: el video queda mudo y suena el .m4a sincronizado (muted/volume pasan a ser virtuales para que los controles sigan igual).
+    // Cambiar de bandera entre dos idiomas del mismo MP4 NO recarga el video (ver v._cambiar y playSrv).
+    const okNom = (n, re) => !!n && re.test(n);
+    const okAx = n => okNom(n, /^[\w.\-]+\.(m4a|aac|mp3)$/), okSubN = n => okNom(n, /^[\w.\-]+\.(vtt|srt)$/);
+    const puedeAx = !('audioTracks' in HTMLMediaElement.prototype);
+    const dmut = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'muted'), dvol = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
+    let virt = false, um = false, uv = 1;
+    const AX = () => v._ax || null;
+    const virtualizar = () => {
+      if (virt) return;
+      um = v.muted; uv = v.volume; dmut.set.call(v, true);
+      Object.defineProperty(v, 'muted', { configurable: true, get: () => um, set: x => { um = !!x; const a = AX(); if (a) a.muted = um; v.dispatchEvent(new Event('volumechange')); } });
+      Object.defineProperty(v, 'volume', { configurable: true, get: () => uv, set: x => { uv = Math.max(0, Math.min(1, Number(x) || 0)); const a = AX(); if (a) a.volume = uv; v.dispatchEvent(new Event('volumechange')); } });
+      virt = true;
+    };
+    const desvirtualizar = () => { if (!virt) return; delete v.muted; delete v.volume; dmut.set.call(v, um); dvol.set.call(v, uv); virt = false; };
+    const axDrift = lim => { const a = AX(); if (a && isFinite(v.currentTime) && Math.abs(a.currentTime - v.currentTime) > lim) { try { a.currentTime = v.currentTime; } catch { } } };
+    const axGo = () => { const a = AX(); if (!a) return; axDrift(0.2); a.playbackRate = v.playbackRate; if (!v.paused && !v.seeking && v.readyState > 2 && a.paused) a.play().catch(() => { }); };
+    const axOff = keep => { const a = AX(); if (a) { try { a.pause(); a.removeAttribute('src'); a.load(); } catch { } } v._ax = null; v._axN = ''; if (!keep) desvirtualizar(); };
+    const axOn = (nombre, base) => {
+      if (AX() && v._axN === nombre) return;
+      axOff(true);
+      const a = new Audio(new URL(nombre, base).href);
+      a.preload = 'auto';
+      virtualizar();
+      a.muted = um; a.volume = uv;
+      v._ax = a; v._axN = nombre;
+      a.addEventListener('canplay', axGo);
+      try { a.currentTime = v.currentTime; } catch { }
+      axGo();
+    };
+    v.addEventListener('play', axGo);
+    v.addEventListener('playing', axGo);
+    v.addEventListener('pause', () => { const a = AX(); if (a) a.pause(); });
+    v.addEventListener('waiting', () => { const a = AX(); if (a) a.pause(); });
+    v.addEventListener('seeking', () => { const a = AX(); if (a) { a.pause(); try { a.currentTime = v.currentTime; } catch { } } });
+    v.addEventListener('seeked', axGo);
+    v.addEventListener('ended', () => { const a = AX(); if (a) a.pause(); });
+    v.addEventListener('ratechange', () => { const a = AX(); if (a) a.playbackRate = v.playbackRate; });
+    v.addEventListener('timeupdate', () => { const a = AX(); if (!a) return; axDrift(0.35); if (!v.paused && a.paused && a.readyState > 2) axGo(); });
+    {
+      const guard = setInterval(() => { if (!v.isConnected) { clearInterval(guard); axOff(true); } }, 1000);
     }
+    if (p && p.url && puedeAx && okAx(fragOf.get('x')) && /^[1-9]\d*$/.test(fragOf.get('a') || '')) { try { axOn(fragOf.get('x'), String(p.url).split('#')[0]); } catch { } }
+    // Cambio de bandera sin recargar: mismo MP4, solo cambian audio y subtítulos
+    v._cambiar = nuevo => {
+      try {
+        if (vers.length || v.error || v.readyState < 1) return false;
+        const b0 = String(p.url).split('#')[0], b1 = String(nuevo).split('#')[0];
+        if (b0 !== b1) return false;
+        const f = new URLSearchParams(new URL(nuevo).hash.slice(1));
+        fragNow = f;
+        const a = f.get('a'), x = f.get('x'), sf = f.get('s');
+        if (puedeAx && okAx(x) && /^[1-9]\d*$/.test(a || '')) axOn(x, b1); else axOff(false);
+        const at = v.audioTracks;
+        if (at && at.length > 1 && /^\d+$/.test(a || '')) [...at].forEach((t, k) => { t.enabled = k === Number(a); });
+        if (okSubN(sf)) mostrarSubFrag(sf, b1);
+        else { const i = ui.sub; if (i >= 0 && ui.subs[i] && ui.subs[i].frag) setSub(-1); }
+        renderBar();
+        return true;
+      } catch { return false; }
+    };
     renderBar();
 
     if (main && main.tipo === 'hls') {
@@ -558,28 +593,44 @@ import { vistasPage } from './admin-vistas.js';
     }
 
     // Subtítulos opcionales: la persona decide si los activa (se recuerda su última elección)
-    // Un MP4 con dos audios (#a=pista) y subtítulos aparte (#s=archivo.vtt en la misma carpeta): lo genera pelipe.ps1 en «un solo archivo»
+    // Los de «un solo archivo» (#s=archivo.vtt en la misma carpeta) se activan con la bandera English (sub. español)
+    const cargarSub = async (n, u, frag) => {
+      const safe = safeAsset(u);
+      if (!safe) return false;
+      try {
+        const vtt = await fetchSub(safe);
+        const el = document.createElement('track');
+        el.kind = 'subtitles';
+        el.label = n;
+        el.src = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
+        v.appendChild(el);
+        el.track.mode = 'disabled';
+        ui.subs.push({ n, track: el.track, frag: !!frag, u: safe });
+        return true;
+      } catch (e) { console.warn('Subtítulo no disponible:', e); return false; }
+    };
+    const mostrarSubFrag = (nombre, base) => {
+      const url = new URL(nombre, base).href;
+      const i = ui.subs.findIndex(x => x.frag && x.u === url);
+      if (i >= 0) { setSub(i); renderBar(); return; }
+      cargarSub('Español', url, true).then(ok => {
+        if (!ok) return;
+        renderBar();
+        const j = ui.subs.findIndex(x => x.frag && x.u === url);
+        if (j >= 0 && fragNow.get('s') === nombre) setSub(j);
+      });
+    };
+    v.textTracks.addEventListener('change', () => {
+      const i = ui.subs.findIndex(s => s.track.mode === 'showing');
+      if (i !== ui.sub) { ui.sub = i; lsSet(LS_SUB, i >= 0 ? ui.subs[i].n : 'off'); const sel = bar && bar.querySelector('#selsub'); if (sel) sel.value = String(i); }
+    });
     const subs0 = p && Array.isArray(p.subtitulos) ? p.subtitulos : [];
     const fs = fragOf.get('s');
-    const subs = fs && /^[\w.\-]+\.(vtt|srt)$/.test(fs) ? [...subs0, { n: 'Español', u: new URL(fs, String(p.url).split('#')[0]).href }] : subs0;
-    if (subs.length) {
-      v.textTracks.addEventListener('change', () => {
-        const i = ui.subs.findIndex(s => s.track.mode === 'showing');
-        if (i !== ui.sub) { ui.sub = i; lsSet(LS_SUB, i >= 0 ? ui.subs[i].n : 'off'); const sel = bar && bar.querySelector('#selsub'); if (sel) sel.value = String(i); }
-      });
-      Promise.allSettled(subs.map(async s => { const u = safeAsset(s.u); if (!u) throw new Error('url'); return { n: s.n, vtt: await fetchSub(u) }; })).then(rs => {
-        for (const r of rs) {
-          if (r.status !== 'fulfilled') { console.warn('Subtítulo no disponible:', r.reason); continue; }
-          const el = document.createElement('track');
-          el.kind = 'subtitles';
-          el.label = r.value.n;
-          el.src = URL.createObjectURL(new Blob([r.value.vtt], { type: 'text/vtt' }));
-          v.appendChild(el);
-          el.track.mode = 'disabled';
-          ui.subs.push({ n: r.value.n, track: el.track });
-        }
+    const fsOk = okSubN(fs) && !!p;
+    if (subs0.length || fsOk) {
+      Promise.all([...subs0.map(s => cargarSub(s.n, s.u, false)), fsOk ? cargarSub('Español', new URL(fs, String(p.url).split('#')[0]).href, true) : Promise.resolve(false)]).then(() => {
         renderBar();
-        const pref = lsGet(LS_SUB), i = fs ? ui.subs.findIndex(s => s.n === 'Español') : ui.subs.findIndex(s => s.n === pref);
+        const pref = lsGet(LS_SUB), i = fsOk ? ui.subs.findIndex(s => s.frag) : ui.subs.findIndex(s => s.n === pref);
         if (i >= 0) setSub(i);
       });
     }
@@ -1362,6 +1413,12 @@ import { vistasPage } from './admin-vistas.js';
         const s = srvs[k];
         if (!s || k === curSrv) return;
         const old = app.querySelector('.player video');
+        // Dos idiomas del mismo MP4 (un solo archivo): se cambia audio/subtítulos en el mismo video, sin recargar
+        if (old && typeof old._cambiar === 'function' && old._cambiar(s.u)) {
+          curSrv = k;
+          app.querySelectorAll('#servers [data-k]').forEach(b => { const on = Number(b.dataset.k) === k; b.classList.toggle('on', on); if (b.classList.contains('sort')) b.setAttribute('aria-pressed', on); });
+          return;
+        }
         const t = old && isFinite(old.currentTime) ? old.currentTime : 0, was = !!old && !old.paused;
         if (leave) { try { leave(); } catch { } leave = null; }
         if (old) { if (old._st && old._st.hls) old._st.hls.destroy(); old.pause(); if (old._ax) { old._ax.pause(); old._ax = null; } old.removeAttribute('src'); old.load(); }

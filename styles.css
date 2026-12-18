@@ -968,3 +968,20 @@ html.lgp-open{overflow:hidden}
 .langbar .sort{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;font-weight:600}
 .langbar .sort .flag{width:22px;height:15px;border-radius:2px;flex:none}
 @media (max-width:640px){.langbar{padding:10px}.langbar .eps-lb{min-width:100%;text-align:center}}
+
+/* ===== Celular: Logros e Infantil apilados (uno sobre otro) y botones del reproductor sin encimarse ===== */
+.lgstack{display:contents}
+@media (max-width:720px){
+  .lgstack{display:inline-flex;flex-direction:column;gap:6px;align-self:center}
+  .lgstack .btn{justify-content:center;min-width:44px}
+}
+@media (pointer:coarse),(max-width:720px){
+  /* 1x y Apagar bajan a la fila de controles (junto al volumen): ya no tapan el botón de adelantar 10 s */
+  .popts{bottom:6px;right:58px;gap:6px}
+  .popt{padding:8px 13px}
+  .pmenu{bottom:58px;right:10px}
+  html.pfs-on .player .popts{bottom:20px;right:96px}
+  html.pfs-on .player .pmenu{bottom:76px;right:30px}
+  /* flechas de 10 s un poco más separadas del centro y más fáciles de tocar */
+  .pback{left:6%}.pfwd{right:6%}
+}
