@@ -10,6 +10,23 @@ const urlsOf = x => {
   return out;
 };
 
+
+// Un MP4 con dos audios necesita DOS líneas: lat (#a=0) y ensub (#a=1). Devuelve avisos si falta una.
+const dualFalta = x => {
+  const sv = (Array.isArray(x.servidores) ? x.servidores : []).filter(s => s && s.u);
+  const base = u => String(u).split('#')[0];
+  const tiene = (u, n) => new RegExp('#(?:.*&)?a=' + n + '(?:&|$)').test(String(u));
+  const out = [];
+  const bases = [...new Set(sv.filter(s => /#(?:.*&)?a=\d/.test(String(s.u))).map(s => base(s.u)))];
+  for (const b of bases) {
+    const g = sv.filter(s => base(s.u) === b);
+    const lat = g.some(s => tiene(s.u, 0)), en = g.some(s => tiene(s.u, 1));
+    if (lat && !en) out.push('tiene la línea lat (#a=0) pero falta la de English (ensub, #a=1): no saldrá el audio original');
+    if (en && !lat) out.push('tiene la línea English (#a=1) pero falta la de Latino (lat, #a=0)');
+  }
+  return out;
+};
+
 // Revisión sin red: campos que faltan
 export function revisar(items) {
   const probs = []; // { id, titulo, nivel: 'alto'|'medio'|'bajo', texto, url? }
@@ -30,6 +47,7 @@ export function revisar(items) {
       if (!u.length) add('alto', 'Sin enlace de video');
       u.forEach(x => { if (!/^https:\/\//i.test(x)) add('medio', 'Enlace sin https', x); });
       if (!Array.isArray(p.subtitulos) || !p.subtitulos.length) add('bajo', 'Sin subtítulos');
+      dualFalta(p).forEach(m => add('alto', 'Película: ' + m));
     } else {
       const ts = Array.isArray(p.temporadas) ? p.temporadas : [];
       if (!ts.length) add('alto', 'Serie sin temporadas');
@@ -43,6 +61,7 @@ export function revisar(items) {
           const u = urlsOf(e);
           if (!u.length) { sinVid++; add('alto', `T${te.n} E${e.n}: sin enlace de video`); }
           u.forEach(x => { if (!/^https:\/\//i.test(x)) add('medio', `T${te.n} E${e.n}: enlace sin https`, x); });
+          dualFalta(e).forEach(m => add('alto', `T${te.n} E${e.n}: ${m}`));
           if (!e.sinopsis) sinSin++;
           if (e.subtitulos !== undefined && !(e.subtitulos || []).length) sinSub++;
         }

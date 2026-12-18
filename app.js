@@ -3,6 +3,7 @@ import * as Lg from './logros.js';
 import * as Pd from './pedidos.js';
 import { saludPage } from './admin-salud.js';
 import { vistasPage } from './admin-vistas.js';
+import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
 
 (() => {
   const C = window.CONFIG || {};
@@ -1641,7 +1642,7 @@ import { vistasPage } from './admin-vistas.js';
     if (!isAdmin()) { app.innerHTML = '<div class="wrap"><div class="notice"><h2>Solo administrador</h2><p>Inicia sesión con la cuenta de administrador.</p></div></div>'; return; }
     loading();
     const dias = 30;
-    try { vistasPage(app, await Cloud.listVistas(dias), { esc, dias }); }
+    try { vistasPage(app, await Cloud.listVistas(dias), { esc, dias }); respaldoAviso(app); }
     catch (e) { app.innerHTML = `<div class="wrap"><div class="notice"><h2>No se pudo leer</h2><p>${esc(e.code || e.message)}. Publica en Firestore la regla de la colección “vistas” (y, si lo pide, crea el índice que sugiere la consola).</p></div></div>`; }
   }
 
@@ -1654,6 +1655,20 @@ import { vistasPage } from './admin-vistas.js';
     let raw = [];
     try { raw = await catalogRaw(true); } catch (e) { return failCloud(e); }
     saludPage(app, raw, { esc });
+    respaldoAviso(app);
+  }
+
+  // Copia de seguridad (solo administrador): archivo aparte admin-respaldo.js
+  async function respaldoRoute() {
+    document.title = 'Copia de seguridad — Pelipe.online';
+    if (!Cloud.enabled) { app.innerHTML = needCloud(); return; }
+    if (!isAdmin()) { app.innerHTML = '<div class="wrap"><div class="notice"><h2>Solo administrador</h2><p>Inicia sesión con la cuenta de administrador.</p></div></div>'; return; }
+    respaldoPage(app, {
+      peliculas: () => Cloud.listPeliculas(),
+      editores: () => Cloud.listEditores(),
+      reportes: () => Cloud.listReportes(),
+      borradores: () => Cloud.listBorradores()
+    }, { esc });
   }
 
   // Modo infantil: se activa con un PIN de 4 dígitos y solo se sale con ese PIN (vale para este navegador)
@@ -2285,6 +2300,7 @@ import { vistasPage } from './admin-vistas.js';
     [/^#\/errores/, () => { erroresPage(); }],
     [/^#\/vistas/, () => { vistasRoute(); }],
     [/^#\/salud/, () => { saludRoute(); }],
+    [/^#\/respaldo/, () => { respaldoRoute(); }],
     [/^#\/ninos/, ninosPage],
     [/^#\/logros/, () => { document.title = 'Logros — Pelipe.online'; Lg.render(app, { nombre: user ? (user.displayName || user.email || '').split(/[\s@]/)[0] : '', logged: !!user }); }],
     [/^#\/vincular/, vincularPage],

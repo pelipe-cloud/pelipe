@@ -109,7 +109,7 @@
     if (p.querySelector('.popts')) return;
     const o = document.createElement('div');
     o.className = 'popts';
-    o.innerHTML = '<button type="button" class="popt pvel" aria-haspopup="true" aria-label="Velocidad de reproducción"></button><button type="button" class="popt pslp" aria-haspopup="true" aria-label="Temporizador de apagado"></button>';
+    o.innerHTML = '<button type="button" class="popt pvel" aria-haspopup="true" aria-label="Velocidad de reproducción"></button><button type="button" class="popt pslp" aria-haspopup="true" aria-label="Temporizador de apagado"></button><button type="button" class="popt psub" aria-haspopup="true" aria-label="Tamaño de subtítulos" title="Tamaño de subtítulos">Aa</button>';
     p.appendChild(o);
     const m = document.createElement('div');
     m.className = 'pmenu'; m.hidden = true;
@@ -136,8 +136,16 @@
     };
     bv.addEventListener('click', e => { e.stopPropagation(); abrir('vel', RATES.map(r => [r, r === 1 ? '1x (normal)' : fmtR(r)]), rate, r => { rate = r; apply(); try { localStorage.setItem('pelipe:rate', String(r)); } catch (_) { } }); });
     bs.addEventListener('click', e => { e.stopPropagation(); abrir('slp', SLP, sl.fin ? -1 : sl.end ? -99 : 0, slSet); });
+    // Tamaño de los subtítulos (se guarda): clase subz-0..3 en <html>, el CSS cambia video::cue
+    const bz = o.querySelector('.psub');
+    let sz = 1;
+    try { const g = localStorage.getItem('pelipe:subsz'); if (g !== null && g !== '') sz = Number(g); } catch (_) { }
+    if (!(sz >= 0 && sz <= 3)) sz = 1;
+    const aplicaSz = () => { for (let i = 0; i < 4; i++) document.documentElement.classList.toggle('subz-' + i, i === sz); bz.classList.toggle('on', sz !== 1); };
+    aplicaSz();
+    bz.addEventListener('click', e => { e.stopPropagation(); abrir('sub', [[0, 'Pequeño'], [1, 'Mediano'], [2, 'Grande'], [3, 'Muy grande']], sz, r => { sz = r; aplicaSz(); try { localStorage.setItem('pelipe:subsz', String(r)); } catch (_) { } }); });
     p.addEventListener('pointerdown', e => { if (!m.hidden && !e.target.closest('.pmenu,.popts')) cerrar(); });
-    p.addEventListener('keydown', e => { if (e.key === 'Escape' && !m.hidden) { e.stopPropagation(); cerrar(); (m.dataset.k === 'slp' ? bs : bv).focus(); } }, true);
+    p.addEventListener('keydown', e => { if (e.key === 'Escape' && !m.hidden) { e.stopPropagation(); cerrar(); (m.dataset.k === 'slp' ? bs : m.dataset.k === 'sub' ? bz : bv).focus(); } }, true);
   }
   // Mueve el video `d` segundos y muestra el aviso ⏪ 10 s / 10 s ⏩
   function saltar(v, d) {

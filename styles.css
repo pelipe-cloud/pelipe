@@ -985,3 +985,8 @@ html.lgp-open{overflow:hidden}
   /* flechas de 10 s un poco más separadas del centro y más fáciles de tocar */
   .pback{left:6%}.pfwd{right:6%}
 }
+
+/* ===== Tamaño de subtítulos (botón Aa del reproductor) ===== */
+.subz-0 video::cue{font-size:75%}
+.subz-2 video::cue{font-size:135%}
+.subz-3 video::cue{font-size:185%}
