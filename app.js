@@ -461,7 +461,7 @@ import { vistasPage } from './admin-vistas.js';
       const parts = [];
       const subSolo = !!fragOf.get('s') && !(p && Array.isArray(p.subtitulos) && p.subtitulos.length); // subtítulo propio del chip «English (sub. español)»: sin selector aparte
       if (ui.subs.length && !subSolo) parts.push(`<label>Subtítulos <select id="selsub"><option value="-1">Desactivados</option>${ui.subs.map((s, i) => `<option value="${i}">${esc(s.n)}</option>`).join('')}</select></label>`);
-      if (ui.audios.length > 1) parts.push(`<label>Audio <select id="selaud">${ui.audios.map((a, i) => `<option value="${i}">${esc(a.n)}</option>`).join('')}</select></label>`);
+      if (ui.audios.length > 1 && fragOf.get('a') === null) parts.push(`<label>Audio <select id="selaud">${ui.audios.map((a, i) => `<option value="${i}">${esc(a.n)}</option>`).join('')}</select></label>`);
       // Enviar a la TV: Chromecast (Chrome/Edge, Remote Playback API). Safari trae AirPlay propio. Solo para videos directos (.mp4/.webm), no HLS por MSE
       const castOk = !!v.remote && !v.webkitShowPlaybackTargetPicker && !(v.src || '').startsWith('blob:'); // Safari ya trae su icono de AirPlay en los controles
       if (castOk) parts.push('<button type="button" id="btncast" class="btn ghost" title="Ver en la TV">📺 Ver en la TV</button>');
