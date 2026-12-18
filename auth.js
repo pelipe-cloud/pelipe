@@ -123,6 +123,12 @@ export const Cloud = {
     const s = await fb.getDocs(fb.query(fb.collection(db, 'errores'), fb.orderBy('t', 'desc'), fb.limit(300)));
     return s.docs.map(d => ({ id: d.id, ...d.data() }));
   },
+  // Estadísticas de visualización (la app escribe, solo el administrador lee)
+  async listVistas(dias) {
+    const desde = Date.now() - (dias || 30) * 86400000;
+    const s = await fb.getDocs(fb.query(fb.collection(db, 'vistas'), fb.where('t', '>=', desde), fb.orderBy('t', 'desc'), fb.limit(5000)));
+    return s.docs.map(d => ({ id: d.id, ...d.data() }));
+  },
   deleteError(id) { return fb.deleteDoc(fb.doc(db, 'errores', id)); },
   deleteReporte(id) { return fb.deleteDoc(fb.doc(db, 'reportes', id)); },
 
