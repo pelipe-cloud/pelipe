@@ -748,7 +748,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
           <p class="sub">Escribe el título y elige la correcta de la lista.</p>
           <div class="pedir-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pd-q" placeholder="Ej: Matrix, Coco, Gladiador…" autocomplete="off" maxlength="120" aria-label="Título de la película o serie"></div>
           <ul class="psug" id="pd-sug"></ul>
-          <div class="pedir-mail"><label for="pd-mail">Tu correo (opcional, para avisarte cuando esté)</label><input id="pd-mail" type="email" placeholder="tucorreo@ejemplo.com" autocomplete="email" maxlength="120"></div>
+          <div class="pedir-mail"><label for="pd-mail">Tu correo (opcional, para avisarte cuando esté)</label><input id="pd-mail" type="email" placeholder="tucorreo@ejemplo.com" autocomplete="email" maxlength="120"><small class="pedir-nota" style="display:block;opacity:.7;margin-top:4px;font-size:.78rem">Si no dejas correo, te avisamos con una notificación en la web (🔔 campanita) cuando esté.</small></div>
           <input type="text" id="pd-honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
           <div class="pedir-send"><small>Máximo 5 solicitudes por día. Revisamos todas.</small><button type="button" class="pedir-go" id="pd-go" disabled>Enviar solicitud</button></div>
         </div>
