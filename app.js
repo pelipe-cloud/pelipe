@@ -142,8 +142,9 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const pf = Lg.perfil();
     const nom = esc(pf.apodo || (user ? (user.displayName || user.email || '').split(/[\s@]/)[0] : ''));
     const foto = user && user.photoURL ? `<img class="avatar" src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : '';
+    const av32 = pf.avatar ? Lg.avatarHtml(32) : (foto || '<span class="avemo" style="--px:32px">🙂</span>');
     acct.innerHTML = user
-      ? `<button type="button" class="avbtn" title="Personalizar tu perfil" aria-label="Personalizar tu perfil: animalito, apodo y título">${pf.avatar ? Lg.avatarHtml(32) : (foto || '<span class="avemo" style="--px:32px">🙂</span>')}<span class="uname">${nom}${pf.titulo ? `<small class="utitle">${esc(pf.titulo)}</small>` : ''}</span></button><button type="button" class="btn ghost sm acctmore" aria-label="Más opciones: Logros, Vincular App/TV y Salir" aria-expanded="false">⋯</button><span class="acctmenu"><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆<span class="lbl2">Logros</span></a><a class="btn ghost sm" href="#/ninos" title="Modo infantil" aria-label="Modo infantil">🧒<span class="lbl2">Infantil</span></a><a class="btn ghost sm" href="#/vincular" data-ic="⚙️" title="Tu cuenta: vincular la App o la TV" aria-label="Vincular App/TV"><span class="lbl">Vincular App/TV</span></a><button class="btn ghost sm logout" data-ic="🚪" aria-label="Salir"><span class="lbl">Salir</span></button></span>`
+      ? `<button type="button" class="avbtn acctmore" title="Tu cuenta" aria-haspopup="menu" aria-expanded="false" aria-label="Menú de tu cuenta: perfil, logros, vincular App/TV y cerrar sesión">${av32}<span class="uname">${nom}</span><span class="car" aria-hidden="true">▾</span></button><div class="acctmenu" role="menu"><button type="button" class="mi mpers" role="menuitem"><span class="ic">${av32}</span><span class="mt"><b>${nom}</b>${pf.titulo ? `<small class="utitle">${esc(pf.titulo)}</small>` : ''}<small>Personalizar perfil</small></span></button><a class="mi" role="menuitem" href="#/logros"><span class="ic">🏆</span><span class="mt">Logros</span></a><a class="mi" role="menuitem" href="#/ninos"><span class="ic">🧒</span><span class="mt">Modo infantil</span></a><a class="mi" role="menuitem" href="#/vincular"><span class="ic">📺</span><span class="mt">Vincular App / TV</span></a><hr><button type="button" class="mi logout" role="menuitem"><span class="ic">🚪</span><span class="mt">Cerrar sesión en Pelipe</span></button></div>`
       : `<span class="lgstack"><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><a class="btn ghost sm lgbtn" href="#/ninos" title="Modo infantil" aria-label="Modo infantil">🧒</a></span><span class="loginstack"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button><button class="btn ghost sm maillogin" type="button">✉ Con correo</button></span>`;
     pintaCampana();
   }
@@ -277,10 +278,14 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   // Imágenes de TMDB al tamaño que se necesita (en el celular, más pequeñas = carga más rápida)
   const SMALL = !!(window.matchMedia && matchMedia('(max-width: 900px)').matches);
   const tmdbImg = (u, w) => /^https:\/\/image\.tmdb\.org\/t\/p\/w\d+\//.test(u || '') ? u.replace(/\/t\/p\/w\d+\//, `/t/p/w${w}/`) : u;
+  const cardWide = p => {
+    const img = httpsUrl(p.fondo) ? tmdbImg(p.fondo, SMALL ? 500 : 780) : (httpsUrl(p.poster) ? tmdbImg(p.poster, 500) : '');
+    return `<a class="cwc" href="${p.href ? esc(p.href) : '#/ver/' + encodeURIComponent(p.id)}"><div class="cwi">${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(p.titulo)}">` : ''}<i class="pl" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.2-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7z"/></svg></i>${p.pct ? `<div class="prog"><i style="width:${Math.max(4, Math.min(100, Math.round(p.pct)))}%"></i></div>` : ''}</div><b>${esc(p.titulo)}</b><span>${esc(p.lbl || '')}</span></a>`;
+  };
   const cardLocal = p => `<a class="card" href="${p.href ? esc(p.href) : '#/ver/' + encodeURIComponent(p.id)}"><div class="poster">${httpsUrl(p.poster) ? `<img loading="lazy" src="${esc(tmdbImg(p.poster, SMALL ? 342 : 500))}" alt="${esc(p.titulo)}">` : ''}<i class="pl" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.2-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7z"/></svg></i>${gensOf(p)[0] ? `<div class="badge">${esc(cap(gensOf(p)[0]))}</div>` : ''}${isSerie(p) ? `<div class="qs"><span class="badge q">${p.tag ? esc(p.tag) : 'SERIE'}</span>${p.tag ? '' : qBadges(p) || '<span class="badge q">HD</span>'}</div>` : qualsOf(p).length ? `<div class="qs">${qBadges(p)}</div>` : ''}${p.pct ? `<div class="prog"><i style="width:${Math.max(4, Math.min(100, Math.round(p.pct)))}%"></i></div>` : ''}${p.rank ? `<div class="rank">${p.rank}</div>` : ''}</div><b>${esc(p.titulo)}</b><span>${esc(p.anio || '')}${p.votos ? ` · ♥ ${p.votos}` : ''}</span></a>`;
   const rowLocal = (title, items, link) => items.length ? `<section class="row"><div class="row-h"><h2>${esc(title)}</h2>${link ? `<a href="${link}">Ver todo →</a>` : ''}</div><div class="scroller">${items.map(cardLocal).join('')}</div></section>` : '';
   // Continuar viendo: cada póster lleva una ✕ para quitarlo de la lista
-  const rowCont = (title, items) => items.length ? `<section class="row" id="rcont"><div class="row-h"><h2>${esc(title)}</h2></div><div class="scroller">${items.map(p => `<div class="cw">${cardLocal(p)}<button class="cx" type="button" data-cx="${esc(p.id)}" aria-label="Quitar de Continuar viendo" title="Quitar de Continuar viendo">✕</button></div>`).join('')}</div></section>` : '';
+  const rowCont = (title, items) => items.length ? `<section class="row" id="rcont"><div class="row-h"><h2>${esc(title)}</h2></div><div class="scroller">${items.map(p => `<div class="cw cwide">${cardWide(p)}<button class="cx" type="button" data-cx="${esc(p.id)}" aria-label="Quitar de Continuar viendo" title="Quitar de Continuar viendo">✕</button></div>`).join('')}</div></section>` : '';
   const gridLocal = items => `<div class="grid">${items.map(cardLocal).join('')}</div>`;
   const gridRm = (items, attrs) => `<div class="grid">${items.map(p => `<div class="rm-wrap">${cardLocal(p)}<button class="rm" data-id="${esc(p.id)}" ${attrs}>Quitar</button></div>`).join('')}</div>`;
   // En el inicio, el primer banner ya viene escrito en el HTML (lo genera build.mjs): no se tapa con el esqueleto de carga
@@ -873,7 +878,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const cont = data.progreso.filter(m => !m.del).map(m => {
       const s = m.ep ? serAll.find(y => same(y.id, m.id)) : null, x = s || byId(m.id);
       if (!x || !m.d) return null;
-      return s ? { ...s, pct: m.sig ? 0 : m.t / m.d * 100, href: `#/ver/${encodeURIComponent(s.id)}?t=${m.ep.t}&e=${m.ep.e}`, tag: `T${m.ep.t} · E${m.ep.e}${m.sig ? ' · siguiente' : ''}` } : { ...x, pct: m.t / m.d * 100 };
+      return s ? { ...s, pct: m.sig ? 0 : m.t / m.d * 100, href: `#/ver/${encodeURIComponent(s.id)}?t=${m.ep.t}&e=${m.ep.e}`, tag: `T${m.ep.t} · E${m.ep.e}${m.sig ? ' · siguiente' : ''}`, lbl: m.sig ? `Siguiente · T${m.ep.t} · E${m.ep.e}` : `T${m.ep.t} · E${m.ep.e} · ${fmtT(m.t)}` } : { ...x, pct: m.t / m.d * 100, lbl: `Minuto ${fmtT(m.t)}` };
     }).filter(Boolean);
     const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
     // LCP: el banner ya pintado por el HTML (#pre-slider) se conserva y se reutiliza en el carrusel real; si se creara un elemento nuevo con la misma imagen,
@@ -2197,6 +2202,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   }
 
   /* ---------- acciones globales ---------- */
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { const ab = document.getElementById('acct'); if (ab && ab.classList.contains('open')) { ab.classList.remove('open'); const mb = ab.querySelector('.acctmore'); if (mb) { mb.setAttribute('aria-expanded', 'false'); mb.focus(); } } } });
   document.addEventListener('click', e => {
     // campana de «ya está lo que pediste»
     const cb = e.target.closest('.campbtn');
@@ -2216,9 +2222,9 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       const mb = ab.querySelector('.acctmore'); if (mb) mb.setAttribute('aria-expanded', String(open));
     }
     if (mo) return;
-    const t = e.target.closest('.login,.maillogin,.logout,.rm,.dellist,.avbtn');
+    const t = e.target.closest('.login,.maillogin,.logout,.rm,.dellist,.avbtn,.mpers');
     if (!t) return;
-    if (t.classList.contains('avbtn')) {
+    if (t.classList.contains('avbtn') || t.classList.contains('mpers')) {
       // tocar el avatar abre «Personalizar» (animalito, apodo, título)
       Lg.personalizar(user ? (user.displayName || '') : '', () => { renderAcct(); if (/^#\/logros/.test(location.hash)) route(); });
     } else if (t.classList.contains('maillogin')) {
