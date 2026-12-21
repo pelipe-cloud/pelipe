@@ -2325,6 +2325,42 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   }
   window.addEventListener('hashchange', route);
 
+  // Continuar viendo (PC): al dejar el mouse unos instantes sobre la tarjeta alargada se reproduce, mudo, un fragmento (~8 s) del teaser
+  // del título, como en la app. NO cuenta como reproducción: no guarda progreso ni suma tiempo. Si no hay teaser, no pasa nada.
+  (() => {
+    if (!(window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches)) return;
+    try { if (navigator.connection && navigator.connection.saveData) return; } catch (_) { }
+    const sin = new Set();
+    let hov = null, t = null, t2 = null, vid = null;
+    const stop = () => {
+      clearTimeout(t); clearTimeout(t2); t = t2 = null;
+      if (vid) { try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (_) { } const b = vid.parentNode; vid.remove(); if (b) b.classList.remove('clip'); vid = null; }
+    };
+    const start = box => {
+      const cx = box.closest('.cw') && box.closest('.cw').querySelector('[data-cx]');
+      const id = cx && cx.getAttribute('data-cx');
+      if (!id || sin.has(id) || !box.isConnected) return;
+      const v = document.createElement('video');
+      v.className = 'cwv'; v.muted = true; v.defaultMuted = true; v.playsInline = true; v.loop = false; v.preload = 'auto'; v.setAttribute('aria-hidden', 'true');
+      v.src = 'https://media.pelipe.online/teasers/' + encodeURIComponent(id) + '.mp4?d=' + Math.floor(Date.now() / 86400000);
+      vid = v;
+      v.addEventListener('playing', () => { clearTimeout(t2); box.classList.add('clip'); t2 = setTimeout(stop, 8000); }, { once: true });
+      v.addEventListener('error', () => { sin.add(id); if (vid === v) stop(); }, { once: true });
+      box.insertBefore(v, box.firstChild.nextSibling || null);
+      t2 = setTimeout(() => { if (vid === v && !box.classList.contains('clip')) { sin.add(id); stop(); } }, 5000); // no arranca a tiempo: se deja la imagen
+      v.play().catch(() => { sin.add(id); if (vid === v) stop(); });
+    };
+    document.addEventListener('mouseover', e => {
+      const b = e.target.closest ? e.target.closest('.cw.cwide .cwi') : null;
+      if (b === hov) return;
+      stop(); hov = b;
+      if (b) t = setTimeout(() => start(b), 900);
+    });
+    document.addEventListener('mouseout', e => { if (!e.relatedTarget) { stop(); hov = null; } });
+    window.addEventListener('hashchange', () => { stop(); hov = null; });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); hov = null; } });
+  })();
+
   // Buscador con sugerencias del catálogo publicado (títulos que empiezan o contienen lo escrito)
   {
     const form = document.getElementById('search'), inp = form.q, box = document.getElementById('sugs');

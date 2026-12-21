@@ -76,7 +76,8 @@
   const fmtR = r => String(r) + 'x';
   const SLP = [[0, 'Desactivado'], [-1, 'Al terminar el episodio'], [15, '15 minutos'], [30, '30 minutos'], [45, '45 minutos'], [60, '1 hora']];
   const sl = { end: 0, fin: false, t: null, w: null, iv: null };
-  const slLabel = () => sl.fin ? '⏱ Fin del ep.' : sl.end ? '⏱ ' + Math.max(1, Math.ceil((sl.end - Date.now()) / 60000)) + ' min' : '⏱ Apagar';
+  const estrecho = () => !!(window.matchMedia && matchMedia('(max-width:420px)').matches); // celular angosto: el chip del temporizador sin texto para no taparse con el tiempo
+  const slLabel = () => sl.fin ? '⏱ Fin del ep.' : sl.end ? '⏱ ' + Math.max(1, Math.ceil((sl.end - Date.now()) / 60000)) + ' min' : (estrecho() ? '⏱' : '⏱ Apagar');
   const slPaint = () => document.querySelectorAll('.pslp').forEach(b => { b.textContent = slLabel(); b.classList.toggle('on', !!(sl.fin || sl.end)); });
   const avisoP = txt => document.querySelectorAll('.player').forEach(pl => {
     if (!pl.querySelector('video')) return;
