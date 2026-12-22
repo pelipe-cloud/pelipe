@@ -237,6 +237,9 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   const epsOf = p => (Array.isArray(p && p.temporadas) ? p.temporadas : [])
     .map((t, i) => ({ n: Number(t.n) || i + 1, episodios: (Array.isArray(t.episodios) ? t.episodios : []).map((e, j) => ({ n: Number(e.n) || j + 1, titulo: String(e.titulo || ''), sinopsis: String(e.sinopsis || ''), servidores: e.servidores, intro: e.intro, finalDesde: e.finalDesde, img: e.img, miniatura: e.miniatura })).filter(e => serversOf(e).length).sort((a, b) => a.n - b.n), intro: t.intro, finalDesde: t.finalDesde }))
     .filter(t => t.episodios.length).sort((a, b) => a.n - b.n);
+  // Episodios anunciados desde el panel que aún no tienen video («1x11 | En espera…»): solo se muestran en la lista de su temporada
+  const esperaOf = p => (Array.isArray(p && p.temporadas) ? p.temporadas : [])
+    .flatMap((t, i) => (Array.isArray(t.episodios) ? t.episodios : []).filter(e => e && e.espera && !serversOf(e).length).map(e => ({ t: Number(t.n) || i + 1, n: Number(e.n), titulo: String(e.titulo || '') })));
   const countEps = p => epsOf(p).reduce((a, t) => a + t.episodios.length, 0);
   // El público lee catalogo.json (archivo estático que genera build.mjs): cero lecturas de Firestore por visita.
   // Si no existe o está vacío, se usa Firestore como respaldo. Quien puede publicar siempre ve los datos en vivo.
@@ -839,10 +842,20 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       };
       if (correoOk) body.email = correo; // FormSubmit lo usa como "responder a"
       go.disabled = true; go.textContent = 'Enviando…';
-      try {
+      const porCorreo = async () => {
         const r = await fetch('https://formsubmit.co/ajax/' + PEDIR_MAIL, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok || String(j.success) === 'false') throw new Error(j.message || 'HTTP ' + r.status);
+      };
+      try {
+        // Primero se guarda en Firebase (panel › Solicitudes). El correo es solo un aviso extra; si Firebase falla, queda como respaldo.
+        let guardada = false;
+        try {
+          const d = { k: sel.libre ? 'txt-' + (norm(nombre).replace(/[^a-z0-9]+/g, '-').slice(0, 80) || 'x') : (sel.media_type === 'tv' ? 'tv-' : 'movie-') + sel.id, titulo: nombre.slice(0, 200), anio, tipo: sel.libre ? 'libre' : (sel.media_type === 'tv' ? 'tv' : 'movie'), tmdb: sel.libre ? '' : String(sel.id), correo: correoOk ? correo.slice(0, 120) : '', origen: 'Web' };
+          await Promise.race([Cloud.ensureUid().then(uid => Cloud.sendSolicitud(uid, d)), new Promise((_, no) => setTimeout(() => no(new Error('Firebase no respondió')), 12000))]);
+          guardada = true;
+        } catch (e) { console.warn('Solicitud no guardada en Firebase, va solo por correo:', e && (e.code || e.message)); }
+        if (guardada) porCorreo().catch(() => { }); else await porCorreo();
         u.n++; u.t.push(clave); lsSet('pelipe:pedidos', JSON.stringify(u));
         Pd.add({ id: sel.libre ? '' : sel.id, titulo: nombre, ot: sel.libre ? '' : (sel.original_title || sel.original_name || ''), anio, tipo: sel.libre ? 'libre' : sel.media_type });
         $('pd-okt').textContent = 'Recibimos tu solicitud de «' + nombre + (anio ? ' (' + anio + ')' : '') + '». La revisaremos pronto.';
@@ -1382,7 +1395,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
           <div class="eps-h"><div class="eps-now"><b>${esc(epTag)}${ep.titulo ? ' — ' + esc(ep.titulo) : ''}</b>${ep.sinopsis ? `<p class="eps-syn">${esc(ep.sinopsis)}</p>` : ''}</div>${oneLang}
             <span class="eps-nav">${at > 0 ? `<a class="btn ghost sm" href="${epHref(flat[at - 1])}">‹ Anterior</a>` : ''}${at >= 0 && at < flat.length - 1 ? `<a class="btn sm" href="${epHref(flat[at + 1])}">Siguiente ▶</a>` : ''}</span></div>
           ${seasons.length > 1 ? `<div class="eps-row" id="seasons" role="group" aria-label="Temporada"><span class="eps-lb">Temporada</span><div class="seas">${seasons.map(t => `<button type="button" class="sort ${t.n === season.n ? 'on' : ''}" data-t="${t.n}" aria-pressed="${t.n === season.n}">${t.n}</button>`).join('')}</div></div>` : ''}
-          <div class="eps-list" role="list">${season.episodios.map(e => `<a role="listitem" class="ep ${e.n === ep.n ? 'on' : ''}" href="${epHref({ t: season.n, e: e.n })}" ${e.n === ep.n ? 'aria-current="true"' : ''}><b>${e.n}</b><span>${esc(e.titulo || 'Episodio ' + e.n)}</span></a>`).join('')}</div>
+          <div class="eps-list" role="list">${[...season.episodios, ...esperaOf(p).filter(e => e.t === season.n).map(e => ({ ...e, espera: true }))].sort((a, b) => a.n - b.n).map(e => e.espera ? `<div role="listitem" class="ep ep-esp" title="${esc(e.titulo || 'Próximamente')}"><b>${e.n}</b><span>${esc(e.titulo || 'Próximamente')}</span><i aria-label="Todavía no disponible">⏳</i></div>` : `<a role="listitem" class="ep ${e.n === ep.n ? 'on' : ''}" href="${epHref({ t: season.n, e: e.n })}" ${e.n === ep.n ? 'aria-current="true"' : ''}><b>${e.n}</b><span>${esc(e.titulo || 'Episodio ' + e.n)}</span></a>`).join('')}</div>
         </div>` : '<div class="notice slim"><p>Esta serie aún no tiene episodios disponibles.</p></div>') : '';
       const srvLabel = () => { const s = srvs[curSrv]; return s ? [serie ? epTag : '', s.q, IDIOMAS[s.i], s.n].filter(Boolean).join(' · ') : ''; };
       app.innerHTML = `<div class="theater"><div class="theater-in">
@@ -1698,6 +1711,28 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     });
   }
 
+  // Panel › Solicitudes: agrupa a todas las personas que pidieron lo mismo
+  function solicitudesHtml(sols, todo) {
+    if (!sols) return '<section class="panel wide" id="sols"><h2>Solicitudes</h2><p class="muted">No se pudieron leer. Revisa que la regla «solicitudes» esté publicada en Firestore.</p></section>';
+    const gr = new Map();
+    sols.forEach(s => { const g = gr.get(s.k) || { ...s, ids: [], correos: [], hecha: true, ori: new Set() }; g.ids.push(s.id); if (s.correo && !g.correos.includes(s.correo)) g.correos.push(s.correo); if (!s.hecha) g.hecha = false; if (s.origen) g.ori.add(s.origen); gr.set(s.k, g); });
+    const enCat = g => todo.find(p => (g.tmdb && p.tmdb && String(p.tmdb) === String(g.tmdb)) || (norm(p.titulo) === norm(g.titulo) && (!g.anio || !p.anio || Math.abs(Number(p.anio) - Number(g.anio)) <= 1)));
+    const fila = g => {
+      const ya = enCat(g), n = g.ids.length, tit = g.titulo + (g.anio ? ' (' + g.anio + ')' : '');
+      const mail = g.correos.map(c => `<a href="mailto:${encodeURIComponent(c)}?subject=${encodeURIComponent('Ya está en Pelipe: ' + tit)}&body=${encodeURIComponent('¡Hola! ' + tit + ' ya está disponible en https://pelipe.online' + (ya ? '/#/ver/' + encodeURIComponent(ya.id) : ''))}">${esc(c)}</a>`).join(', ');
+      return `<div class="rep">
+        <div><b>${esc(tit)}</b> · ${g.tipo === 'tv' ? 'Serie' : g.tipo === 'movie' ? 'Película' : 'Escrita a mano'}${n > 1 ? ` <span class="chip">${n} personas</span>` : ''}${ya ? ` <a class="chip" href="#/ver/${encodeURIComponent(ya.id)}">✓ Ya está en Pelipe</a>` : ''}</div>
+        <div class="muted" style="font-size:.82rem">${g.t ? esc(new Date(ms(g.t)).toLocaleString('es')) : ''}${g.ori.size ? ' · ' + esc([...g.ori].join(', ')) : ''}${g.tmdb ? ` · <a href="https://www.themoviedb.org/${g.tipo === 'tv' ? 'tv' : 'movie'}/${encodeURIComponent(g.tmdb)}" target="_blank" rel="noopener">Ver en TMDB</a>` : ''}${mail ? '<br>Avisar a: ' + mail : ''}</div>
+        <button class="btn ghost sm" data-shecha="${g.hecha ? 0 : 1}" data-sids="${esc(g.ids.join(' '))}">${g.hecha ? 'Volver a pendientes' : '✓ Marcar como lista'}</button> <button class="btn ghost sm" data-sdel data-sids="${esc(g.ids.join(' '))}">Eliminar</button>
+      </div>`;
+    };
+    const all = [...gr.values()], pen = all.filter(g => !g.hecha), hec = all.filter(g => g.hecha);
+    return `<section class="panel wide" id="sols"><h2>Solicitudes (${pen.length})</h2>
+      ${pen.map(fila).join('') || '<p class="muted">No hay solicitudes pendientes.</p>'}
+      ${hec.length ? `<details style="margin-top:12px"><summary>Listas (${hec.length})</summary>${hec.map(fila).join('')}</details>` : ''}
+    </section>`;
+  }
+
   async function adminPage() {
     setNav('admin');
     if (!Cloud.enabled) { app.innerHTML = needCloud(); return; }
@@ -1716,11 +1751,13 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const pubs = list.filter(p => !(p.publicarEn > now)), sched = list.filter(p => p.publicarEn > now).sort((a, b) => a.publicarEn - b.publicarEn);
     let reps = [];
     try { reps = (await Cloud.listReportes(isAdmin() ? null : user.email)).sort((a, b) => ms(b.t) - ms(a.t)); } catch (e) { /* sin reglas de reportes: no se muestra el panel */ }
+    let sols = null; // solicitudes de películas/series (solo administrador); null = no se pudieron leer
+    if (isAdmin()) { try { sols = await Cloud.listSolicitudes(); } catch (e) { console.warn('Solicitudes:', e && (e.code || e.message)); } }
     const curDraft = editing ? drafts.find(x => x.id === editing) : null;
     const curPub = editing && !curDraft ? list.find(x => x.id === editing) : null;
     const curSerie = editing ? seriesL.find(x => x.id === editing) : null;
     const sinMap = sr => JSON.stringify(Object.fromEntries(epsOf(sr).flatMap(t => t.episodios.filter(e => e.sinopsis).map(e => [t.n + 'x' + e.n, e.sinopsis]))));
-    const serieText = sr => epsOf(sr).flatMap(t => t.episodios.flatMap(e => serversOf(e).map(sv => `${t.n}x${String(e.n).padStart(2, '0')} | ${e.titulo || ''} | ${sv.i || ''} | ${sv.u}${sv.n ? ' | ' + sv.n : ''}`))).join('\n');
+    const serieText = sr => [...epsOf(sr).flatMap(t => t.episodios.flatMap(e => serversOf(e).map(sv => ({ t: t.n, e: e.n, x: `${t.n}x${String(e.n).padStart(2, '0')} | ${e.titulo || ''} | ${sv.i || ''} | ${sv.u}${sv.n ? ' | ' + sv.n : ''}` })))), ...esperaOf(sr).map(e => ({ t: e.t, e: e.n, x: `${e.t}x${String(e.n).padStart(2, '0')} | ${e.titulo}` }))].sort((a, b) => a.t - b.t || a.e - b.e).map(l => l.x).join('\n');
     const cur = curDraft || curPub || null;
     const modoIni = curDraft ? 'borrador' : curPub && curPub.publicarEn > now ? 'programar' : 'ahora';
     const localDT = ms0 => { const d = new Date(ms0 - new Date(ms0).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
@@ -1738,6 +1775,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
           <button class="btn ghost sm" data-rres="${esc(r.id)}">Marcar como resuelto</button>
         </div>`).join('')}
       </section>` : ''}
+      ${isAdmin() ? solicitudesHtml(sols, [...list, ...seriesL]) : ''}
       ${hasTmdb() ? `<section class="panel wide">
         <h2>Autocompletar datos desde TMDB (opcional)</h2>
         <form class="newlist" id="ts"><input name="q" placeholder="Título de la película…"><button class="btn sm">Buscar</button></form>
@@ -1791,7 +1829,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         <label>Género(s) <small class="muted">separados por coma; solo el primero cuenta: es la categoría de la serie</small><input name="generos" maxlength="120" value="${esc(curSerie?.generos ?? '')}"></label>
         <label>Sinopsis<textarea name="sinopsis" rows="4" maxlength="1500">${esc(curSerie?.sinopsis ?? '')}</textarea></label>
         <input type="hidden" name="epsin" value="${esc(curSerie ? sinMap(curSerie) : '{}')}">
-        <label>Episodios * <small class="muted">una línea por servidor: <b>TEMPORADAxEPISODIO | Título | idioma | enlace</b>. Idioma: <b>lat</b> (Latino), <b>es</b> (Castellano), <b>ensub</b> (English sub. español), <b>fr</b> (Francés), <b>it</b> (Italiano), <b>de</b> (Alemán), <b>pl</b> (Polaco), <b>pt</b> (Portugués), <b>ja</b> (Japonés), <b>zh</b> (Chino), <b>th</b> (Tailandés), <b>ko</b> (Coreano) o vacío. Para ofrecer varios idiomas del mismo episodio, repite la línea con otro idioma. Opcional: un 5.º campo con el nombre del servidor.</small><textarea name="episodios" rows="10" required spellcheck="false" placeholder="1x01 | Piloto | lat | https://…/ep1-latino.mp4&#10;1x01 | Pilot | en | https://…/ep1-en.mp4&#10;1x02 | Segundo episodio | lat | https://…/ep2.mp4">${esc(curSerie ? serieText(curSerie) : '')}</textarea></label>
+        <label>Episodios * <small class="muted">una línea por servidor: <b>TEMPORADAxEPISODIO | Título | idioma | enlace</b>. Idioma: <b>lat</b> (Latino), <b>es</b> (Castellano), <b>ensub</b> (English sub. español), <b>fr</b> (Francés), <b>it</b> (Italiano), <b>de</b> (Alemán), <b>pl</b> (Polaco), <b>pt</b> (Portugués), <b>ja</b> (Japonés), <b>zh</b> (Chino), <b>th</b> (Tailandés), <b>ko</b> (Coreano) o vacío. Para ofrecer varios idiomas del mismo episodio, repite la línea con otro idioma. Opcional: un 5.º campo con el nombre del servidor. <b>¿Aún no sale?</b> Escribe solo <b>1x11 | En espera…</b> (sin idioma ni enlace) y se verá como aviso.</small><textarea name="episodios" rows="10" required spellcheck="false" placeholder="1x01 | Piloto | lat | https://…/ep1-latino.mp4&#10;1x01 | Pilot | en | https://…/ep1-en.mp4&#10;1x02 | Segundo episodio | lat | https://…/ep2.mp4">${esc(curSerie ? serieText(curSerie) : '')}</textarea></label>
         <div class="three">
           <label>Intro <small class="muted">inicio-fin, p. ej. 0:35-1:30 (opcional): muestra «Saltar intro»</small><input name="intro" maxlength="20" placeholder="0:35-1:30" value="${esc(fmtIntro(curSerie?.intro))}"></label>
           <label>Créditos desde <small class="muted">p. ej. 41:20 (opcional): ahí sale el siguiente episodio</small><input name="finaldesde" maxlength="10" placeholder="41:20" value="${esc(okFin(curSerie?.finalDesde) ? fmtT(okFin(curSerie.finalDesde)) : '')}"></label>
@@ -1819,6 +1857,20 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       </section>
       ${isAdmin() ? teamHtml(team) : ''}
     </div>`;
+
+    const solBox = document.getElementById('sols');
+    if (solBox) solBox.addEventListener('click', async e => {
+      const b = e.target.closest('button[data-sids]');
+      if (!b) return;
+      const del = 'sdel' in b.dataset, ids = b.dataset.sids.split(' ');
+      if (del && !confirm('¿Eliminar esta solicitud?')) return;
+      b.disabled = true;
+      try {
+        await Promise.all(ids.map(id => del ? Cloud.deleteSolicitud(id) : Cloud.setSolicitudHecha(id, b.dataset.shecha === '1')));
+        ids.forEach(id => { const i = sols.findIndex(s => s.id === id); if (i >= 0) { if (del) sols.splice(i, 1); else sols[i].hecha = b.dataset.shecha === '1'; } });
+        const t = document.createElement('div'); t.innerHTML = solicitudesHtml(sols, [...list, ...seriesL]); solBox.innerHTML = t.firstElementChild.innerHTML; // sin recargar el panel: no se pierde lo que estés escribiendo
+      } catch (err) { b.disabled = false; toast('No se pudo guardar: ' + (err.code || err.message)); }
+    });
 
     const f = document.getElementById('pf');
     const NOMBRES = { youtube: 'YouTube', vimeo: 'Vimeo', archive: 'Internet Archive', file: 'archivo de video', hls: 'streaming HLS' };
@@ -1896,6 +1948,12 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       txt.split(/\n/).map(l => l.trim()).filter(Boolean).forEach((line, i) => {
         const c = line.split('|').map(x => x.trim());
         const m = (c[0] || '').match(/^(?:s|t)?\s*(\d{1,2})\s*[xe]\s*(\d{1,3})$/i);
+        if (m && c.length === 2) { // sin idioma ni enlace: episodio anunciado, aún en espera
+          const T = Number(m[1]), E = Number(m[2]);
+          if (!temps.has(T)) temps.set(T, new Map());
+          if (!temps.get(T).has(E)) temps.get(T).set(E, { n: E, titulo: c[1], servidores: [], espera: true });
+          return;
+        }
         if (!m || c.length < 4) return errs.push(`Línea ${i + 1}: usa “1x01 | Título | idioma | enlace”.`);
         const lang = LANG[norm(c[2])];
         if (lang === undefined) return errs.push(`Línea ${i + 1}: idioma no válido (usa lat, es, en, ensub, fr, it, de, pl, pt, ja, zh, th, ko o déjalo vacío).`);
@@ -1905,6 +1963,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         const eps = temps.get(T);
         if (!eps.has(E)) eps.set(E, { n: E, titulo: c[1], servidores: [] });
         const ep = eps.get(E);
+        if (ep.espera) { delete ep.espera; ep.titulo = c[1]; } // ya llegó el enlace
         if (c[1] && !ep.titulo) ep.titulo = c[1];
         // Opcional: 6.ª columna = sinopsis del episodio, 7.ª = imagen (https) del episodio
         if (c[5] && !ep.sinopsis) ep.sinopsis = c[5].slice(0, 400);
@@ -1969,7 +2028,8 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
               });
             });
           }
-          if (!temporadas.length) return toast('Agrega al menos un episodio.');
+          const conVideo = temporadas.flatMap(t => t.episodios).find(e => e.servidores.length);
+          if (!conVideo) return toast('Agrega al menos un episodio con enlace.');
           const intro = g('intro') ? parseIntro(g('intro')) : null;
           if (g('intro') && !intro) return toast('El intro va como inicio-fin, p. ej. 0:35-1:30.');
           const finD = g('finaldesde') ? parseT(g('finaldesde')) : NaN;
@@ -1990,7 +2050,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
             if (t) { sf.elements.poster.value = t.poster || ''; sf.elements.fondo.value = t.fondo || ''; toast(`Portada oficial tomada de TMDB: “${t.nombre}”. Si no es la serie correcta, cámbiala editando.`); }
           }
           const id = curSerie ? curSerie.id : 's' + Date.now().toString(36);
-          const d = { tipo: 'serie', titulo: g('titulo'), anio: g('anio'), calificacion: cal ? Number(Number(cal).toFixed(1)) : '', generos: g('generos'), sinopsis: g('sinopsis'), poster: g('poster'), fondo: g('fondo'), trailer: g('trailer'), licencia: g('licencia'), creditos: g('creditos'), ...(intro ? { intro } : {}), ...(finD > 0 ? { finalDesde: finD } : {}), temporadas, calidad: 'HD', calidades: ['HD'], url: temporadas[0].episodios[0].servidores[0].u, creado: curSerie ? (curSerie.creado || Date.now()) : Date.now(), publicarEn: 0, actualizado: Date.now(), por: curSerie?.por || user.email };
+          const d = { tipo: 'serie', titulo: g('titulo'), anio: g('anio'), calificacion: cal ? Number(Number(cal).toFixed(1)) : '', generos: g('generos'), sinopsis: g('sinopsis'), poster: g('poster'), fondo: g('fondo'), trailer: g('trailer'), licencia: g('licencia'), creditos: g('creditos'), ...(intro ? { intro } : {}), ...(finD > 0 ? { finalDesde: finD } : {}), temporadas, calidad: 'HD', calidades: ['HD'], url: conVideo.servidores[0].u, creado: curSerie ? (curSerie.creado || Date.now()) : Date.now(), publicarEn: 0, actualizado: Date.now(), por: curSerie?.por || user.email };
           await Cloud.savePelicula(id, d);
           bust(); editing = null; toast((curSerie ? 'Serie actualizada.' : 'Serie publicada.') + (nTit ? ` Completé el nombre de ${nTit} episodio(s) con TMDB.` : '')); adminPage();
         } catch (err) { toast('No se pudo guardar: ' + (err.code || err.message)); }

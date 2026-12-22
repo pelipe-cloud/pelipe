@@ -118,6 +118,15 @@ export const Cloud = {
     const s = await fb.getDocs(email ? fb.query(col, fb.where('por', '==', email)) : col);
     return s.docs.map(d => ({ id: d.id, ...d.data() }));
   },
+  // Solicitudes de películas/series: las crea cualquier visita (web o app); solo el administrador las lee.
+  // id = uid_clave: pedir dos veces lo mismo no crea dos registros
+  sendSolicitud(uid, d) { return fb.setDoc(fb.doc(db, 'solicitudes', uid + '_' + d.k), { ...d, uid, t: fb.serverTimestamp() }); },
+  async listSolicitudes() {
+    const s = await fb.getDocs(fb.query(fb.collection(db, 'solicitudes'), fb.orderBy('t', 'desc'), fb.limit(500)));
+    return s.docs.map(d => ({ id: d.id, ...d.data() }));
+  },
+  setSolicitudHecha(id, hecha) { return fb.updateDoc(fb.doc(db, 'solicitudes', id), { hecha: !!hecha }); },
+  deleteSolicitud(id) { return fb.deleteDoc(fb.doc(db, 'solicitudes', id)); },
   // Registro de errores de reproducción (la app escribe, solo el administrador lee)
   async listErrores() {
     const s = await fb.getDocs(fb.query(fb.collection(db, 'errores'), fb.orderBy('t', 'desc'), fb.limit(300)));
