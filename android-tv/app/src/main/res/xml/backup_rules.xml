@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 2.90: copia automática de Google: perfiles, lista, progreso y logros -->
-<full-backup-content>
-        <include domain="sharedpref" path="pelipe.xml" />
-        <include domain="sharedpref" path="pelipe_p1.xml" />
-        <include domain="sharedpref" path="pelipe_p2.xml" />
-        <include domain="sharedpref" path="pelipe_p3.xml" />
-        <include domain="sharedpref" path="pelipe_p4.xml" />
-</full-backup-content>
