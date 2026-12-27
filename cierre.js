@@ -38,8 +38,10 @@ export function cierre(v, o) {
   const pl = v.closest('.player');
   if (!pl) return;
   const esc = o.esc;
-  let box = null, cerrado = false, qs = null, jugada = false;
-  const inicio = () => { const d = v.duration, c = Number(o.desde); return c > 30 && c < d - 3 ? c : d > 3600 ? d - 180 : d * 0.95; };
+  let box = null, cerrado = false, qs = null, jugada = false, auto = 0, busco = false;
+  // Cuándo sale: donde se marcó en el panel; si no, donde se detectan los créditos; y si no se puede saber, en el último 5 % (entre 3 y 7 minutos)
+  const marca = () => { const c = Number(o.desde); return c > 30 && c < v.duration - 3 ? c : 0; };
+  const inicio = () => { const d = v.duration; return marca() || auto || (d > 3600 ? d - Math.max(180, Math.min(420, d * 0.05)) : d * 0.95); };
   const quitar = () => { if (box) { box.remove(); box = null; } };
   const caja = () => box.querySelector('.pf-t');
   const pintaRecs = () => o.recs.length ? `<div class="pf-r"><small>Porque viste ${esc(o.p.titulo)}</small><b>Te puede interesar…</b><div class="pf-c">${o.recs.slice(0, 4).map(r => `<a href="${esc(r.href)}" title="${esc(r.titulo)}">${r.poster ? `<img src="${esc(r.poster)}" alt="">` : '<i></i>'}<span>${esc(r.titulo)}</span></a>`).join('')}</div></div>` : '';
@@ -93,6 +95,7 @@ export function cierre(v, o) {
     if (!o.vivo()) return quitar();
     const d = v.duration;
     if (!isFinite(d) || d < 90) return;
+    if (!busco && !marca() && v.currentTime > d * 0.75 && window.__pelipeCreditos) { busco = true; window.__pelipeCreditos(v).then(x => { auto = x; if (x) rev(); }).catch(() => { }); }
     if (v.currentTime < inicio() - 1) { cerrado = false; quitar(); return; } // si vuelve atrás, se rearma
     if (!box && !cerrado) mostrar();
   };

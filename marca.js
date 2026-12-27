@@ -233,6 +233,35 @@
     return e;
   };
 
+  /* Dónde empiezan los créditos, sin marcarlos a mano: se miran las miniaturas del final y se busca el tramo seguido de cuadros casi negros (letras sobre fondo negro).
+     Devuelve los segundos, o 0 si no se puede saber (sin miniaturas, créditos con dibujos o de colores, película muy oscura). La app usa las mismas reglas. */
+  window.__pelipeCreditos = async v => {
+    const base = spriteBase(v), d = v.duration;
+    if (!base || !isFinite(d) || d < 600) return 0;
+    const N = Math.ceil(d / MT.step), lo = Math.floor(d * 0.82 / MT.step), cr = [], W = 96, H = 54;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    try {
+      for (let h = Math.floor(lo / MT.per); h <= Math.floor((N - 1) / MT.per); h++) {
+        const r = await fetch(base + h + '.jpg?cr=1'); // dirección aparte: la copia guardada por la vista previa no trae permiso para leer los píxeles
+        if (!r.ok) return 0;
+        const im = await createImageBitmap(await r.blob());
+        const cols = Math.max(1, Math.round(im.width / MT.w)), rows = Math.max(1, Math.round(im.height / MT.h)), w = im.width / cols, a = im.height / rows;
+        for (let i = Math.max(lo, h * MT.per); i < Math.min(N, (h + 1) * MT.per); i++) {
+          const k = i % MT.per; if (k >= cols * rows) break;
+          g.drawImage(im, (k % cols) * w, Math.floor(k / cols) * a, w, a, 0, 0, W, H);
+          const x = g.getImageData(0, 0, W, H).data; let n = 0;
+          for (let j = 0; j < x.length; j += 4) if (x[j] * 0.3 + x[j + 1] * 0.59 + x[j + 2] * 0.11 < 24) n++;
+          cr[i] = n / (W * H) >= 0.8;
+        }
+        if (im.close) im.close();
+      }
+    } catch (_) { return 0; }
+    let ini = -1, n = 0, hueco = 0;
+    for (let i = N - 1; i >= lo; i--) { if (cr[i]) { ini = i; n++; hueco = 0; } else if (++hueco > 3) break; }
+    return n >= 6 && ini > lo && n / (N - ini) >= 0.7 ? ini * MT.step + 5 : 0;
+  };
+
   function controles(p, v) {
     if (p.querySelector('.pbarc')) return;
     v.removeAttribute('controls'); v.controls = false;

@@ -8,6 +8,7 @@ let S = null; // sala actual
 export function iniciar(x) { ({ Cloud: C, esc, toast, modal, cerrarModal, nombreDe, epHref, sesion, avatarDe, animales } = x); }
 export const activa = () => !!S;
 export const codigo = () => S ? S.code : '';
+export const estado = () => S ? { code: S.code, peli: S.peli, creada: ms(S.st.creada) || Date.now() } : null;
 
 const ahora = () => Date.now() + (S ? S.off : 0);
 const ms = t => t && typeof t.toMillis === 'function' ? t.toMillis() : Number(t) || 0;
@@ -219,7 +220,7 @@ export function montar(ctx) {
   const pl = document.querySelector('.theater .player'), v = pl && pl.querySelector('video');
   if (!v) return;
   const ep = ctx.ep ? ctx.ep.t + 'x' + ctx.ep.e : '';
-  S.ctx = { v, ep };
+  S.ctx = { v, ep, iba: Number(ctx.iba) || 0 };
   const mio = v;
   const sigo = () => S && S.ctx && S.ctx.v === mio;
   const local = e => {
@@ -260,6 +261,11 @@ function puerta() { // los navegadores piden un toque antes de reproducir con so
     f.remove();
     const v = video(); if (!v) return;
     silenciar(2500); S.gesto = true;
+    // Si no hay nadie más, la sala «siguió corriendo» sola: se retoma donde esta persona iba (o donde quedó), no en la hora que marque el reloj
+    if (!S.gente.some(x => x.id !== S.uid && x.nombre)) {
+      const pos = v.currentTime > 3 ? v.currentTime : S.ctx.iba || Number(S.st.pos) || 0, st = { ep: S.ctx.ep, play: true, pos: Math.round(pos * 10) / 10, por: S.uid, nombre: S.nombre };
+      S.st = { ...S.st, ...st, t: ahora() }; C.salaEstado(S.code, st).catch(() => { });
+    }
     v.play().then(() => { if (S) aplicar(); }).catch(() => { if (S) aplicar(); });
   };
   pl.appendChild(f);

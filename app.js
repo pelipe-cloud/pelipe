@@ -130,8 +130,11 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     return k == null ? 0 : k;
   }
   const lgDe = id => { const m = idiomas()[id], pr = data.progreso.find(x => same(x.id, id)), l = m ? m.i : pr && pr.lg; return l ? { lg: l } : {}; };
+  // Visto en una sala («Ver juntos»): se anota el código para volver a ella desde «Continuar viendo» (etiqueta «EN SALA») mientras siga abierta
+  const salaDe = id => { const s = Sala.estado(); return s && same(s.peli, id) ? { sala: { c: s.code, t: s.creada } } : {}; };
+  const enSala = m => m && m.sala && /^\d{6}$/.test(m.sala.c) && Date.now() - (m.sala.t || 0) < 12 * 36e5 ? m.sala.c : '';
   function putProgress(p, t, d, ep) {
-    const m = { ...mini(p), ...lgDe(p.id), t: Math.floor(t), d: Math.floor(d), ts: Date.now() };
+    const m = { ...mini(p), ...lgDe(p.id), ...salaDe(p.id), t: Math.floor(t), d: Math.floor(d), ts: Date.now() };
     if (ep) m.ep = { t: Number(ep.t) || 1, e: Number(ep.e) || 1 };
     data.progreso = [m, ...data.progreso.filter(x => !same(x.id, p.id))].slice(0, 20);
   }
@@ -342,7 +345,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   const tmdbImg = (u, w) => /^https:\/\/image\.tmdb\.org\/t\/p\/w\d+\//.test(u || '') ? u.replace(/\/t\/p\/w\d+\//, `/t/p/w${w}/`) : u;
   const cardWide = p => {
     const img = httpsUrl(p.fondo) ? tmdbImg(p.fondo, SMALL ? 500 : 780) : (httpsUrl(p.poster) ? tmdbImg(p.poster, 500) : '');
-    return `<a class="cwc" href="${p.href ? esc(p.href) : '#/ver/' + encodeURIComponent(p.id)}"><div class="cwi">${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(p.titulo)}">` : ''}<i class="pl" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.2-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7z"/></svg></i>${p.pct ? `<div class="prog"><i style="width:${Math.max(4, Math.min(100, Math.round(p.pct)))}%"></i></div>` : ''}</div><b>${esc(p.titulo)}</b><span>${esc(p.lbl || '')}</span></a>`;
+    return `<a class="cwc" href="${p.href ? esc(p.href) : '#/ver/' + encodeURIComponent(p.id)}"><div class="cwi">${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(p.titulo)}">` : ''}<i class="pl" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.2-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7z"/></svg></i>${p.pct ? `<div class="prog"><i style="width:${Math.max(4, Math.min(100, Math.round(p.pct)))}%"></i></div>` : ''}${p.sala ? `<em class="cwsala">${ic('grupo')} EN SALA</em>` : ''}</div><b>${esc(p.titulo)}</b><span>${esc(p.lbl || '')}</span></a>`;
   };
   const cardLocal = p => `<a class="card" href="${p.href ? esc(p.href) : '#/ver/' + encodeURIComponent(p.id)}"><div class="poster">${httpsUrl(p.poster) ? `<img loading="lazy" src="${esc(tmdbImg(p.poster, SMALL ? 342 : 500))}" alt="${esc(p.titulo)}">` : ''}<i class="pl" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.2-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7z"/></svg></i>${gensOf(p)[0] ? `<div class="badge">${esc(cap(gensOf(p)[0]))}</div>` : ''}${isSerie(p) ? `<div class="qs"><span class="badge q${enEmision(p) ? ' emi' : ''}">${p.tag ? esc(p.tag) : enEmision(p) ? 'EN EMISIÓN' : 'SERIE'}</span>${p.tag ? '' : qBadges(p) || '<span class="badge q">HD</span>'}</div>` : qualsOf(p).length ? `<div class="qs">${qBadges(p)}</div>` : ''}${p.pct ? `<div class="prog"><i style="width:${Math.max(4, Math.min(100, Math.round(p.pct)))}%"></i></div>` : ''}${p.rank ? `<div class="rank">${p.rank}</div>` : ''}</div><b>${esc(p.titulo)}</b><span>${esc(p.anio || '')}${p.votos ? ` · ${ic('corazonL')} ${p.votos}` : ''}</span></a>`;
   const rowLocal = (title, items, link, txt) => items.length ? `<section class="row"><div class="row-h"><h2>${esc(title)}</h2>${link ? `<a href="${link}">${txt || 'Ver todo'} →</a>` : ''}</div><div class="scroller">${items.map(cardLocal).join('')}</div></section>` : '';
@@ -488,40 +491,59 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     let lastFlush = 0;
     // Al terminar: película → se quita; episodio → "Continuar viendo" pasa al siguiente (si hay)
     const finish = () => {
-      if (ep && next) data.progreso = [{ ...mini(p), ...lgDe(p.id), t: 0, d: 1, sig: 1, ep: { t: next.t, e: next.e }, ts: Date.now() }, ...data.progreso.filter(x => !same(x.id, p.id))].slice(0, 20);
+      if (ep && next) data.progreso = [{ ...mini(p), ...lgDe(p.id), ...salaDe(p.id), t: 0, d: 1, sig: 1, ep: { t: next.t, e: next.e }, ts: Date.now() }, ...data.progreso.filter(x => !same(x.id, p.id))].slice(0, 20);
       else { dropProgress(p.id); lsSet('pelipe:terminadas', JSON.stringify([{ id: p.id, ts: Date.now() }, ...terminadas().filter(x => !same(x.id, p.id))].slice(0, 60))); } // para «Porque viste…»
     };
     const mem = () => {
+      if (!v.isConnected) return false; // al salir de la ficha ya se guardó (`leave`); el video retirado aún avisa «pausa» y borraba la marca de la sala
       const d = v.duration, t = v.currentTime;
-      if (!isFinite(d) || d < 120 || t < 15) return false;
+      if (!isFinite(d) || d < 120 || t < (salaDe(p.id).sala ? 3 : 15)) return false; // en una sala se guarda casi desde el principio
       if (d - t < 45) finish(); else putProgress(p, t, d, ep);
       return true;
     };
-    const flush = () => { if (mem()) persist(true); lastFlush = Date.now(); };
+    const flush = () => {
+      if (!mem()) return;
+      persist(true); lastFlush = Date.now();
+      try { if (window.PelipeSala) window.PelipeSala.progreso(String(p.id), Math.floor(v.currentTime), Math.floor(v.duration), ep ? Number(ep.t) : 0, ep ? Number(ep.e) : 0); } catch { } // sala abierta dentro de la app: pasa a su «Continuar viendo»
+    };
     v.addEventListener('timeupdate', () => { if (!v.paused && Date.now() - lastFlush > 20000) flush(); });
     v.addEventListener('pause', flush);
     v.addEventListener('ended', () => { finish(); persist(true); });
     leave = flush;
   }
 
-  // Si el video se queda cargando en un punto (12 s sin avanzar) o se corta la conexión, se vuelve a cargar solo en el mismo minuto
+  // Video trabado: se congela el último cuadro, se vuelve a cargar por detrás y sigue en el mismo segundo, sin avisos.
+  // A los 6 s si ya había video descargado (se colgó el navegador), a los 10 s si no llega nada y a los 40 s si va lento pero sigue bajando.
   function noTrabarse(v, vivo) {
-    let pos = -1, desde = 0, veces = 0, ok = 0;
+    let pos = -1, desde = 0, veces = 0, ok = 0, fin = 0, finT = 0;
+    const congelar = () => {
+      if (!v.videoWidth || !v.parentElement || v.parentElement.querySelector('.pfrio')) return;
+      const c = document.createElement('canvas'), k = Math.min(1, 1280 / v.videoWidth);
+      c.className = 'pfrio'; c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+      try { c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); } catch { return; }
+      v.after(c);
+      const quitar = () => { c.remove(); v.removeEventListener('playing', quitar); };
+      v.addEventListener('playing', quitar); setTimeout(quitar, 15000);
+    };
     const recargar = () => {
-      if (veces >= 4 || !vivo() || !v.isConnected) return;
-      veces++; desde = Date.now();
+      if (veces >= 5 || !vivo() || !v.isConnected) return;
       const t = v.currentTime || pos || 0, s = v.currentSrc || v.src;
       if (!s || s.startsWith('blob:')) return;
+      veces++; desde = Date.now(); fin = 0;
       v._recarga = true;
+      congelar();
       v.src = s; v.load();
       v.addEventListener('loadedmetadata', () => { try { if (t > 1) v.currentTime = t; } catch { } v.play().catch(() => { }); setTimeout(() => { v._recarga = false; }, 1500); }, { once: true });
       setTimeout(() => { v._recarga = false; }, 15000);
     };
+    const hasta = t => { try { for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= t + 0.5 && v.buffered.end(i) >= t) return v.buffered.end(i); } catch { } return t; };
     const it = setInterval(() => {
       if (!vivo() || !v.isConnected) { clearInterval(it); return; }
-      const t = v.currentTime, atras = document.hidden || v.paused || v.ended || v.seeking && v.readyState > 1;
-      if (t !== pos || atras) { if (t !== pos && !v.paused && ++ok > 60) { veces = 0; ok = 0; } pos = t; desde = Date.now(); return; }
-      if (v.readyState < 3 && Date.now() - desde > 12000 + veces * 6000) recargar();
+      const t = v.currentTime, a = Date.now(), atras = document.hidden || v.paused || v.ended || v.seeking && v.readyState > 1, h = hasta(t);
+      if (h !== fin) { fin = h; finT = a; }
+      if (t !== pos || atras) { if (t !== pos && !v.paused && ++ok > 60) { veces = 0; ok = 0; } pos = t; desde = a; return; }
+      const dt = a - desde, baja = a - finT < 5000, hay = h - t;
+      if (((hay > 8 || (hay > 4 && !baja)) && dt > 6000) || dt > (baja ? 40000 : 10000) + veces * 4000) recargar();
     }, 1000);
     v.addEventListener('error', () => { if (v.error && v.error.code === 2) setTimeout(recargar, 2500); }); // 2 = se cortó la conexión
   }
@@ -1081,7 +1103,8 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const cont = data.progreso.filter(m => !m.del).map(m => {
       const s = m.ep ? serAll.find(y => same(y.id, m.id)) : null, x = s || byId(m.id);
       if (!x || !m.d) return null;
-      return s ? { ...s, pct: m.sig ? 0 : m.t / m.d * 100, href: `#/ver/${encodeURIComponent(s.id)}?t=${m.ep.t}&e=${m.ep.e}`, tag: `T${m.ep.t} · E${m.ep.e}${m.sig ? ' · siguiente' : ''}`, lbl: m.sig ? `Siguiente · T${m.ep.t} · E${m.ep.e}` : `T${m.ep.t} · E${m.ep.e} · ${fmtT(m.t)}` } : { ...x, pct: m.t / m.d * 100, lbl: `Minuto ${fmtT(m.t)}` };
+      const sc = enSala(m), en = sc ? { sala: 1, href: '#/sala/' + sc } : {};
+      return s ? { ...s, pct: m.sig ? 0 : m.t / m.d * 100, href: `#/ver/${encodeURIComponent(s.id)}?t=${m.ep.t}&e=${m.ep.e}`, tag: `T${m.ep.t} · E${m.ep.e}${m.sig ? ' · siguiente' : ''}`, lbl: m.sig ? `Siguiente · T${m.ep.t} · E${m.ep.e}` : `T${m.ep.t} · E${m.ep.e} · ${fmtT(m.t)}`, ...en } : { ...x, pct: m.t / m.d * 100, lbl: `Minuto ${fmtT(m.t)}`, ...en };
     }).filter(Boolean);
     const shuffle = a => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
     // LCP: el banner ya pintado por el HTML (#pre-slider) se conserva y se reutiliza en el carrusel real; si se creara un elemento nuevo con la misma imagen,
@@ -1680,7 +1703,8 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         if (!v) return;
         const g = v._gen;
         if (live && !nx) cierre(v, { p: { ...pf, titulo: p.titulo }, recs: recsU, cat: cat0, trivia: !serie && !kidsOn(), desde: mkFin, vivo: () => v._gen === g && v.isConnected, esc, alGanar: () => Lg.trivia(p.id) });
-        if (live) Sala.montar({ p, ep: serie && ep ? { t: season.n, e: ep.n } : null });
+        const pr = progOf(p.id), iba = pr && (!ep || (pr.ep && pr.ep.t === season.n && pr.ep.e === ep.n)) && !pr.sig ? pr.t : 0; // por dónde iba esta persona
+        if (live) Sala.montar({ p, iba, ep: serie && ep ? { t: season.n, e: ep.n } : null });
       };
       if (first) reusarVideo(app);
       if (first) wireVideo(app, { ...p, url: first }, { track: live && (!serie || !!ep), ep: serie && ep ? { t: season.n, e: ep.n } : null, next: serie && at >= 0 ? flat[at + 1] : null, ...nxOpts });
@@ -2053,6 +2077,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
           <label>Duración (min)<input name="duracion" inputmode="numeric" maxlength="4" value="${v('duracion')}"></label>
           <label>Calificación (0–10)<input name="calificacion" inputmode="decimal" maxlength="4" value="${v('calificacion')}"></label>
         </div>
+        <label>Créditos desde <small class="muted">p. ej. 1:36:20 (opcional): ahí salen las sugerencias y la trivia. Vacío = se detecta solo</small><input name="finaldesde" maxlength="10" placeholder="1:36:20" value="${esc(okFin(cur?.finalDesde) ? fmtT(okFin(cur.finalDesde)) : '')}"></label>
         <label>Género(s) <small class="muted">separados por coma; solo el primero cuenta: es la categoría única de la película</small><input name="generos" maxlength="120" value="${v('generos')}"></label>
         <label>Sinopsis<textarea name="sinopsis" rows="4" maxlength="1500">${v('sinopsis')}</textarea></label>
         <fieldset class="srvs"><legend>Servidores de video *</legend>
@@ -2194,7 +2219,9 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         if (t && (t.poster || t.fondo)) { f.elements.poster.value = t.poster || ''; f.elements.fondo.value = t.fondo || ''; }
       }
       const id = editing || 'p' + Date.now().toString(36);
-      const d = { subtitulos: cur?.subtitulos || [], versiones: cur?.versiones || [], audioNombre: cur?.audioNombre || '', calificacion: cal ? Number(Number(cal).toFixed(1)) : '', titulo: g('titulo'), anio: g('anio'), duracion: g('duracion'), generos: g('generos'), calidad: calidades[0] || '', calidades, servidores: rows, sinopsis: g('sinopsis'), poster: g('poster'), fondo: g('fondo'), trailer: g('trailer'), url: mainUrl, licencia: g('licencia'), creditos: g('creditos'), creado: modo === 'programar' ? when : (cur && (bor || (curPub && !(curPub.publicarEn > Date.now())))) ? (cur.creado || Date.now()) : Date.now(), publicarEn: when, actualizado: Date.now(), por: cur?.por || user.email };
+      const finP = g('finaldesde') ? parseT(g('finaldesde')) : 0;
+      if (g('finaldesde') && !(finP > 0)) return toast('«Créditos desde» va como horas:minutos:segundos, p. ej. 1:36:20.');
+      const d = { ...(finP > 0 ? { finalDesde: finP } : {}), subtitulos: cur?.subtitulos || [], versiones: cur?.versiones || [], audioNombre: cur?.audioNombre || '', calificacion: cal ? Number(Number(cal).toFixed(1)) : '', titulo: g('titulo'), anio: g('anio'), duracion: g('duracion'), generos: g('generos'), calidad: calidades[0] || '', calidades, servidores: rows, sinopsis: g('sinopsis'), poster: g('poster'), fondo: g('fondo'), trailer: g('trailer'), url: mainUrl, licencia: g('licencia'), creditos: g('creditos'), creado: modo === 'programar' ? when : (cur && (bor || (curPub && !(curPub.publicarEn > Date.now())))) ? (cur.creado || Date.now()) : Date.now(), publicarEn: when, actualizado: Date.now(), por: cur?.por || user.email };
       try {
         if (bor) { await Cloud.saveBorrador(id, d); if (curPub) await Cloud.deletePelicula(id); }
         else { await Cloud.savePelicula(id, d); if (curDraft) await Cloud.deleteBorrador(id); }
@@ -2669,15 +2696,26 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     [/^#\/ninos/, ninosPage],
     [/^#\/logros/, () => { document.title = 'Logros — Pelipe.online'; Lg.render(app, { nombre: user ? (user.displayName || user.email || '').split(/[\s@]/)[0] : '', logged: !!user }); }],
     [/^#\/resumen/, resumenPage],
-    [/^#\/sala\/(\d+)/, async m => { loading(); await Cloud.ready; if (!await Sala.entrar(m[1])) location.replace('#/'); }],
+    [/^#\/sala\/(\d+)/, async m => { loading(); await Cloud.ready; 
+      if (await Sala.entrar(m[1])) return;
+      const x = data.progreso.find(y => !y.del && y.sala && y.sala.c === m[1]); // venía de «Continuar viendo» y la sala ya se cerró: sigue viéndola por su cuenta
+      if (x) { delete x.sala; persist(true); }
+      location.replace(x ? '#/ver/' + encodeURIComponent(x.id) + (x.ep ? `?t=${x.ep.t}&e=${x.ep.e}` : '') : '#/'); }],
     [/^#\/vincular/, vincularPage],
     [/^#\/admin/, adminPage],
   ];
-  window.addEventListener('pagehide', () => { if (leave) leave(); });
+  // Al cerrar la pestaña o cambiar de app no da tiempo de guardar en la nube: queda anotado aquí y se sube la próxima vez
+  const alIrse = () => {
+    if (!leave) return;
+    try { leave(); } catch { }
+    if (user && data.progreso[0]) lsSet('pelipe:pend', JSON.stringify({ u: user.uid, m: data.progreso[0] }));
+  };
+  window.addEventListener('pagehide', alIrse);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) alIrse(); });
   function route() {
+    if (leave) { try { leave(); } catch { } leave = null; } // guarda el progreso de la película que se deja (antes de salir de la sala, para que quede anotada)
     if (Sala.activa() && !/^#\/(ver|sala)\//.test(location.hash)) Sala.salir();
     pintaCampana();
-    if (leave) { try { leave(); } catch { } leave = null; } // guarda el progreso de la película que se deja
     if (pager) { pager.disconnect(); pager = null; }
     closeModal();
     document.title = 'Pelipe.online — Películas y series libres para ver en español';
@@ -2881,6 +2919,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         try {
           const doc = await Cloud.load(u.uid);
           data = normalize(doc);
+          try { const q = JSON.parse(lsGet('pelipe:pend')); if (q && q.u === u.uid && q.m) { data = merge(data, normalize({ progreso: [q.m] })); localStorage.removeItem('pelipe:pend'); setTimeout(() => persist(true), 0); } } catch { }
           Lg.mergeCloud(doc && doc.logros); Lg.mergePerfil(doc); Pd.mergeCloud(doc && doc.pedidos);
         } catch (err) {
           cloudReady = false;

@@ -1298,3 +1298,8 @@ html.pfs-on .player .prow .pfs svg,html.pfs-on .player .prow .ppip svg,html.pfs-
 .sala-m p{margin:0;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.045)}
 .sala-m p:last-child{border-bottom:0}
 @media (max-width:720px){html:not(.pfs-on) .psala-in .sala-id input{height:42px}html:not(.pfs-on) .psala-in .sala-av{width:32px;height:32px}}
+/* Continuar viendo: etiqueta de lo que se estaba viendo en una sala */
+.cwsala{position:absolute;top:8px;left:8px;z-index:3;display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:6px;background:var(--sec);color:#06201d;font-size:.72rem;font-weight:700;font-style:normal;letter-spacing:.3px}
+.cwsala .i{width:13px;height:13px;stroke-width:2.4}
+/* último cuadro congelado mientras el video se recupera solo */
+.player .pfrio{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1;pointer-events:none}
