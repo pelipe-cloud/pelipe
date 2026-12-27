@@ -348,7 +348,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     return `<a class="cwc" href="${p.href ? esc(p.href) : '#/ver/' + encodeURIComponent(p.id)}"><div class="cwi">${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(p.titulo)}">` : ''}<i class="pl" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.2-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7z"/></svg></i>${p.pct ? `<div class="prog"><i style="width:${Math.max(4, Math.min(100, Math.round(p.pct)))}%"></i></div>` : ''}${p.sala ? `<em class="cwsala">${ic('grupo')} EN SALA</em>` : ''}</div><b>${esc(p.titulo)}</b><span>${esc(p.lbl || '')}</span></a>`;
   };
   const cardLocal = p => `<a class="card" href="${p.href ? esc(p.href) : '#/ver/' + encodeURIComponent(p.id)}"><div class="poster">${httpsUrl(p.poster) ? `<img loading="lazy" src="${esc(tmdbImg(p.poster, SMALL ? 342 : 500))}" alt="${esc(p.titulo)}">` : ''}<i class="pl" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.2-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7z"/></svg></i>${gensOf(p)[0] ? `<div class="badge">${esc(cap(gensOf(p)[0]))}</div>` : ''}${isSerie(p) ? `<div class="qs"><span class="badge q${enEmision(p) ? ' emi' : ''}">${p.tag ? esc(p.tag) : enEmision(p) ? 'EN EMISIÓN' : 'SERIE'}</span>${p.tag ? '' : qBadges(p) || '<span class="badge q">HD</span>'}</div>` : qualsOf(p).length ? `<div class="qs">${qBadges(p)}</div>` : ''}${p.pct ? `<div class="prog"><i style="width:${Math.max(4, Math.min(100, Math.round(p.pct)))}%"></i></div>` : ''}${p.rank ? `<div class="rank">${p.rank}</div>` : ''}</div><b>${esc(p.titulo)}</b><span>${esc(p.anio || '')}${p.votos ? ` · ${ic('corazonL')} ${p.votos}` : ''}</span></a>`;
-  const rowLocal = (title, items, link, txt) => items.length ? `<section class="row"><div class="row-h"><h2>${esc(title)}</h2>${link ? `<a href="${link}">${txt || 'Ver todo'} →</a>` : ''}</div><div class="scroller">${items.map(cardLocal).join('')}</div></section>` : '';
+  const rowLocal = (title, items, link, txt, fin) => items.length ? `<section class="row"><div class="row-h"><h2>${esc(title)}</h2>${link ? `<a href="${link}">${txt || 'Ver todo'} →</a>` : ''}</div><div class="scroller">${items.map(cardLocal).join('')}${fin || ''}</div></section>` : ''; // fin: botón al final de la tira
   // Botón «Avísame». x: { serie: id, n: episodios que ya hay } o { id: TMDB, titulo, anio, tipo }
   const avisTxt = on => ic('campana') + (on ? ' Te avisaremos' : ' Avísame');
   const avisPinta = b => { const on = Pd.sigue(b.dataset.serie ? 'ep:' + b.dataset.serie : 'tmdb:' + b.dataset.id); b.innerHTML = avisTxt(on); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
@@ -570,9 +570,13 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   }
 
   // Conecta el <video>: HLS, retomar donde se quedó, subtítulos (.srt/.vtt), audio y progreso.
+  // Chrome/Edge/Opera ponen un icono gris de «transmitir» encima del video al detectar una TV. Se apaga; «Ver en la TV» lo enciende solo mientras se usa.
+  // En Safari no se toca: ahí apagaría AirPlay.
+  const sinIconoTV = (v, no = true) => { if ('disableRemotePlayback' in v && !('webkitShowPlaybackTargetPicker' in v)) v.disableRemotePlayback = no; };
   async function wireVideo(root, p, opts = {}) {
     const v = root.querySelector('video');
     if (!v) return;
+    if (!v.remote || v.remote.state === 'disconnected') sinIconoTV(v);
     const gen = v._gen = (v._gen || 0) + 1, vivo = () => v._gen === gen; // el mismo <video> puede servir para varios episodios
     const st = { hls: null };
     v._st = st; // para poder detener HLS al cambiar de servidor
@@ -608,8 +612,14 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       bar.innerHTML = parts.join('');
       const bc = bar.querySelector('#btncast');
       if (bc) bc.onclick = () => {
-        const t = v.remote.prompt();
-        Promise.resolve(t).catch(e => { if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') toast('No se encontró ninguna TV o dispositivo cercano.'); });
+        sinIconoTV(v, false);
+        if (!v._tv) { v._tv = true; v.remote.addEventListener('disconnect', () => sinIconoTV(v)); }
+        const pedir = otra => Promise.resolve().then(() => v.remote.prompt()).catch(e => {
+          if (!otra && e && !['NotAllowedError', 'AbortError'].includes(e.name)) return new Promise(r => setTimeout(r, 900)).then(() => pedir(true)); // recién encendido: aún está buscando dispositivos
+          if (v.remote.state === 'disconnected') sinIconoTV(v);
+          if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') toast('No se encontró ninguna TV o dispositivo cercano.');
+        });
+        pedir();
       };
       const ss = bar.querySelector('#selsub'), sa = bar.querySelector('#selaud');
       if (ss) { ss.value = String(ui.sub); ss.onchange = () => setSub(Number(ss.value)); }
@@ -1134,7 +1144,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         ${resumenBanner()}
         ${rowCont('Continuar viendo', cont)}
         ${rowLocal('Subidas recientes', recientes)}
-        ${rowLocal('Series en emisión', emision, '#/proximas?tipo=calendario', 'Ver calendario')}
+        ${rowLocal('Series en emisión', emision, '', '', `<a class="tira-fin" href="#/proximas?tipo=calendario&ver=pelipe">${ic('calendario')} Ver calendario</a>`)}
         ${TEMPORADA ? rowLocal(TEMPORADA.titulo, temporada) : ''}
         <div id="rk1"></div>
         <div id="rk2"></div>
@@ -2741,6 +2751,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       const id = cx && cx.getAttribute('data-cx');
       if (!id || sin.has(id) || !box.isConnected) return;
       const v = document.createElement('video');
+      sinIconoTV(v);
       v.className = 'cwv'; v.muted = true; v.defaultMuted = true; v.playsInline = true; v.loop = false; v.preload = 'auto'; v.setAttribute('aria-hidden', 'true');
       v.src = 'https://media.pelipe.online/teasers/' + encodeURIComponent(id) + '.mp4?d=' + Math.floor(Date.now() / 86400000);
       vid = v;

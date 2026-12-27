@@ -1303,3 +1303,9 @@ html.pfs-on .player .prow .pfs svg,html.pfs-on .player .prow .ppip svg,html.pfs-
 .cwsala .i{width:13px;height:13px;stroke-width:2.4}
 /* último cuadro congelado mientras el video se recupera solo */
 .player .pfrio{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1;pointer-events:none}
+/* icono de transmitir que el navegador pone por su cuenta sobre el video */
+video::-internal-media-controls-overlay-cast-button{display:none}
+/* botón al final de una tira («Ver calendario»), centrado a la altura de las portadas */
+.tira-fin{flex:none;align-self:flex-start;display:inline-flex;align-items:center;gap:7px;margin:calc(112px - 18px) 14px 0 10px;padding:0 16px;height:36px;border-radius:999px;background:var(--sec);color:#06201d;font-size:.86rem;font-weight:700;white-space:nowrap;scroll-snap-align:end}
+.tira-fin:hover,.tira-fin:focus-visible{filter:brightness(1.1);outline:0}
+@media (max-width:720px){.tira-fin{margin-top:calc(90px - 18px)}}
