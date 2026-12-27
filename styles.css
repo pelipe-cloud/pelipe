@@ -1274,3 +1274,6 @@ html.pfs-on .player .prow .pfs svg,html.pfs-on .player .prow .ppip svg,html.pfs-
 .psala-in .sala-id input{width:min(210px,54vw)}
 .psala{grid-template-columns:minmax(0,1fr)}
 .psala .sala-r{gap:6px}.psala .sala-r button{min-width:0}
+/* serie al aire: etiqueta turquesa «EN EMISIÓN» en lugar de «SERIE» (en PC no cabe junto al género, que se oculta en esas tarjetas) */
+.card .badge.q.emi{background:var(--sec);color:#06201d}
+@media (min-width:641px){.card:has(.emi) .poster>.badge{display:none}}
