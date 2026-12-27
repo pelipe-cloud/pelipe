@@ -1284,3 +1284,17 @@ html.pfs-on .player .prow .pfs svg,html.pfs-on .player .prow .ppip svg,html.pfs-
 .sala-ok .sala-u{flex-wrap:wrap;justify-content:center}
 .sala-c{background:none;border:0;padding:4px 2px;font:inherit;color:var(--mute);cursor:pointer}
 .sala-c:hover{color:var(--sec)}
+/* Entrar a la sala: campo y botón del mismo ancho, con el animalito dentro del campo (todo queda centrado) */
+.psala-in{justify-items:stretch;justify-content:center;grid-template-columns:min(270px,78vw)}
+.psala-in label,.psala-in span{text-align:center}
+.psala-in .sala-id{position:relative;display:block}
+.psala-in .sala-id input{width:100%;height:46px;padding:0 50px;box-sizing:border-box}
+.psala-in .sala-av{position:absolute;left:5px;top:5px;width:36px;height:36px;font-size:1.2rem;z-index:1}
+.psala-in button[type=submit] b{display:block;padding-left:0;padding-right:0}
+/* Panel de la sala: divisiones tenues entre la gente, las reacciones y el chat, y entre cada mensaje */
+.sala-g{padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,.06)}
+.sala>.sala-r{padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.06)}
+.sala-m{margin:4px 0 10px}
+.sala-m p{margin:0;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.045)}
+.sala-m p:last-child{border-bottom:0}
+@media (max-width:720px){html:not(.pfs-on) .psala-in .sala-id input{height:42px}html:not(.pfs-on) .psala-in .sala-av{width:32px;height:32px}}
