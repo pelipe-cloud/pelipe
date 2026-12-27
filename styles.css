@@ -1277,3 +1277,10 @@ html.pfs-on .player .prow .pfs svg,html.pfs-on .player .prow .ppip svg,html.pfs-
 /* serie al aire: etiqueta turquesa «EN EMISIÓN» en lugar de «SERIE» (en PC no cabe junto al género, que se oculta en esas tarjetas) */
 .card .badge.q.emi{background:var(--sec);color:#06201d}
 @media (min-width:641px){.card:has(.emi) .poster>.badge{display:none}}
+/* Ver juntos: código para copiar */
+.sala-ok{text-align:center}
+.sala-cod{display:block;width:100%;margin:16px 0;padding:14px 10px;border-radius:14px;border:1px dashed var(--sec);background:var(--sec-bg);color:var(--tx);font:inherit;font-size:2.3rem;font-weight:800;letter-spacing:.12em;line-height:1.1;cursor:pointer;user-select:all;-webkit-user-select:all}
+.sala-cod:hover{border-style:solid}
+.sala-ok .sala-u{flex-wrap:wrap;justify-content:center}
+.sala-c{background:none;border:0;padding:4px 2px;font:inherit;color:var(--mute);cursor:pointer}
+.sala-c:hover{color:var(--sec)}

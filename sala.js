@@ -113,12 +113,32 @@ async function crear(p, ep, nombre) {
   await conectar(code, uid, nombre, { ...st, t: Date.now() }, true);
 }
 
+async function copiar(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch { }
+  const i = document.createElement('textarea'); i.value = t; i.readOnly = true; i.style.cssText = 'position:fixed;top:0;opacity:0'; // navegadores sin permiso de portapapeles y la app
+  document.body.appendChild(i); i.select(); i.setSelectionRange(0, t.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch { }
+  i.remove(); return ok;
+}
+const copiarCodigo = async () => { if (S) toast(await copiar(S.code) ? 'Código copiado: ' + S.code : 'Tu código es ' + S.code); };
+/** Recién creada la sala: el código en grande, listo para copiar o compartir. */
+function salaLista() {
+  modal(`<div class="panel sala-d sala-ok"><h2>Sala creada</h2><p class="muted">Pásales este código a tus amigos. Lo escriben en «Ver juntos», o entran directo con el enlace.</p>
+    <button type="button" class="sala-cod" data-cod title="Copiar código">${esc(S.code.slice(0, 3))} ${esc(S.code.slice(3))}</button>
+    <div class="sala-u"><button type="button" class="btn" data-cod>${ic('copiar')} <span>Copiar código</span></button><button type="button" class="btn ghost" data-env>${ic('compartir')} Enviar enlace</button></div></div>`);
+  const x = document.querySelector('.sala-ok'), t = x.querySelector('.btn span');
+  x.onclick = async e => {
+    if (e.target.closest('[data-cod]')) { await copiarCodigo(); t.textContent = '¡Copiado!'; setTimeout(() => { t.textContent = 'Copiar código'; }, 2000); }
+    else if (e.target.closest('[data-env]')) invitar();
+  };
+}
+
 export async function invitar() {
   if (!S) return;
   const u = enlace(S.code), txt = `Veamos «${S.st.titulo || 'una película'}» juntos en Pelipe. Código ${S.code}`;
   if (navigator.share) { try { await navigator.share({ title: 'Ver juntos en Pelipe', text: txt, url: u }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   if (/; wv\)|PelipeApp/.test(navigator.userAgent)) { location.href = 'https://wa.me/?text=' + encodeURIComponent(txt + ' ' + u); return; }
-  try { await navigator.clipboard.writeText(txt + ' ' + u); toast('Enlace copiado. Pégalo en WhatsApp.'); } catch { modal(`<div class="panel"><h2>Invitar</h2><p style="margin-top:8px">Comparte este enlace:</p><input readonly value="${esc(u)}" onfocus="this.select()"></div>`); }
+  if (await copiar(txt + ' ' + u)) toast('Enlace copiado. Pégalo en WhatsApp.'); else { modal(`<div class="panel"><h2>Invitar</h2><p style="margin-top:8px">Comparte este enlace:</p><input readonly value="${esc(u)}" onfocus="this.select()"></div>`); }
 }
 
 /** Botón «Ver juntos» de la ficha. */
@@ -134,7 +154,7 @@ export function dialogo(p, ep) {
   $('sl-c').onclick = async e => {
     const n = nom(), b = e.currentTarget; if (!n) return;
     b.disabled = true; b.textContent = 'Creando…';
-    try { await crear(p, ep, n); cerrarModal(); if (S && ultimo) montar(ultimo); toast('Sala creada. Toca «Invitar».'); }
+    try { await crear(p, ep, n); cerrarModal(); if (S && ultimo) montar(ultimo); if (S) salaLista(); }
     catch (er) { b.disabled = false; b.textContent = 'Crear sala'; toast(er && er.code === 'permission-denied' ? 'Falta publicar las reglas de las salas en Firebase.' : 'No se pudo crear la sala.'); }
   };
   $('sl-e').onclick = async e => { const n = nom(), b = e.currentTarget; if (!n) return; b.disabled = true; if (await entrar($('sl-k').value, n)) cerrarModal(); b.disabled = false; };
@@ -260,6 +280,7 @@ function cablear(x) {
   x.addEventListener('click', e => {
     const r = e.target.closest('[data-re]'); if (r && S) { manda({ r: r.dataset.re, txt: '' }); return; }
     if (e.target.closest('[data-inv]')) invitar();
+    if (e.target.closest('[data-cod]')) copiarCodigo();
     if (e.target.closest('[data-sal]')) salir();
     if (e.target.closest('[data-nom]') && S && !S.pide) cambiarNombre();
   });
@@ -275,7 +296,7 @@ function panel(pl) {
   document.querySelectorAll('.sala,.psala,.psala-b,.psala-v').forEach(x => x.remove());
   const d = document.createElement('section');
   d.className = 'sala';
-  d.innerHTML = `<div class="sala-h"><b>${ic('grupo')} Viendo juntos</b><span class="muted">Código ${esc(S.code)}</span><span class="sala-b"><button class="btn sm" type="button" data-inv>Invitar</button><button class="btn ghost sm" type="button" data-sal>Salir</button></span></div>
+  d.innerHTML = `<div class="sala-h"><b>${ic('grupo')} Viendo juntos</b><button type="button" class="sala-c muted" data-cod title="Copiar código">Código ${esc(S.code)} ${ic('copiar')}</button><span class="sala-b"><button class="btn sm" type="button" data-inv>Invitar</button><button class="btn ghost sm" type="button" data-sal>Salir</button></span></div>
     <div class="sala-g"></div><div class="sala-r">${botones()}</div><div class="sala-m" aria-live="polite"></div>${forma()}`;
   pl.after(d); cablear(d);
   // Dentro del video (sirve también en pantalla completa): botón, barra para reaccionar y globos
