@@ -177,7 +177,7 @@ async function ponerTemas(lista) {
       const cerca = r => { const y = Number((r.release_date || r.first_air_date || '').slice(0, 4)); return !p.anio || !y || Math.abs(y - Number(p.anio)) <= 1; };
       const m = rs.find(r => r.poster_path === img(p.poster) || r.backdrop_path === img(p.fondo)) // la misma portada = seguro es ese título
         || rs.find(r => cerca(r) && [r.title, r.name, r.original_title, r.original_name].some(x => x && llano(x).trim() === t));
-      if (!m) return { t: [] };
+      if (!m) return { t: [], i: 0 };
       id = m.id;
     }
     const r = await api(`/${tv ? 'tv' : 'movie'}/${id}`, { append_to_response: 'keywords,credits' }), k = r.keywords || {};
@@ -188,18 +188,53 @@ async function ponerTemas(lista) {
     // Para la trivia de los créditos (solo películas): dirección y reparto principal con su personaje
     const per = x => { const c = String(x.character || '').split('/')[0].replace(/\([^)]*\)/g, '').trim(); return c.length > 1 && c.length <= 28 && !/self|himself|herself|narrator|uncredited|voice|\d/i.test(c) && c !== x.name ? c : ''; };
     const fic = tv ? null : { d: (cr.crew || []).filter(x => x.job === 'Director').slice(0, 2).map(x => x.name), c: (cr.cast || []).slice(0, 6).map(x => [x.name, per(x)]) };
-    return { c: fic && (fic.d.length || fic.c.length) ? fic : null, r: [...new Set(gente)].join(', '), t: Object.keys(TEMAS).filter(n => TEMAS[n].kw.test(kws)), ...(c && c.id ? { s: c.id, n: String(c.name || '').slice(0, 80), e: r.release_date || '' } : {}) };
+    return { i: Number(id) || 0, c: fic && (fic.d.length || fic.c.length) ? fic : null, r: [...new Set(gente)].join(', '), t: Object.keys(TEMAS).filter(n => TEMAS[n].kw.test(kws)), ...(c && c.id ? { s: c.id, n: String(c.name || '').slice(0, 80), e: r.release_date || '' } : {}) };
   };
   let preg = 0, fallos = 0;
   const cola = [...lista];
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let p; (p = cola.shift());) {
       const f = firma(p), a = antes.get(p.id);
-      if (a && a.f === f) p.tk = a;
+      if (a && a.f === f && (!isSerie(p) || 'i' in a)) p.tk = a;
       else if (key && fallos < 8) { try { preg++; p.tk = { f, ...await deTmdb(p) }; } catch { fallos++; } } // si falla, se intenta en la próxima actualización
     }
   }));
   for (const p of lista) { delete p.rep; delete p.fic; if (p.tk && 'r' in p.tk) { const { r, c, ...tk } = p.tk; p.tk = tk; if (r) p.rep = r; if (c) p.fic = c; } }
+  // Series en emisión: una vez al día se le pregunta a TMDB qué episodios faltan. Se agregan como «anunciados» solo a catalogo.json (no a Firestore):
+  // con eso la web y la app muestran la serie en su fila, con la fecha, y la quitan al terminar la temporada. Lo que se anuncie a mano en el panel manda.
+  const hoy = new Date(Date.now() - 5 * 36e5).toISOString().slice(0, 10), masDias = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const alAire = [], sinId = [];
+  const colaS = lista.filter(isSerie);
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (let p; (p = colaS.shift());) {
+      if (!p.tk) continue;
+      if (!p.tk.i) { if ('i' in p.tk) sinId.push(p.titulo); continue; }
+      if (key && p.tk.d !== hoy) {
+        try {
+          const r = await api('/tv/' + p.tk.i), x = r.next_episode_to_air;
+          let eps = [];
+          if (x && x.air_date && x.season_number > 0 && x.air_date <= masDias(45)) {
+            let l = [x];
+            try { l = (await api(`/tv/${p.tk.i}/season/${x.season_number}`)).episodes || l; } catch { }
+            eps = l.filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.air_date || '') && e.air_date >= hoy).slice(0, 30)
+              .map(e => [x.season_number, e.episode_number, e.air_date, /^(episod(e|io)|cap[ií]tulo)\s*\d+$/i.test(String(e.name || '').trim()) ? '' : String(e.name || '').slice(0, 120)]);
+          }
+          p.tk = { ...p.tk, d: hoy }; if (eps.length) p.tk.x = eps; else delete p.tk.x;
+        } catch { } // sin respuesta: se queda lo último que se supo
+      }
+      for (const [t, n, f, titulo] of p.tk.x || []) {
+        if (f < hoy) continue;
+        const ts = Array.isArray(p.temporadas) ? p.temporadas : (p.temporadas = []);
+        let T = ts.find((y, k) => (Number(y.n) || k + 1) === t);
+        if (!T) ts.push(T = { n: t, episodios: [] });
+        const es = Array.isArray(T.episodios) ? T.episodios : (T.episodios = []), ya = es.find((y, k) => (Number(y.n) || k + 1) === n);
+        if (!ya) es.push({ n, titulo, servidores: [], espera: true, estreno: f, auto: true });
+        else if (ya.espera && !ya.estreno) ya.estreno = f;
+      }
+      if ((p.tk.x || []).some(y => y[2] >= hoy)) alAire.push(`${p.titulo} (T${p.tk.x[0][0]}E${p.tk.x[0][1]}, ${p.tk.x[0][2]})`);
+    }
+  }));
+  console.log(`Series en emisión: ${alAire.join('; ') || 'ninguna'}.${sinId.length ? ` Sin encontrar en TMDB: ${sinId.join('; ')}.` : ''}`);
   const cuenta = {};
   for (const p of lista) {
     const temas = {};

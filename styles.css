@@ -1184,7 +1184,7 @@ html.pfs-sim .player .pf-t{right:max(16px,env(safe-area-inset-right))}
 .psala-v .gl{position:absolute;bottom:60px;font-size:2rem;animation:salaSube 2.6s ease-out forwards}
 @keyframes salaSube{to{transform:translateY(-160px);opacity:0}}
 .psala-in{position:absolute;inset:0;z-index:33;display:grid;place-content:center;gap:4px;border:0;background:rgba(8,8,12,.82);color:#fff;font:inherit;cursor:pointer;text-align:center}
-.psala-in b{padding:12px 24px;border-radius:999px;background:#2EC4B6;color:#06201d;font-size:1.05rem}
+.psala-in button b{padding:12px 24px;border-radius:999px;background:#2EC4B6;color:#06201d;font-size:1.05rem}
 .psala-in span{font-size:.84rem;color:#d6d6e2}
 .pfin,.sala-m,.sala-h{text-align:left}
 .pf-c a{text-align:center}
@@ -1254,3 +1254,23 @@ html.pfs-on .player .prow .pfs svg,html.pfs-on .player .prow .ppip svg,html.pfs-
   html:not(.pfs-on) .pbarc .ptime{position:absolute;left:14px;top:16px;margin:0;font-size:.78rem;text-shadow:0 1px 3px #000}
   html:not(.pfs-on) .player :is(.pskip,.pplay){top:37%} /* los botones del centro suben un poco para no chocar con el tiempo */
 }
+
+/* Ver juntos: nombre del invitado al entrar, cambiar el nombre propio y panel del video que se cierra solo */
+.psala-in{justify-items:center;cursor:default;padding:8px;gap:8px}
+.psala-in label{display:grid;gap:6px;font-weight:700;font-size:.95rem}
+.psala-in input{width:min(260px,70vw);padding:9px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg3);color:var(--tx);font:inherit;font-size:16px;font-weight:400;text-align:center}
+.psala-in input:focus{outline:2px solid var(--sec);outline-offset:0}
+.psala-in button{background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}
+.psala-in button b{display:inline-block}
+.sala-p.yo{border:0;color:inherit;font:inherit;font-size:.82rem;cursor:pointer}
+.sala-p.yo:hover{background:rgba(46,196,182,.3)}
+.sala-p .i{width:13px;height:13px;vertical-align:-.15em;opacity:.8}
+.psala .psala-x{flex:0 0 38px;margin-left:auto;font-size:.95rem;border:0;background:none;color:var(--mute)}
+@media (max-width:720px){html:not(.pfs-on) .psala{bottom:6px;padding:8px}html:not(.pfs-on) .psala-in{gap:5px}html:not(.pfs-on) .psala-in button b{padding:9px 20px}}
+.sala-a{display:inline-block;margin-right:5px;font-size:1.12em;line-height:1}
+.sala-id{align-items:center;margin:4px 0 12px}
+.psala-in .sala-id{margin:0}
+.sala-av,.psala-in .sala-av{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--sec);background:var(--bg3);font-size:1.45rem;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
+.psala-in .sala-id input{width:min(210px,54vw)}
+.psala{grid-template-columns:minmax(0,1fr)}
+.psala .sala-r{gap:6px}.psala .sala-r button{min-width:0}

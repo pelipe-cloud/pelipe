@@ -253,6 +253,18 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     if (!repM) repM = new Map(((await staticCat()) || []).map(p => [p.id, { rep: p.rep, fic: p.fic, saga: p.saga }]));
     return list.map(p => p.rep || !repM.get(p.id) ? p : { ...p, ...repM.get(p.id) });
   }
+  // Episodios por estrenar que build.mjs agrega solo a catalogo.json (`auto`): el equipo, que lee los datos en vivo, los toma de ahí
+  let autoM = null;
+  async function conAuto(list) {
+    if (!canPublish()) return list;
+    if (!autoM) autoM = new Map(((await staticCat()) || []).filter(isSerie).map(p => [p.id, (p.temporadas || []).flatMap((t, i) => (t.episodios || []).filter(e => e && e.auto).map(e => ({ t: Number(t.n) || i + 1, e })))]).filter(x => x[1].length));
+    return list.map(p => {
+      const l = p && autoM.get(p.id); if (!l) return p;
+      const ts = (Array.isArray(p.temporadas) ? p.temporadas : []).map((t, i) => ({ ...t, n: Number(t.n) || i + 1, episodios: [...(t.episodios || [])] }));
+      for (const { t, e } of l) { let T = ts.find(y => y.n === t); if (!T) ts.push(T = { n: t, episodios: [] }); if (!T.episodios.some((y, k) => (Number(y.n) || k + 1) === e.n)) T.episodios.push(e); }
+      return { ...p, temporadas: ts };
+    });
+  }
   // Búsqueda sin resultado: se anota (anónima) para las estadísticas del administrador. Una vez por texto en cada visita.
   const buscNo = new Set();
   function anotarBusqueda(txt) {
@@ -269,7 +281,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     .filter(t => t.episodios.length).sort((a, b) => a.n - b.n);
   // Episodios anunciados desde el panel que aún no tienen video («1x11 | En espera…»): solo se muestran en la lista de su temporada
   const esperaOf = p => (Array.isArray(p && p.temporadas) ? p.temporadas : [])
-    .flatMap((t, i) => (Array.isArray(t.episodios) ? t.episodios : []).filter(e => e && e.espera && !serversOf(e).length).map(e => ({ t: Number(t.n) || i + 1, n: Number(e.n), titulo: String(e.titulo || ''), estreno: /^\d{4}-\d{2}-\d{2}$/.test(e.estreno || '') ? e.estreno : '' })));
+    .flatMap((t, i) => (Array.isArray(t.episodios) ? t.episodios : []).filter(e => e && e.espera && !serversOf(e).length).map(e => ({ t: Number(t.n) || i + 1, n: Number(e.n), titulo: String(e.titulo || ''), estreno: /^\d{4}-\d{2}-\d{2}$/.test(e.estreno || '') ? e.estreno : '', auto: !!e.auto })));
   // Series en emisión: las que tienen episodios anunciados. Uno con fecha vencida hace más de 30 días ya no cuenta.
   const isoDia = (d = 0) => { const x = new Date(Date.now() + d * 864e5); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -1051,7 +1063,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const byId = id => list.find(p => same(p.id, id));
     // Continuar viendo: solo aparece si la persona dejó algo a medias (videos propios, donde se puede medir)
     const recientes = [...list, ...serAll].sort((a, b) => (b.creado || 0) - (a.creado || 0)).slice(0, 12); // películas y series mezcladas, lo último subido primero
-    const emision = serAll.map(s => ({ s, x: proxEp(s) })).filter(o => o.x)
+    const emision = (await conAuto(serAll)).map(s => ({ s, x: proxEp(s) })).filter(o => o.x)
       .sort((a, b) => (a.x.estreno || '9').localeCompare(b.x.estreno || '9') || (b.s.creado || 0) - (a.s.creado || 0)).slice(0, 20)
       .map(({ s, x }) => ({ ...s, generos: '', genero: '', tag: `T${x.t} · E${x.n}${estrenoCorto(x.estreno) ? ' · ' + estrenoCorto(x.estreno) : ''}` })) // la que estrena antes, primero; sin la etiqueta del género para que quepa la fecha
     const porque = porqueViste([...list, ...serAll]);
@@ -1241,7 +1253,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   /* ---------- próximas: estrenos populares que se acercan (datos de TMDB, los genera build.mjs) ---------- */
   // Calendario: por día, los episodios que faltan de las series en emisión y los estrenos de «Próximas»
   async function calendario(J) {
-    let ser = []; try { ser = await seriesCat(); } catch { }
+    let ser = []; try { ser = await conAuto(await seriesCat()); } catch { }
     const hoy = isoDia(), solo = parseQuery().ver === 'pelipe', it = [];
     for (const s of ser) for (const e of esperaOf(s)) if (e.estreno && e.estreno >= hoy) it.push({ f: e.estreno, a: 0, href: '#/ver/' + encodeURIComponent(s.id), poster: tmdbImg(s.poster, 92), t: s.titulo, d: `T${e.t} · E${e.n}${e.titulo && !/^en espera/i.test(e.titulo) ? ' · ' + e.titulo : ''}`, tag: 'En Pelipe', av: avisBtn({ serie: s.id, n: countEps(s) }) });
     if (!solo) for (const [l, tipo, d] of [[J.peliculas, 'movie', 'Película'], [J.series, 'tv', 'Serie nueva']]) for (const x of Array.isArray(l) ? l : []) if (x && x.titulo && /^\d{4}-\d{2}-\d{2}$/.test(x.fecha || '') && x.fecha >= hoy) it.push({ f: x.fecha, a: 1, poster: tmdbImg(x.poster, 92), t: x.titulo, d: d + (x.generos ? ' · ' + String(x.generos).split(',')[0] : ''), av: avisBtn({ id: x.id, titulo: x.titulo, anio: x.fecha.slice(0, 4), tipo }) });
@@ -1566,6 +1578,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       let p = null;
       if (!draft && !canPublish()) { try { p = (await catalogRaw()).find(x => x.id === id) || null; } catch { } } // catálogo estático: no hace falta esperar a Firebase
       if (!p) { try { p = draft ? await Cloud.getBorrador(id) : await Cloud.getPelicula(id); } catch (e) { if (!draft) throw e; } }
+      if (p && !draft && isSerie(p) && canPublish()) try { p = (await conAuto([p]))[0]; } catch { }
       const mine = canPublish() && p && (isAdmin() || p.por === user.email);
       if (!p || (draft && !mine) || (!draft && !visible(p) && !mine)) { app.innerHTML = '<div class="wrap"><p class="empty">No encontramos esta película.</p></div>'; return; }
       if (!draft) { Pd.vistoPorTitulo(p, isSerie(p) ? countEps(p) : 0); setTimeout(pintaCampana, 0); } // si abrió algo que había pedido, el aviso ya cuenta como visto
@@ -2005,7 +2018,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const curPub = editing && !curDraft ? list.find(x => x.id === editing) : null;
     const curSerie = editing ? seriesL.find(x => x.id === editing) : null;
     const sinMap = sr => JSON.stringify(Object.fromEntries(epsOf(sr).flatMap(t => t.episodios.filter(e => e.sinopsis).map(e => [t.n + 'x' + e.n, e.sinopsis]))));
-    const serieText = sr => [...epsOf(sr).flatMap(t => t.episodios.flatMap(e => serversOf(e).map(sv => ({ t: t.n, e: e.n, x: `${t.n}x${String(e.n).padStart(2, '0')} | ${e.titulo || ''} | ${sv.i || ''} | ${sv.u}${sv.n ? ' | ' + sv.n : ''}` })))), ...esperaOf(sr).map(e => ({ t: e.t, e: e.n, x: `${e.t}x${String(e.n).padStart(2, '0')} | ${e.titulo}${e.estreno ? ' | ' + e.estreno : ''}` }))].sort((a, b) => a.t - b.t || a.e - b.e).map(l => l.x).join('\n');
+    const serieText = sr => [...epsOf(sr).flatMap(t => t.episodios.flatMap(e => serversOf(e).map(sv => ({ t: t.n, e: e.n, x: `${t.n}x${String(e.n).padStart(2, '0')} | ${e.titulo || ''} | ${sv.i || ''} | ${sv.u}${sv.n ? ' | ' + sv.n : ''}` })))), ...esperaOf(sr).filter(e => !e.auto).map(e => ({ t: e.t, e: e.n, x: `${e.t}x${String(e.n).padStart(2, '0')} | ${e.titulo}${e.estreno ? ' | ' + e.estreno : ''}` }))].sort((a, b) => a.t - b.t || a.e - b.e).map(l => l.x).join('\n');
     const cur = curDraft || curPub || null;
     const modoIni = curDraft ? 'borrador' : curPub && curPub.publicarEn > now ? 'programar' : 'ahora';
     const localDT = ms0 => { const d = new Date(ms0 - new Date(ms0).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
@@ -2633,7 +2646,8 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     if (am) am.innerHTML = ic('corazonL');
     if (ins && /\p{Extended_Pictographic}/u.test(ins.textContent)) ins.innerHTML = ic('celular') + ' ' + esc(ins.textContent.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim());
   }
-  Sala.iniciar({ Cloud, esc, toast, modal: openModal, cerrarModal: closeModal, nombreDe: () => Lg.perfil().apodo || new URLSearchParams(location.hash.split('?')[1] || '').get('nom') || (user && user.displayName ? user.displayName.split(' ')[0] : ''), epHref: (id, t, e) => `#/ver/${encodeURIComponent(id)}?t=${t}&e=${e}` });
+  let sesionLista; const sesion = new Promise(r => { sesionLista = r; }); // ya se sabe si hay cuenta y cuál es su nombre
+  Sala.iniciar({ sesion, avatarDe: () => { if (Lg.perfil().avatar) return Lg.perfil().avatar; const v = new URLSearchParams(location.hash.split('?')[1] || '').get('av') || ''; return /^\p{Extended_Pictographic}\uFE0F?$/u.test(v) ? v : ''; }, animales: Lg.AV, Cloud, esc, toast, modal: openModal, cerrarModal: closeModal, nombreDe: () => Lg.perfil().apodo || new URLSearchParams(location.hash.split('?')[1] || '').get('nom') || (user && user.displayName ? user.displayName.split(' ')[0] : ''), epHref: (id, t, e) => `#/ver/${encodeURIComponent(id)}?t=${t}&e=${e}` });
   const routes = [
     [/^#\/ver\/([^?]+)/, m => watchPage(m[1])],
     [/^#\/vista\/([^?]+)/, m => watchPage(m[1], true)],
@@ -2850,6 +2864,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       try { const doc = await Cloud.load(user.uid); data = normalize(doc); Lg.mergeCloud(doc && doc.logros); Lg.mergePerfil(doc); Pd.mergeCloud(doc && doc.pedidos); if (/^#\/(favoritas|listas)/.test(location.hash) || /^(#\/?)?$/.test(location.hash)) route(); } catch { }
     });
     Lg.onPerfil(() => { if (Cloud.enabled) renderAcct(); }); // apodo / animalito / título cambiaron: se repinta la cabecera
+    Cloud.ready.then(ok => { if (!ok) sesionLista(); });
     Cloud.onUser(async raw => {
       const first = !started;
       startPresence(); // ya se conoce el estado de la sesión: evita crear una cuenta anónima encima de una de Google
@@ -2887,6 +2902,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         try { editor = await Cloud.isEditor(u.email.toLowerCase()); } catch (err) { editor = false; }
       }
       renderAcct();
+      sesionLista();
       // Un visitante sin sesión que está viendo inicio, catálogo o próximas ya tiene todo pintado: no se repite
       if (first && !needsUser && !u && !editor && /^#?\/?(catalogo|proximas)?$/.test(location.hash)) return;
       route();

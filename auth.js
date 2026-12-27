@@ -56,6 +56,7 @@ export const Cloud = {
   // Reacciones: una por persona (visitante anónimo o con Google), en peliculas/{id}/votos/{uid}
   currentUid() { return auth && auth.currentUser ? auth.currentUser.uid : null; },
   async ensureUid() {
+    if (auth.authStateReady) await auth.authStateReady(); // primero se recupera la sesión guardada: así nunca se crea una de visitante encima de una cuenta
     if (auth.currentUser) return auth.currentUser.uid;
     return (await fb.signInAnonymously(auth)).user.uid;
   },
