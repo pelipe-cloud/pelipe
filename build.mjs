@@ -126,7 +126,7 @@ ${img ? `<img src="${esc(img)}" alt="Póster de ${esc(p.titulo)}" width="230" he
 <div class="chips">${chips}</div>
 <p>${esc(p.sinopsis || '')}</p>
 ${p.creditos ? `<p class="lic">${esc(p.creditos)}</p>` : ''}
-<p><a class="btn" href="${play}">▶ Ver ${S ? 'serie' : 'película'}</a> &nbsp; <a class="btn ghost" href="../../#/${S ? 'series' : 'catalogo'}">Más ${S ? 'series' : 'películas'}</a></p>
+<p><a class="btn" href="${play}">${PLAY} Ver ${S ? 'serie' : 'película'}</a> &nbsp; <a class="btn ghost" href="../../#/${S ? 'series' : 'catalogo'}">Más ${S ? 'series' : 'películas'}</a></p>
 </div>
 </article>
 </main>
@@ -140,6 +140,98 @@ ${p.creditos ? `<p class="lic">${esc(p.creditos)}</p>` : ''}
 // --- ejecución ---
 const all = (await fetchAll()).sort((a, b) => (b.creado || 0) - (a.creado || 0));
 const pub = all.filter(visible).filter(p => p.titulo && safeId(p.id));
+
+// Filas de temporada (Navidad, Halloween, Amor): cada título recibe solo su campo `temas`, p. ej. { navidad: { p: 3 } } (p = qué tan claro es, 3 = lo dice el título).
+// Se mira el título, la sinopsis, el género y los nombres de los episodios; y, con la clave de TMDB, sus palabras clave.
+// De paso guarda la saga de cada película (`saga`: Toy Story, Harry Potter…), también de TMDB.
+// Lo que respondió TMDB queda en `tk` dentro de catalogo.json, así que a cada título se le pregunta una sola vez.
+const llano = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const PLAY = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z" fill="currentColor"/></svg>';
+const TEMAS = {
+  navidad: { txt: /\b(navidad(es)?|navide[a-z]+|santa claus|papa noel|nochebuena|villancicos?|grinch|christmas|xmas)\b/, kw: /christmas|santa claus|\bxmas\b/ },
+  halloween: { txt: /\b(halloween|noche de brujas|dia de brujas)\b/, kw: /halloween/, gen: /\b(terror|horror)\b/ },
+  amor: { txt: /\b(san valentin|dia de los enamorados|amor y amistad)\b/, kw: /valentine/, gen: /\b(romance|romantic[ao]s?)\b/ }
+};
+async function ponerTemas(lista) {
+  const key = (process.env.TMDB_API_KEY || CFG.TMDB_API_KEY || '').trim();
+  const base = (process.env.TMDB_URL || 'https://api.themoviedb.org/3').replace(/\/+$/, '');
+  const api = async (p, q = {}) => {
+    const u = new URL(base + p);
+    for (const [k, v] of Object.entries({ language: CFG.LANG || 'es-MX', ...q })) if (v) u.searchParams.set(k, v);
+    if (key.length <= 40) u.searchParams.set('api_key', key);
+    const r = await fetch(u, { headers: key.length > 40 ? { Authorization: `Bearer ${key}` } : {}, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(`TMDB ${p} → ${r.status}`);
+    return r.json();
+  };
+  const antes = new Map();
+  try { for (const p of JSON.parse(rd('catalogo.json')).peliculas || []) if (p.tk) antes.set(p.id, { ...p.tk, r: p.rep || '', c: p.fic || null }); } catch { }
+  const firma = p => createHash('md5').update(['v3', p.tmdb, p.titulo, p.anio, isSerie(p)].join('|')).digest('hex').slice(0, 8);
+  const img = u => (String(u || '').match(/\/t\/p\/\w+(\/[\w-]+\.\w+)/) || [])[1] || '-';
+  const deTmdb = async p => {
+    const tv = isSerie(p), t = llano(p.titulo).trim();
+    let id = p.tmdb;
+    if (!id) {
+      const buscar = async y => (await api(tv ? '/search/tv' : '/search/movie', { query: p.titulo, include_adult: 'false', [tv ? 'first_air_date_year' : 'year']: y })).results || [];
+      let rs = await buscar(p.anio);
+      if (!rs.length && p.anio) rs = await buscar('');
+      const cerca = r => { const y = Number((r.release_date || r.first_air_date || '').slice(0, 4)); return !p.anio || !y || Math.abs(y - Number(p.anio)) <= 1; };
+      const m = rs.find(r => r.poster_path === img(p.poster) || r.backdrop_path === img(p.fondo)) // la misma portada = seguro es ese título
+        || rs.find(r => cerca(r) && [r.title, r.name, r.original_title, r.original_name].some(x => x && llano(x).trim() === t));
+      if (!m) return { t: [] };
+      id = m.id;
+    }
+    const r = await api(`/${tv ? 'tv' : 'movie'}/${id}`, { append_to_response: 'keywords,credits' }), k = r.keywords || {};
+    const kws = (k.keywords || k.results || []).map(x => llano(x.name)).join(' | ');
+    const c = r.belongs_to_collection;
+    // Reparto principal y dirección: no se muestran, solo sirven para que el buscador encuentre por actor o director
+    const cr = r.credits || {}, gente = [...(cr.crew || []).filter(x => x.job === 'Director'), ...(r.created_by || []), ...(cr.cast || []).slice(0, 12)].map(x => String(x.name || '').replace(/[|,]/g, ' ').trim()).filter(Boolean);
+    // Para la trivia de los créditos (solo películas): dirección y reparto principal con su personaje
+    const per = x => { const c = String(x.character || '').split('/')[0].replace(/\([^)]*\)/g, '').trim(); return c.length > 1 && c.length <= 28 && !/self|himself|herself|narrator|uncredited|voice|\d/i.test(c) && c !== x.name ? c : ''; };
+    const fic = tv ? null : { d: (cr.crew || []).filter(x => x.job === 'Director').slice(0, 2).map(x => x.name), c: (cr.cast || []).slice(0, 6).map(x => [x.name, per(x)]) };
+    return { c: fic && (fic.d.length || fic.c.length) ? fic : null, r: [...new Set(gente)].join(', '), t: Object.keys(TEMAS).filter(n => TEMAS[n].kw.test(kws)), ...(c && c.id ? { s: c.id, n: String(c.name || '').slice(0, 80), e: r.release_date || '' } : {}) };
+  };
+  let preg = 0, fallos = 0;
+  const cola = [...lista];
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (let p; (p = cola.shift());) {
+      const f = firma(p), a = antes.get(p.id);
+      if (a && a.f === f) p.tk = a;
+      else if (key && fallos < 8) { try { preg++; p.tk = { f, ...await deTmdb(p) }; } catch { fallos++; } } // si falla, se intenta en la próxima actualización
+    }
+  }));
+  for (const p of lista) { delete p.rep; delete p.fic; if (p.tk && 'r' in p.tk) { const { r, c, ...tk } = p.tk; p.tk = tk; if (r) p.rep = r; if (c) p.fic = c; } }
+  const cuenta = {};
+  for (const p of lista) {
+    const temas = {};
+    for (const [n, d] of Object.entries(TEMAS)) {
+      let v = d.txt.test(llano(p.titulo)) ? { p: 3 } : null;
+      if (!v && isSerie(p)) { // serie con un capítulo especial: la tarjeta abre ese episodio
+        for (const [i, t] of (p.temporadas || []).entries()) {
+          const j = (t.episodios || []).findIndex(e => (e.servidores || []).length && d.txt.test(llano(e.titulo)));
+          if (j >= 0) { v = { p: 2, t: Number(t.n) || i + 1, e: Number(t.episodios[j].n) || j + 1 }; break; }
+        }
+      }
+      if (!v && d.txt.test(llano(p.sinopsis))) v = { p: 2 };
+      if (!v && (((p.tk && p.tk.t) || []).includes(n) || (d.gen && d.gen.test(llano(p.generos))))) v = { p: 1 };
+      if (v) { temas[n] = v; cuenta[n] = (cuenta[n] || 0) + 1; }
+    }
+    if (Object.keys(temas).length) p.temas = temas; else delete p.temas;
+  }
+  // Sagas: solo si hay 2 o más películas de la misma en el catálogo; en orden de estreno
+  const sagas = new Map();
+  for (const p of lista) { delete p.saga; if (p.tk && p.tk.s) sagas.set(p.tk.s, [...(sagas.get(p.tk.s) || []), p]); }
+  let nSagas = 0;
+  for (const [id, l] of sagas) {
+    if (l.length < 2) continue;
+    nSagas++;
+    const orden = p => p.tk.e || String(p.anio || '9999');
+    const nombre = l[0].tk.n.replace(/\s*[-–:(]*\s*\b(la )?(colecci[oó]n|collection|saga|trilog[ií]a)\b( de)?\s*[)]?\s*/gi, ' ').trim() || l[0].titulo;
+    l.sort((a, b) => orden(a).localeCompare(orden(b))).forEach((p, i) => { p.saga = { id, n: nombre, o: i + 1 }; });
+  }
+  console.log(`Sagas: ${nSagas}.`);
+  console.log(`Filas de temporada: ${Object.entries(cuenta).map(([k, n]) => `${k} ${n}`).join(', ') || 'sin títulos'}. TMDB: ${preg} consulta(s)${fallos ? `, ${fallos} con error` : ''}${key ? '' : ' (sin clave: solo por título, sinopsis y género)'}.`);
+}
+try { await ponerTemas(all); } catch (e) { console.warn('Filas de temporada: no se pudieron calcular (' + e.message + ').'); }
 
 // catalogo.json: incluye programadas (la app las oculta hasta su hora, igual que con Firestore)
 wr('catalogo.json', JSON.stringify({ peliculas: all.filter(p => safeId(p.id)) }));
@@ -245,7 +337,7 @@ if (first) {
   const style = bg ? (isT
     ? `<style>#pre-slider .hero-bg{background-image:url('${w(780)}')}@media(min-width:901px){#pre-slider .hero-bg{background-image:url('${w(1280)}')}}</style>`
     : `<style>#pre-slider .hero-bg{background-image:url('${esc(bg)}')}</style>`) : '';
-  pre = `${style}<section class="hero slider" id="pre-slider" data-pre data-nosnippet aria-label="Películas y series recientes"><article class="slide on">${bg ? `<div class="hero-bg ${https(first.fondo) ? '' : 'blur'}"></div>` : ''}<div class="hero-in"><span class="tag">Lo más nuevo</span><h1>${esc(first.titulo)}</h1><div class="meta-line"><span>${esc(first.anio || '')}</span>${first.duracion ? `<span>${esc(fmtDur(first.duracion))}</span>` : ''}${isSerie(first) ? `<span>${(first.temporadas || []).length} temporada${(first.temporadas || []).length === 1 ? '' : 's'}</span>` : ''}<span class="chip q">HD</span>${g0 ? `<span class="chip">${esc(g0.charAt(0).toUpperCase() + g0.slice(1))}</span>` : ''}</div><p>${esc(first.sinopsis || '')}</p><div class="actions"><a class="btn" href="#/ver/${encodeURIComponent(first.id)}">▶ Ver ${isSerie(first) ? 'serie' : 'película'}</a></div></div></article></section>`;
+  pre = `${style}<section class="hero slider" id="pre-slider" data-pre data-nosnippet aria-label="Películas y series recientes"><article class="slide on">${bg ? `<div class="hero-bg ${https(first.fondo) ? '' : 'blur'}"></div>` : ''}<div class="hero-in"><span class="tag">Lo más nuevo</span><h1>${esc(first.titulo)}</h1><div class="meta-line"><span>${esc(first.anio || '')}</span>${first.duracion ? `<span>${esc(fmtDur(first.duracion))}</span>` : ''}${isSerie(first) ? `<span>${(first.temporadas || []).length} temporada${(first.temporadas || []).length === 1 ? '' : 's'}</span>` : ''}<span class="chip q">HD</span>${g0 ? `<span class="chip">${esc(g0.charAt(0).toUpperCase() + g0.slice(1))}</span>` : ''}</div><p>${esc(first.sinopsis || '')}</p><div class="actions"><a class="btn" href="#/ver/${encodeURIComponent(first.id)}">${PLAY} Ver ${isSerie(first) ? 'serie' : 'película'}</a></div></div></article></section>`;
 }
 if (/<!--build:hero-->/.test(html)) html = html.replace(/<!--build:hero-->[\s\S]*?<!--\/build:hero-->/, `<!--build:hero-->${pre}<!--/build:hero-->`);
 else console.warn('Aviso: index.html no tiene <!--build:hero--> dentro de <main>; no se escribe el banner del inicio.');

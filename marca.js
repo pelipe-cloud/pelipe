@@ -56,8 +56,20 @@
     // Los botones aparecen al mover el mouse y se ocultan solos a los 3 s sin moverlo (también en pantalla completa)
     let idle;
     const act = () => { p.classList.add('act'); clearTimeout(idle); idle = setTimeout(() => p.classList.remove('act'), 3000); };
-    p.addEventListener('mousemove', act);
-    p.addEventListener('pointerdown', act);
+    p.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') act(); }); // iPhone simula un «mousemove» en cada toque: por eso se mira que sea un mouse de verdad
+    // Con el dedo: un toque sobre el video muestra los controles y otro los quita (también en pausa, con la clase «lim»)
+    let habia = false;
+    p.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch') { p.classList.remove('lim'); act(); return; }
+      habia = !p.classList.contains('lim') && (p.classList.contains('act') || p.classList.contains('paused'));
+      if (e.target !== v) { p.classList.remove('lim'); act(); }
+    });
+    p.addEventListener('pointerup', e => {
+      if (e.pointerType !== 'touch' || e.target !== v || p.classList.contains('pmo')) return;
+      if (habia) { clearTimeout(idle); p.classList.remove('act'); p.classList.toggle('lim', v.paused); }
+      else { p.classList.remove('lim'); act(); }
+    });
+    ['play', 'pause', 'ended'].forEach(ev => v.addEventListener(ev, () => p.classList.remove('lim')));
     p.addEventListener('mouseleave', () => { clearTimeout(idle); p.classList.remove('act'); });
     // Doble toque en el celular: tercio izquierdo atrasa, tercio derecho adelanta
     let lastTap = 0, lastX = 0;
@@ -66,8 +78,36 @@
       const r = p.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, now = Date.now();
       if (now - lastTap < 320 && Math.abs(e.clientX - lastX) < 60 && (x < 0.35 || x > 0.65)) { saltar(v, x < 0.5 ? -10 : 10); lastTap = 0; } else { lastTap = now; lastX = e.clientX; }
     });
+    flotante(p, v);
     controles(p, v); // barra propia con vista previa (miniaturas) al adelantar o atrasar
     opciones(p, v);  // chips de velocidad (1x) y temporizador (Apagar), abajo a la derecha
+  }
+
+  /* ===== Ventana flotante (picture-in-picture) y, solo en iPhone, el reproductor del sistema ===== */
+  const I_PIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11V6a1.5 1.5 0 0 0-1.5-1.5h-15A1.5 1.5 0 0 0 3 6v12a1.5 1.5 0 0 0 1.5 1.5H10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="13" y="13.5" width="8.5" height="6.5" rx="1.2" fill="currentColor"/></svg>';
+  const I_SYS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function flotante(p, v) {
+    const boton = (cls, txt, ico, f) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'ptop ' + cls; b.title = txt; b.setAttribute('aria-label', txt); b.innerHTML = ico;
+      b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); f(); });
+      p.appendChild(b);
+      return b;
+    };
+    const wk = () => { try { return !!(v.webkitSupportsPresentationMode && v.webkitSupportsPresentationMode('picture-in-picture')); } catch (_) { return false; } };
+    const std = !!(document.pictureInPictureEnabled && v.requestPictureInPicture);
+    if (std || wk()) {
+      boton('ppip', 'Ventana flotante', I_PIP, () => {
+        const no = () => avisoP('No se pudo abrir la ventana flotante');
+        try {
+          if (std) { const r = document.pictureInPictureElement === v ? document.exitPictureInPicture() : v.requestPictureInPicture(); if (r && r.catch) r.catch(no); }
+          else v.webkitSetPresentationMode(v.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture');
+        } catch (_) { no(); }
+      });
+    }
+    if (v.webkitEnterFullscreen) boton('pnat', 'Reproductor del iPhone, sin barras', I_SYS, () => window.__pelipeNativo && window.__pelipeNativo(v));
+    // Al volver del reproductor del sistema o de la ventana flotante no deben quedar sus controles encima de los nuestros
+    v.addEventListener('webkitpresentationmodechanged', () => { if (v.webkitPresentationMode === 'inline') v.controls = false; });
   }
 
   /* ===== Velocidad (1x) y temporizador de apagado: dos chips abajo a la derecha, justo encima de la barra (igual que en la app).
@@ -77,8 +117,9 @@
   const SLP = [[0, 'Desactivado'], [-1, 'Al terminar el episodio'], [15, '15 minutos'], [30, '30 minutos'], [45, '45 minutos'], [60, '1 hora']];
   const sl = { end: 0, fin: false, t: null, w: null, iv: null };
   const estrecho = () => !!(window.matchMedia && matchMedia('(max-width:420px)').matches); // celular angosto: el chip del temporizador sin texto para no taparse con el tiempo
-  const slLabel = () => sl.fin ? '⏱ Fin del ep.' : sl.end ? '⏱ ' + Math.max(1, Math.ceil((sl.end - Date.now()) / 60000)) + ' min' : (estrecho() ? '⏱' : '⏱ Apagar');
-  const slPaint = () => document.querySelectorAll('.pslp').forEach(b => { b.textContent = slLabel(); b.classList.toggle('on', !!(sl.fin || sl.end)); });
+  const I_REL = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></svg>';
+  const slLabel = () => sl.fin ? I_REL + ' Fin del ep.' : sl.end ? I_REL + ' ' + Math.max(1, Math.ceil((sl.end - Date.now()) / 60000)) + ' min' : (estrecho() ? I_REL : I_REL + ' Apagar');
+  const slPaint = () => document.querySelectorAll('.pslp').forEach(b => { b.innerHTML = slLabel(); b.classList.toggle('on', !!(sl.fin || sl.end)); });
   const avisoP = txt => document.querySelectorAll('.player').forEach(pl => {
     if (!pl.querySelector('video')) return;
     let a = pl.querySelector('.pavis');
@@ -90,19 +131,19 @@
   const dormir = () => {
     slClear(); slPaint();
     document.querySelectorAll('video').forEach(x => { try { x.pause(); } catch (_) { } });
-    avisoP('😴 Temporizador: video en pausa');
+    avisoP('Temporizador: video en pausa');
   };
   // El siguiente episodio automático lo consulta: si el temporizador era «al terminar el episodio», se queda en pausa
   window.__pelipeStop = () => { if (!sl.fin) return false; dormir(); return true; };
   const slSet = m => {
     slClear();
-    if (m === -1) { sl.fin = true; avisoP('⏱ Se apagará al terminar este episodio'); }
+    if (m === -1) { sl.fin = true; avisoP('Se apagará al terminar este episodio'); }
     else if (m > 0) {
       sl.end = Date.now() + m * 60000;
       sl.t = setTimeout(dormir, m * 60000);
-      if (m > 1) sl.w = setTimeout(() => avisoP('😴 Se apagará en 1 minuto'), m * 60000 - 60000);
+      if (m > 1) sl.w = setTimeout(() => avisoP('Se apagará en 1 minuto'), m * 60000 - 60000);
       sl.iv = setInterval(slPaint, 20000);
-      avisoP('⏱ Se apagará en ' + m + ' min');
+      avisoP('Se apagará en ' + m + ' min');
     }
     slPaint();
   };
@@ -122,7 +163,7 @@
     const apply = () => { try { v.defaultPlaybackRate = rate; v.playbackRate = rate; } catch (_) { } bv.textContent = fmtR(rate); bv.classList.toggle('on', rate !== 1); };
     ['loadedmetadata', 'play'].forEach(ev => v.addEventListener(ev, () => { if (v.playbackRate !== rate) { try { v.playbackRate = rate; } catch (_) { } } }));
     apply();
-    bs.textContent = slLabel(); bs.classList.toggle('on', !!(sl.fin || sl.end));
+    bs.innerHTML = slLabel(); bs.classList.toggle('on', !!(sl.fin || sl.end));
     // al llegar al final con «Fin del episodio» (películas / último episodio) se limpia el temporizador
     v.addEventListener('ended', () => setTimeout(() => { if (sl.fin) dormir(); }, 80));
     const cerrar = () => { m.hidden = true; m.dataset.k = ''; p.classList.remove('pmo'); };
@@ -155,7 +196,7 @@
     v.currentTime = Math.max(0, Math.min(dur - 0.2, (v.currentTime || 0) + d));
     const h = v.closest('.player') && v.closest('.player').querySelector('.phint');
     if (!h) return;
-    h.textContent = d < 0 ? '⏪ 10 s' : '10 s ⏩';
+    h.textContent = d < 0 ? '−10 s' : '+10 s';
     h.classList.remove('on');
     void h.offsetWidth;
     h.classList.add('on');
@@ -381,15 +422,18 @@
   const nativoFs = v => { if (!v || !v.webkitEnterFullscreen) return; v.controls = true; v.addEventListener('webkitendfullscreen', () => { v.controls = false; }, { once: true }); try { v.webkitEnterFullscreen(); } catch (_) { } };
   const entrarFs = v => {
     const rq = raiz.requestFullscreen || raiz.webkitRequestFullscreen;
-    if (!rq) { nativoFs(v); return; }
+    // iPhone: Safari solo maximiza el video pelado, sin nuestros botones (por eso no servía «Saltar intro»).
+    // En su lugar el reproductor llena la página con CSS, con todos los botones; el del sistema queda a un toque (.pnat).
+    if (!rq) { raiz.classList.add('pfs-on', 'pfs-sim'); return; }
     raiz.classList.add('pfs-on');
     let r;
     try { r = rq.call(raiz); } catch (_) { r = null; }
     if (r && r.then) r.then(bloquear).catch(() => { raiz.classList.remove('pfs-on'); nativoFs(v); });
     else if (!r && !fsEl()) setTimeout(() => { if (!fsEl()) raiz.classList.remove('pfs-on'); }, 600);
   };
+  window.__pelipeNativo = nativoFs;
   const salirFs = () => {
-    raiz.classList.remove('pfs-on');
+    raiz.classList.remove('pfs-on', 'pfs-sim');
     if (fsEl()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (_) { } }
   };
   document.addEventListener('click', e => {

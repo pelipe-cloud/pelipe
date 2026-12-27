@@ -34,7 +34,8 @@ export function mergeCloud(c) {
     if (!x || !x.k) continue;
     const o = m.get(x.k);
     if (!o) m.set(x.k, { k: String(x.k), id: String(x.id || ''), titulo: String(x.titulo || ''), ot: String(x.ot || ''), anio: String(x.anio || ''), tipo: String(x.tipo || ''), t: Number(x.t) || 0, v: x.v ? 1 : 0 });
-    else if (x.v) o.v = 1;
+    else if ((Number(x.t) || 0) > (Number(o.t) || 0)) Object.assign(o, { anio: String(x.anio || ''), t: Number(x.t), v: x.v ? 1 : 0 }); // manda lo último que hizo la persona, en cualquier equipo
+    else if (x.v && (Number(x.t) || 0) === (Number(o.t) || 0)) o.v = 1;
   }
   write([...m.values()].sort((a, b) => a.t - b.t));
   push();
@@ -44,32 +45,55 @@ export function setSync(fn) { syncFn = fn; if (fn) push(); }
 
 export const hayPendientes = () => read().some(x => !x.v);
 
+const esEp = x => String(x.k).startsWith('ep:');
 const coincide = (x, p) => {
+  if (esEp(x)) return false;
   if (x.id && p.tmdb && String(p.tmdb) === String(x.id)) return true;
   const y = Number(x.anio) || 0;
   const t = norm(p.titulo);
   return !!t && (t === norm(x.titulo) || (x.ot && t === norm(x.ot))) && (!y || !p.anio || Math.abs(Number(p.anio) - y) <= 1);
 };
 
-/** Solicitudes sin ver cuyo título ya está en el catálogo: [{ x, p }] */
-export function pendientes(all) {
+/** Solicitudes sin ver cuyo título ya está en el catálogo, y series seguidas con episodios nuevos: [{ x, p, ep }]. nEps(p) = episodios disponibles */
+export function pendientes(all, nEps) {
   const out = [];
   for (const x of read()) {
     if (x.v) continue;
+    if (esEp(x)) { // serie que sigue: hay más episodios que la última vez que la abrió
+      const p = all.find(q => String(q.id) === x.k.slice(3)), n = p && nEps ? nEps(p) : 0;
+      if (p && n > Number(x.anio)) out.push({ x, p, ep: n });
+      continue;
+    }
     const p = all.find(q => coincide(x, q));
     if (p) out.push({ x, p });
   }
   return out;
 }
 
-export function visto(k) {
+export function visto(k, n) {
   const a = read(), x = a.find(y => y.k === k);
+  if (x && esEp(x)) { if (Number(n) > Number(x.anio)) { x.anio = String(n); x.t = Date.now(); write(a); push(); } return; }
   if (x && !x.v) { x.v = 1; write(a); push(); }
 }
 
 /** Abrir un título del catálogo (por cualquier camino) también cuenta como visto el aviso de esa solicitud. */
-export function vistoPorTitulo(p) {
+export function vistoPorTitulo(p, n) {
   const a = read(); let ch = false;
+  for (const x of a) if (!x.v && x.k === 'ep:' + p.id && Number(n) > Number(x.anio)) { x.anio = String(n); x.t = Date.now(); ch = true; }
   for (const x of a) if (!x.v && coincide(x, p)) { x.v = 1; ch = true; }
   if (ch) { write(a); push(); }
+}
+
+/* ---------- «Avísame» ----------
+   Un estreno se guarda igual que una solicitud (k = tmdb:<id>). Una serie en emisión se guarda como k = ep:<id de la serie>,
+   con los episodios que ya había en `anio` y sin título (así las versiones viejas de la app no la confunden con una solicitud). */
+export const sigue = k => read().some(x => x.k === k && !x.v);
+export function seguirSerie(id, n) {
+  const a = read().filter(x => x.k !== 'ep:' + id);
+  a.push({ k: 'ep:' + id, id: '', titulo: '', ot: '', anio: String(n || 0), tipo: 'ep', t: Date.now(), v: 0 });
+  write(a); push();
+}
+export function dejar(k) {
+  const a = read(), x = a.find(y => y.k === k);
+  if (x) { x.v = 1; x.t = Date.now(); write(a); push(); }
 }

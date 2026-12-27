@@ -3,6 +3,9 @@ import * as Lg from './logros.js';
 import * as Pd from './pedidos.js';
 import { saludPage } from './admin-salud.js';
 import { vistasPage } from './admin-vistas.js';
+import { cierre } from './cierre.js';
+import { ic } from './iconos.js';
+import * as Sala from './sala.js';
 import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
 
 (() => {
@@ -83,6 +86,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     }
     return out;
   }
+  const terminadas = () => { try { const a = JSON.parse(lsGet('pelipe:terminadas')); return Array.isArray(a) ? a.filter(x => x && x.id) : []; } catch { return []; } };
   const recents = {
     get() { try { return JSON.parse(localStorage.getItem(LS_REC)) || []; } catch { return []; } },
     push(p) { try { localStorage.setItem(LS_REC, JSON.stringify([p.id, ...this.get().filter(x => x !== p.id)].slice(0, 20))); } catch { } }
@@ -116,8 +120,18 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   }
   // Progreso de reproducción ("Continuar viendo"): solo para videos propios (.mp4/.webm/HLS), donde se puede medir
   const progOf = id => data.progreso.find(m => !m.del && same(m.id, id));
+  // Idioma elegido en cada título: se recuerda en este navegador y viaja con «Continuar viendo» (campo `lg`, el mismo de la app)
+  const idiomas = () => { try { return JSON.parse(lsGet('pelipe:idiomas')) || {}; } catch { return {}; } };
+  const guardarIdioma = (id, s) => { const m = idiomas(); delete m[id]; const e = Object.entries(m).slice(-99); lsSet('pelipe:idiomas', JSON.stringify({ ...Object.fromEntries(e), [id]: { i: s.i || '', n: s.n || '', q: s.q || '' } })); };
+  function srvElegido(id, srvs) {
+    const m = idiomas()[id], pr = data.progreso.find(x => same(x.id, id)), i = m ? m.i : pr && pr.lg;
+    if (i == null) return 0;
+    const k = [x => m && x.i === i && (x.n || '') === m.n && x.q === m.q, x => m && x.i === i && x.q === m.q, x => (x.i || '') === i].map(f => srvs.findIndex(f)).find(x => x >= 0);
+    return k == null ? 0 : k;
+  }
+  const lgDe = id => { const m = idiomas()[id], pr = data.progreso.find(x => same(x.id, id)), l = m ? m.i : pr && pr.lg; return l ? { lg: l } : {}; };
   function putProgress(p, t, d, ep) {
-    const m = { ...mini(p), t: Math.floor(t), d: Math.floor(d), ts: Date.now() };
+    const m = { ...mini(p), ...lgDe(p.id), t: Math.floor(t), d: Math.floor(d), ts: Date.now() };
     if (ep) m.ep = { t: Number(ep.t) || 1, e: Number(ep.e) || 1 };
     data.progreso = [m, ...data.progreso.filter(x => !same(x.id, p.id))].slice(0, 20);
   }
@@ -142,10 +156,10 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const pf = Lg.perfil();
     const nom = esc(pf.apodo || (user ? (user.displayName || user.email || '').split(/[\s@]/)[0] : ''));
     const foto = user && user.photoURL ? `<img class="avatar" src="${esc(user.photoURL)}" alt="" referrerpolicy="no-referrer">` : '';
-    const av32 = pf.avatar ? Lg.avatarHtml(32) : (foto || '<span class="avemo" style="--px:32px">🙂</span>');
+    const av32 = pf.avatar ? Lg.avatarHtml(32) : (foto || `<span class="avemo" style="--px:32px">${ic('persona')}</span>`);
     acct.innerHTML = user
-      ? `<button type="button" class="avbtn acctmore" title="Tu cuenta" aria-haspopup="menu" aria-expanded="false" aria-label="Menú de tu cuenta: perfil, logros, vincular App/TV y cerrar sesión">${av32}<span class="uname">${nom}</span><span class="car" aria-hidden="true">▾</span></button><div class="acctmenu" role="menu"><button type="button" class="mi mpers" role="menuitem"><span class="ic">${av32}</span><span class="mt"><b>${nom}</b>${pf.titulo ? `<small class="utitle">${esc(pf.titulo)}</small>` : ''}<small>Personalizar perfil</small></span></button><a class="mi" role="menuitem" href="#/logros"><span class="ic">🏆</span><span class="mt">Logros</span></a><a class="mi" role="menuitem" href="#/ninos"><span class="ic">🧒</span><span class="mt">Modo infantil</span></a><a class="mi" role="menuitem" href="#/vincular"><span class="ic">📺</span><span class="mt">Vincular App / TV</span></a><hr><button type="button" class="mi logout" role="menuitem"><span class="ic">🚪</span><span class="mt">Cerrar sesión en Pelipe</span></button></div>`
-      : `<span class="lgstack"><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">🏆</a><a class="btn ghost sm lgbtn" href="#/ninos" title="Modo infantil" aria-label="Modo infantil">🧒</a></span><span class="loginstack"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button><button class="btn ghost sm maillogin" type="button">✉ Con correo</button></span>`;
+      ? `<button type="button" class="avbtn acctmore" title="Tu cuenta" aria-haspopup="menu" aria-expanded="false" aria-label="Menú de tu cuenta: perfil, logros, vincular App/TV y cerrar sesión">${av32}<span class="uname">${nom}</span><span class="car" aria-hidden="true">▾</span></button><div class="acctmenu" role="menu"><button type="button" class="mi mpers" role="menuitem"><span class="ic">${av32}</span><span class="mt"><b>${nom}</b>${pf.titulo ? `<small class="utitle">${esc(pf.titulo)}</small>` : ''}<small>Personalizar perfil</small></span></button><a class="mi" role="menuitem" href="#/logros"><span class="ic">${ic('trofeo')}</span><span class="mt">Logros</span></a><a class="mi" role="menuitem" href="#/ninos"><span class="ic">${ic('nino')}</span><span class="mt">Modo infantil</span></a><a class="mi" role="menuitem" href="#/vincular"><span class="ic">${ic('tv')}</span><span class="mt">Vincular App / TV</span></a><hr><button type="button" class="mi logout" role="menuitem"><span class="ic">${ic('salir')}</span><span class="mt">Cerrar sesión en Pelipe</span></button></div>`
+      : `<span class="lgstack"><a class="btn ghost sm lgbtn" href="#/logros" title="Logros" aria-label="Logros">${ic('trofeo')}</a><a class="btn ghost sm lgbtn" href="#/ninos" title="Modo infantil" aria-label="Modo infantil">${ic('nino')}</a></span><span class="loginstack"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button><button class="btn ghost sm maillogin" type="button">${ic('correo')} Con correo</button></span>`;
     pintaCampana();
   }
 
@@ -155,19 +169,20 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     if (!Cloud.enabled || !Pd.hayPendientes()) { if (viejo) viejo.remove(); return; }
     let todo = [];
     try { todo = (await catalogRaw()).filter(visible); } catch { return; }
-    const pend = Pd.pendientes(todo);
+    const pend = Pd.pendientes(todo, countEps);
     const cur = document.getElementById('campana');
     if (!pend.length) { if (cur) cur.remove(); return; }
     const abierto = !!(cur && cur.classList.contains('open'));
     if (cur) cur.remove();
-    const items = pend.map(({ x, p }) => {
-      const href = p.href ? esc(p.href) : '#/ver/' + encodeURIComponent(p.id);
-      return `<div class="campit"><a href="${href}" data-k="${esc(x.k)}">${httpsUrl(p.poster) ? `<img src="${esc(tmdbImg(p.poster, 92))}" alt="" loading="lazy">` : ''}<span>🎉 Ya está: <b>${esc(p.titulo)}</b>${p.anio ? ' (' + esc(p.anio) + ')' : ''}<small>Toca para verla</small></span></a><button type="button" class="campx" data-k="${esc(x.k)}" aria-label="Descartar este aviso">✕</button></div>`;
+    const items = pend.map(({ x, p, ep }) => {
+      const fl = ep ? epsOf(p).flatMap(t => t.episodios.map(e => ({ t: t.n, e: e.n }))) : [], nv = ep ? fl[Number(x.anio)] || fl[fl.length - 1] : null;
+      const href = p.href ? esc(p.href) : '#/ver/' + encodeURIComponent(p.id) + (nv ? `?t=${nv.t}&e=${nv.e}` : '');
+      return `<div class="campit"><a href="${href}" data-k="${esc(x.k)}" data-n="${ep || ''}">${httpsUrl(p.poster) ? `<img src="${esc(tmdbImg(p.poster, 92))}" alt="" loading="lazy">` : ''}<span>${nv ? 'Episodio nuevo' : 'Ya está'}: <b>${esc(p.titulo)}</b>${nv ? ` T${nv.t} · E${nv.e}` : p.anio ? ' (' + esc(p.anio) + ')' : ''}<small>Toca para verla</small></span></a><button type="button" class="campx" data-k="${esc(x.k)}" data-n="${ep || ''}" aria-label="Descartar este aviso">✕</button></div>`;
     }).join('');
-    acct.insertAdjacentHTML('afterbegin', `<div class="campana${abierto ? ' open' : ''}" id="campana"><button type="button" class="btn ghost sm campbtn" aria-label="Avisos: ${pend.length} novedad(es) de lo que pediste" aria-expanded="${abierto}">🔔<b class="campn">${pend.length}</b></button><div class="camppanel" role="region" aria-label="Lo que pediste ya está">${items}</div></div>`);
+    acct.insertAdjacentHTML('afterbegin', `<div class="campana${abierto ? ' open' : ''}" id="campana"><button type="button" class="btn ghost sm campbtn" aria-label="Avisos: ${pend.length} novedad(es) de lo que pediste" aria-expanded="${abierto}">${ic('campana')}<b class="campn">${pend.length}</b></button><div class="camppanel" role="region" aria-label="Lo que pediste ya está">${items}</div></div>`);
   }
   function note() {
-    if (Cloud.enabled && !user) return `<div class="notice slim"><p>Inicia sesión con Google para guardar tus favoritas y listas en la nube y verlas desde cualquier dispositivo.</p><p style="margin-top:10px"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button> <button class="btn ghost sm maillogin" type="button">✉ Con correo (enlace)</button></p></div>`;
+    if (Cloud.enabled && !user) return `<div class="notice slim"><p>Inicia sesión con Google o con tu correo para guardar tus favoritas y listas en la nube y verlas desde cualquier dispositivo.</p><p class="entrar"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button> <button class="btn ghost sm maillogin" type="button">${ic('correo')} Con correo</button></p></div>`;
     if (!Cloud.enabled) return '<p class="muted">Tus favoritas y listas se guardan solo en este navegador.</p>';
     return '';
   }
@@ -231,6 +246,21 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   const visible = p => (!p.publicarEn || p.publicarEn <= Date.now()) && aptoNinos(p); // programadas: ocultas hasta su hora
   // Las series se guardan junto a las películas (tipo:'serie'); aquí se separan: catalog() = solo películas, seriesCat() = solo series
   const isSerie = p => !!p && p.tipo === 'serie';
+  // Reparto y dirección (`rep`, lo pone build.mjs): el equipo lee los datos en vivo, que no lo traen, así que se toma de catalogo.json
+  let repM = null;
+  async function conRep(list) {
+    if (!canPublish()) return list;
+    if (!repM) repM = new Map(((await staticCat()) || []).map(p => [p.id, { rep: p.rep, fic: p.fic, saga: p.saga }]));
+    return list.map(p => p.rep || !repM.get(p.id) ? p : { ...p, ...repM.get(p.id) });
+  }
+  // Búsqueda sin resultado: se anota (anónima) para las estadísticas del administrador. Una vez por texto en cada visita.
+  const buscNo = new Set();
+  function anotarBusqueda(txt) {
+    const q = String(txt || '').trim().replace(/\s+/g, ' ').slice(0, 60), k = norm(q);
+    if (k.length < 3 || canPublish() || kidsOn() || !Cloud.enabled || buscNo.has(k) || buscNo.size > 14) return;
+    buscNo.add(k);
+    Cloud.ensureUid().then(() => Cloud.sendBusqueda({ busca: q, equipo: 'Web', t: Date.now() })).catch(() => { });
+  }
   async function catalog(force) { return (await catalogRaw(force)).filter(visible).filter(p => !isSerie(p)); }
   async function seriesCat(force) { return (await catalogRaw(force)).filter(visible).filter(isSerie); }
   // Temporadas y episodios de una serie, ordenados y sin vacíos
@@ -239,7 +269,22 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     .filter(t => t.episodios.length).sort((a, b) => a.n - b.n);
   // Episodios anunciados desde el panel que aún no tienen video («1x11 | En espera…»): solo se muestran en la lista de su temporada
   const esperaOf = p => (Array.isArray(p && p.temporadas) ? p.temporadas : [])
-    .flatMap((t, i) => (Array.isArray(t.episodios) ? t.episodios : []).filter(e => e && e.espera && !serversOf(e).length).map(e => ({ t: Number(t.n) || i + 1, n: Number(e.n), titulo: String(e.titulo || '') })));
+    .flatMap((t, i) => (Array.isArray(t.episodios) ? t.episodios : []).filter(e => e && e.espera && !serversOf(e).length).map(e => ({ t: Number(t.n) || i + 1, n: Number(e.n), titulo: String(e.titulo || ''), estreno: /^\d{4}-\d{2}-\d{2}$/.test(e.estreno || '') ? e.estreno : '' })));
+  // Series en emisión: las que tienen episodios anunciados. Uno con fecha vencida hace más de 30 días ya no cuenta.
+  const isoDia = (d = 0) => { const x = new Date(Date.now() + d * 864e5); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const estrenoCorto = f => f && f >= isoDia() ? Number(f.slice(8)) + ' ' + MESES[Number(f.slice(5, 7)) - 1].slice(0, 3) : '';
+  const estrenoTxt = f => !f ? '' : f < isoDia() ? 'Muy pronto' : f === isoDia() ? 'Se estrena hoy' : f === isoDia(1) ? 'Se estrena mañana' : `Se estrena el ${Number(f.slice(8))} de ${MESES[Number(f.slice(5, 7)) - 1]}${f.slice(0, 4) !== isoDia().slice(0, 4) ? ' de ' + f.slice(0, 4) : ''}`;
+  const proxEp = p => esperaOf(p).filter(e => !e.estreno || e.estreno >= isoDia(-30)).sort((a, b) => a.t - b.t || a.n - b.n)[0] || null;
+  // Fila de temporada: sale y se va sola según la fecha. Qué títulos entran lo calcula build.mjs (campo `temas` de catalogo.json).
+  // Para verla fuera de fecha: ?especial=navidad, ?especial=halloween o ?especial=amor
+  const TEMPORADA = (() => {
+    const T = { navidad: 'Especial de Navidad', halloween: 'Especial de Halloween', amor: 'Amor y amistad' };
+    const f = ((location.search + location.hash).match(/especial=([a-z]+)/) || [])[1];
+    const d = new Date(), x = (d.getMonth() + 1) * 100 + d.getDate();
+    const k = T[f] ? f : x >= 1120 || x <= 106 ? 'navidad' : x >= 1001 && x <= 1102 ? 'halloween' : (x >= 901 && x <= 930) || (x >= 207 && x <= 214) ? 'amor' : '';
+    return k ? { k, titulo: k === 'amor' && x < 300 ? 'San Valentín' : T[k] } : null;
+  })();
   const countEps = p => epsOf(p).reduce((a, t) => a + t.episodios.length, 0);
   // El público lee catalogo.json (archivo estático que genera build.mjs): cero lecturas de Firestore por visita.
   // Si no existe o está vacío, se usa Firestore como respaldo. Quien puede publicar siempre ve los datos en vivo.
@@ -285,8 +330,12 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const img = httpsUrl(p.fondo) ? tmdbImg(p.fondo, SMALL ? 500 : 780) : (httpsUrl(p.poster) ? tmdbImg(p.poster, 500) : '');
     return `<a class="cwc" href="${p.href ? esc(p.href) : '#/ver/' + encodeURIComponent(p.id)}"><div class="cwi">${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(p.titulo)}">` : ''}<i class="pl" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.2-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7z"/></svg></i>${p.pct ? `<div class="prog"><i style="width:${Math.max(4, Math.min(100, Math.round(p.pct)))}%"></i></div>` : ''}</div><b>${esc(p.titulo)}</b><span>${esc(p.lbl || '')}</span></a>`;
   };
-  const cardLocal = p => `<a class="card" href="${p.href ? esc(p.href) : '#/ver/' + encodeURIComponent(p.id)}"><div class="poster">${httpsUrl(p.poster) ? `<img loading="lazy" src="${esc(tmdbImg(p.poster, SMALL ? 342 : 500))}" alt="${esc(p.titulo)}">` : ''}<i class="pl" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.2-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7z"/></svg></i>${gensOf(p)[0] ? `<div class="badge">${esc(cap(gensOf(p)[0]))}</div>` : ''}${isSerie(p) ? `<div class="qs"><span class="badge q">${p.tag ? esc(p.tag) : 'SERIE'}</span>${p.tag ? '' : qBadges(p) || '<span class="badge q">HD</span>'}</div>` : qualsOf(p).length ? `<div class="qs">${qBadges(p)}</div>` : ''}${p.pct ? `<div class="prog"><i style="width:${Math.max(4, Math.min(100, Math.round(p.pct)))}%"></i></div>` : ''}${p.rank ? `<div class="rank">${p.rank}</div>` : ''}</div><b>${esc(p.titulo)}</b><span>${esc(p.anio || '')}${p.votos ? ` · ♥ ${p.votos}` : ''}</span></a>`;
-  const rowLocal = (title, items, link) => items.length ? `<section class="row"><div class="row-h"><h2>${esc(title)}</h2>${link ? `<a href="${link}">Ver todo →</a>` : ''}</div><div class="scroller">${items.map(cardLocal).join('')}</div></section>` : '';
+  const cardLocal = p => `<a class="card" href="${p.href ? esc(p.href) : '#/ver/' + encodeURIComponent(p.id)}"><div class="poster">${httpsUrl(p.poster) ? `<img loading="lazy" src="${esc(tmdbImg(p.poster, SMALL ? 342 : 500))}" alt="${esc(p.titulo)}">` : ''}<i class="pl" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.2-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7z"/></svg></i>${gensOf(p)[0] ? `<div class="badge">${esc(cap(gensOf(p)[0]))}</div>` : ''}${isSerie(p) ? `<div class="qs"><span class="badge q">${p.tag ? esc(p.tag) : 'SERIE'}</span>${p.tag ? '' : qBadges(p) || '<span class="badge q">HD</span>'}</div>` : qualsOf(p).length ? `<div class="qs">${qBadges(p)}</div>` : ''}${p.pct ? `<div class="prog"><i style="width:${Math.max(4, Math.min(100, Math.round(p.pct)))}%"></i></div>` : ''}${p.rank ? `<div class="rank">${p.rank}</div>` : ''}</div><b>${esc(p.titulo)}</b><span>${esc(p.anio || '')}${p.votos ? ` · ${ic('corazonL')} ${p.votos}` : ''}</span></a>`;
+  const rowLocal = (title, items, link, txt) => items.length ? `<section class="row"><div class="row-h"><h2>${esc(title)}</h2>${link ? `<a href="${link}">${txt || 'Ver todo'} →</a>` : ''}</div><div class="scroller">${items.map(cardLocal).join('')}</div></section>` : '';
+  // Botón «Avísame». x: { serie: id, n: episodios que ya hay } o { id: TMDB, titulo, anio, tipo }
+  const avisTxt = on => ic('campana') + (on ? ' Te avisaremos' : ' Avísame');
+  const avisPinta = b => { const on = Pd.sigue(b.dataset.serie ? 'ep:' + b.dataset.serie : 'tmdb:' + b.dataset.id); b.innerHTML = avisTxt(on); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
+  const avisBtn = x => { const on = Pd.sigue(x.serie ? 'ep:' + x.serie : 'tmdb:' + x.id); return `<button type="button" class="btn ghost sm avis ${on ? 'on' : ''}" aria-pressed="${on}" ${x.serie ? `data-serie="${esc(x.serie)}" data-n="${x.n}"` : `data-id="${esc(x.id)}" data-titulo="${esc(x.titulo)}" data-anio="${esc(x.anio)}" data-tipo="${esc(x.tipo)}"`}>${avisTxt(on)}</button>`; };
   // Continuar viendo: cada póster lleva una ✕ para quitarlo de la lista
   const rowCont = (title, items) => items.length ? `<section class="row" id="rcont"><div class="row-h"><h2>${esc(title)}</h2></div><div class="scroller">${items.map(p => `<div class="cw cwide">${cardWide(p)}<button class="cx" type="button" data-cx="${esc(p.id)}" aria-label="Quitar de Continuar viendo" title="Quitar de Continuar viendo">✕</button></div>`).join('')}</div></section>` : '';
   const gridLocal = items => `<div class="grid">${items.map(cardLocal).join('')}</div>`;
@@ -425,8 +474,8 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     let lastFlush = 0;
     // Al terminar: película → se quita; episodio → "Continuar viendo" pasa al siguiente (si hay)
     const finish = () => {
-      if (ep && next) data.progreso = [{ ...mini(p), t: 0, d: 1, sig: 1, ep: { t: next.t, e: next.e }, ts: Date.now() }, ...data.progreso.filter(x => !same(x.id, p.id))].slice(0, 20);
-      else dropProgress(p.id);
+      if (ep && next) data.progreso = [{ ...mini(p), ...lgDe(p.id), t: 0, d: 1, sig: 1, ep: { t: next.t, e: next.e }, ts: Date.now() }, ...data.progreso.filter(x => !same(x.id, p.id))].slice(0, 20);
+      else { dropProgress(p.id); lsSet('pelipe:terminadas', JSON.stringify([{ id: p.id, ts: Date.now() }, ...terminadas().filter(x => !same(x.id, p.id))].slice(0, 60))); } // para «Porque viste…»
     };
     const mem = () => {
       const d = v.duration, t = v.currentTime;
@@ -441,10 +490,54 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     leave = flush;
   }
 
+  // Si el video se queda cargando en un punto (12 s sin avanzar) o se corta la conexión, se vuelve a cargar solo en el mismo minuto
+  function noTrabarse(v, vivo) {
+    let pos = -1, desde = 0, veces = 0, ok = 0;
+    const recargar = () => {
+      if (veces >= 4 || !vivo() || !v.isConnected) return;
+      veces++; desde = Date.now();
+      const t = v.currentTime || pos || 0, s = v.currentSrc || v.src;
+      if (!s || s.startsWith('blob:')) return;
+      v._recarga = true;
+      v.src = s; v.load();
+      v.addEventListener('loadedmetadata', () => { try { if (t > 1) v.currentTime = t; } catch { } v.play().catch(() => { }); setTimeout(() => { v._recarga = false; }, 1500); }, { once: true });
+      setTimeout(() => { v._recarga = false; }, 15000);
+    };
+    const it = setInterval(() => {
+      if (!vivo() || !v.isConnected) { clearInterval(it); return; }
+      const t = v.currentTime, atras = document.hidden || v.paused || v.ended || v.seeking && v.readyState > 1;
+      if (t !== pos || atras) { if (t !== pos && !v.paused && ++ok > 60) { veces = 0; ok = 0; } pos = t; desde = Date.now(); return; }
+      if (v.readyState < 3 && Date.now() - desde > 12000 + veces * 6000) recargar();
+    }, 1000);
+    v.addEventListener('error', () => { if (v.error && v.error.code === 2) setTimeout(recargar, 2500); }); // 2 = se cortó la conexión
+  }
+
+  // Pantalla de bloqueo / centro de control: título, portada y controles del video
+  function mediaSesion(v, p, ep) {
+    const ms = navigator.mediaSession;
+    if (!ms || !p || !window.MediaMetadata) return;
+    const e = ep && epsOf(p).filter(t => t.n === ep.t).flatMap(t => t.episodios).find(x => x.n === ep.e);
+    const art = [[p.poster, 500, '500x750'], [p.fondo, 780, '780x439']].filter(x => httpsUrl(x[0])).map(x => ({ src: tmdbImg(x[0], x[1]), sizes: x[2] }));
+    const on = (k, f) => { try { ms.setActionHandler(k, f); } catch { } };
+    const ir = t => { const d = isFinite(v.duration) ? v.duration : Infinity; v.currentTime = Math.max(0, Math.min(d - 0.2, t)); };
+    const poner = () => {
+      if (!v.isConnected) return;
+      ms.metadata = new MediaMetadata({ title: p.titulo + (ep ? ` · T${ep.t} E${ep.e}` : ''), artist: (e && e.titulo) || (p.anio ? String(p.anio) : ''), album: 'Pelipe.online', artwork: art.length ? art : [{ src: new URL('icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }] });
+      on('play', () => { v.play().catch(() => { }); }); on('pause', () => v.pause());
+      on('seekbackward', x => ir(v.currentTime - (x.seekOffset || 10))); on('seekforward', x => ir(v.currentTime + (x.seekOffset || 10)));
+      on('seekto', x => ir(x.seekTime));
+      pos();
+    };
+    const pos = () => { try { if (isFinite(v.duration) && v.duration > 0) ms.setPositionState({ duration: v.duration, playbackRate: v.playbackRate || 1, position: Math.min(v.currentTime, v.duration) }); } catch { } };
+    v.addEventListener('play', poner);
+    ['seeked', 'ratechange', 'durationchange'].forEach(x => v.addEventListener(x, () => { if (!v.paused) pos(); }));
+  }
+
   // Conecta el <video>: HLS, retomar donde se quedó, subtítulos (.srt/.vtt), audio y progreso.
   async function wireVideo(root, p, opts = {}) {
     const v = root.querySelector('video');
     if (!v) return;
+    const gen = v._gen = (v._gen || 0) + 1, vivo = () => v._gen === gen; // el mismo <video> puede servir para varios episodios
     const st = { hls: null };
     v._st = st; // para poder detener HLS al cambiar de servidor
     const fragOf = (() => { try { return new URLSearchParams(new URL(String((p && p.url) || '')).hash.slice(1)); } catch { return new URLSearchParams(); } })();
@@ -474,7 +567,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       if (ui.audios.length > 1 && fragNow.get('a') === null) parts.push(`<label>Audio <select id="selaud">${ui.audios.map((a, i) => `<option value="${i}">${esc(a.n)}</option>`).join('')}</select></label>`);
       // Enviar a la TV: Chromecast (Chrome/Edge, Remote Playback API). Safari trae AirPlay propio. Solo para videos directos (.mp4/.webm), no HLS por MSE
       const castOk = !!v.remote && !v.webkitShowPlaybackTargetPicker && !(v.src || '').startsWith('blob:'); // Safari ya trae su icono de AirPlay en los controles
-      if (castOk) parts.push('<button type="button" id="btncast" class="btn ghost" title="Ver en la TV">📺 Ver en la TV</button>');
+      if (castOk) parts.push('<button type="button" id="btncast" class="btn ghost" title="Ver en la TV">' + ic('tv') + ' Ver en la TV</button>');
       bar.hidden = !parts.length;
       bar.innerHTML = parts.join('');
       const bc = bar.querySelector('#btncast');
@@ -630,6 +723,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       });
     };
     v.textTracks.addEventListener('change', () => {
+      if (!vivo()) return;
       const i = ui.subs.findIndex(s => s.track.mode === 'showing');
       if (i !== ui.sub) { ui.sub = i; lsSet(LS_SUB, i >= 0 ? ui.subs[i].n : 'off'); const sel = bar && bar.querySelector('#selsub'); if (sel) sel.value = String(i); }
     });
@@ -645,6 +739,8 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     }
     renderBar();
     if (p && opts.track !== false) trackProgress(v, p, opts.ep, opts.next);
+    mediaSesion(v, p, opts.ep);
+    if (p && main && main.tipo === 'file') noTrabarse(v, vivo);
     if (opts.goNext) siguienteAuto(v, opts);
     if (opts.intro) saltarIntro(v, opts);
     if (autoplayNext) { autoplayNext = false; v.play().catch(() => { }); } // llegó aquí por "siguiente episodio" automático
@@ -658,13 +754,13 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     let AV = AV0, fin = 0, marcado = false; // AV = duración de la cuenta, fin = segundo en que termina la cuenta
     let box = null, cancelado = false, ido = false;
     const quitar = () => { if (box) { box.remove(); box = null; } };
-    const ir = () => { if (ido) return; if (window.__pelipeStop && window.__pelipeStop()) { ido = true; quitar(); return; } /* temporizador «al terminar el episodio» */ ido = true; quitar(); autoplayNext = true; opts.goNext(); };
+    const ir = () => { if (ido) return; if (window.__pelipeStop && window.__pelipeStop()) { ido = true; quitar(); return; } /* temporizador «al terminar el episodio» */ ido = true; quitar(); autoplayNext = true; if ('webkitEnterFullscreen' in v && !document.fullscreenEnabled) videoTocado = v; opts.goNext(); };
     const mostrar = () => {
       box = document.createElement('div');
       box.className = 'pnext';
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-label', 'Siguiente episodio');
-      box.innerHTML = `<div class="pnext-r">${opts.nextThumb ? `<img src="${esc(opts.nextThumb)}" alt="">` : ''}<div class="pnext-t"><small>Siguiente episodio</small><b>${esc(opts.nextLabel || '')}</b><p>Empieza en <span class="pn-s">${AV}</span> s</p></div></div><div class="pnext-bar"><i></i></div><div class="pnext-b"><button type="button" class="btn sm" data-a="ya">▶ Reproducir ahora</button><button type="button" class="btn ghost sm" data-a="no">Cancelar</button></div>`;
+      box.innerHTML = `<div class="pnext-r">${opts.nextThumb ? `<img src="${esc(opts.nextThumb)}" alt="">` : ''}<div class="pnext-t"><small>Siguiente episodio</small><b>${esc(opts.nextLabel || '')}</b><p>Empieza en <span class="pn-s">${AV}</span> s</p></div></div><div class="pnext-bar"><i></i></div><div class="pnext-b"><button type="button" class="btn sm" data-a="ya">${ic('play')} Reproducir ahora</button><button type="button" class="btn ghost sm" data-a="no">Cancelar</button></div>`;
       pl.appendChild(box);
       void box.offsetWidth; // fuerza el pintado inmediato
       box.addEventListener('click', e => {
@@ -675,7 +771,9 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       const ya = box.querySelector('[data-a="ya"]');
       if (!document.fullscreenElement) ya.focus({ preventScroll: true });
     };
+    const gen = v._gen;
     const revisar = () => {
+      if (v._gen !== gen) return;
       const d = v.duration, t = v.currentTime;
       if (!isFinite(d) || d < 90 || ido) return;
       // Con marca de créditos (y que quede tiempo): la cuenta empieza ahí y dura AVC s; si no, 40 s antes del final
@@ -693,7 +791,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     };
     v.addEventListener('timeupdate', revisar);
     // refuerzo: en pantalla completa el navegador a veces no avisa/pinta sin mover el mouse; se revisa cada 0,5 s sin depender de eventos
-    const tic = setInterval(() => { if (!document.contains(v)) { clearInterval(tic); return; } if (!v.paused) revisar(); }, 500);
+    const tic = setInterval(() => { if (!document.contains(v) || v._gen !== gen) { clearInterval(tic); return; } if (!v.paused) revisar(); }, 500);
     v.addEventListener('ended', () => { if (cancelado) quitar(); else ir(); });
   }
   // "Saltar intro": aparece mientras el video está dentro de la franja marcada
@@ -756,7 +854,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
           <p class="sub">Escribe el título y elige la correcta de la lista.</p>
           <div class="pedir-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pd-q" placeholder="Ej: Matrix, Coco, Gladiador…" autocomplete="off" maxlength="120" aria-label="Título de la película o serie"></div>
           <ul class="psug" id="pd-sug"></ul>
-          <div class="pedir-mail"><label for="pd-mail">Tu correo (opcional, para avisarte cuando esté)</label><input id="pd-mail" type="email" placeholder="tucorreo@ejemplo.com" autocomplete="email" maxlength="120"><small class="pedir-nota" style="display:block;opacity:.7;margin-top:4px;font-size:.78rem">Si no dejas correo, te avisamos con una notificación en la web (🔔 campanita) cuando esté.</small></div>
+          <div class="pedir-mail"><label for="pd-mail">Tu correo (opcional, para avisarte cuando esté)</label><input id="pd-mail" type="email" placeholder="tucorreo@ejemplo.com" autocomplete="email" maxlength="120"><small class="pedir-nota" style="display:block;opacity:.7;margin-top:4px;font-size:.78rem">Si no dejas correo, te avisamos con una notificación en la web con la campana cuando esté.</small></div>
           <input type="text" id="pd-honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
           <div class="pedir-send"><small>Máximo 5 solicitudes por día. Revisamos todas.</small><button type="button" class="pedir-go" id="pd-go" disabled>Enviar solicitud</button></div>
         </div>
@@ -828,7 +926,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     go.addEventListener('click', async () => {
       if (!sel || $('pd-honey').value) return;
       const u = usados();
-      if (u.n >= 5) { toast('Ya enviaste 5 solicitudes hoy. Vuelve mañana 🙂'); return; }
+      if (u.n >= 5) { toast('Ya enviaste 5 solicitudes hoy. Vuelve mañana.'); return; }
       const nombre = sel.libre ? sel.title : (sel.title || sel.name || ''), anio = sel.libre ? '' : (sel.release_date || sel.first_air_date || '').slice(0, 4);
       const clave = norm(nombre) + anio;
       if (u.t.includes(clave)) { toast('Ya pediste esta película hoy. ¡La revisaremos pronto!'); return; }
@@ -873,6 +971,71 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     });
   }
 
+  /* ---------- «Porque viste…»: lo último que vio (al menos 10 min o un cuarto) y los títulos que más se le parecen ---------- */
+  function porqueViste(todo) {
+    const nada = { p: null, l: [] };
+    const fin = terminadas(), m = [...data.progreso.filter(x => !x.del), ...fin.map(x => ({ ...x, fin: 1 }))].sort((a, b) => (b.ts || 0) - (a.ts || 0)).find(x => (x.fin || x.sig || x.t >= 600 || x.t / x.d > 0.25) && todo.some(p => same(p.id, x.id)));
+    if (!m) return nada;
+    const p = todo.find(x => same(x.id, m.id)), l = parecidos(p, todo);
+    return l.length >= 4 ? { p, l } : nada;
+  }
+  // Los títulos que más se parecen a p entre `todo`, sin lo que ya vio
+  function parecidos(p, todo) {
+    const visto = new Set([...data.progreso, ...terminadas(), p].map(x => String(x.id)));
+    const g = x => gensOf(x).map(norm), cu = new Map();
+    todo.forEach(x => new Set(g(x)).forEach(k => cu.set(k, (cu.get(k) || 0) + 1)));
+    const mios = g(p), peso = k => Math.log(1 + todo.length / (cu.get(k) || 1)) * (k === mios[0] ? 1.6 : 1); // un género raro dice más que «Acción»
+    return todo.filter(x => !visto.has(String(x.id))).map(x => {
+      const c = g(x).filter(k => mios.includes(k));
+      const s = c.reduce((a, k) => a + peso(k), 0) + (x.saga && p.saga && x.saga.id === p.saga.id ? 6 : 0);
+      return { x, s: s ? s + (isSerie(x) === isSerie(p) ? 0.6 : 0) + (Number(x.calificacion) || 0) / 12 - Math.min(1, Math.abs((Number(x.anio) || 0) - (Number(p.anio) || 0)) / 40) : 0 };
+    }).filter(o => o.s > 0).sort((a, b) => b.s - a.s).slice(0, 12).map(o => o.x);
+  }
+
+  /* ---------- «Tu año en Pelipe»: del 15 de diciembre al 10 de enero ---------- */
+  const enResumen = () => { const d = new Date(), x = (d.getMonth() + 1) * 100 + d.getDate(); return x >= 1215 || x <= 110 || /especial=resumen/.test(location.search + location.hash); };
+  function resumenBanner() {
+    if (kidsOn() || !enResumen()) return '';
+    const a = Lg.anual();
+    return a && a.horas >= 0.5 ? `<a class="resu" href="#/resumen"><span>${ic('brillo')}</span><span><b>Tu ${a.y} en Pelipe</b><small>${esc(Lg.horasTxt(a.horas))} de pelis y series. Mira tu resumen</small></span><span class="go">›</span></a>` : '';
+  }
+  async function resumenPage() {
+    setNav('');
+    const a = Lg.anual();
+    document.title = 'Tu año en Pelipe — Pelipe.online';
+    if (!a || a.horas < 0.05) { app.innerHTML = '<div class="wrap"><h1>Tu año en Pelipe</h1><p class="empty">Todavía no hay suficiente para tu resumen. Ve algo y vuelve.</p></div>'; return; }
+    if (!a.genero) { // sin tiempo por género todavía: el que más se repite en lo que vio y en sus favoritas
+      let todo = []; try { todo = await catalogRaw(); } catch { }
+      const c = {}; [...data.progreso, ...data.favoritos].forEach(x => { const p = todo.find(q => same(q.id, x.id)), g = p && gensOf(p)[0]; if (g) c[g] = (c[g] || 0) + 1; });
+      a.genero = (Object.entries(c).sort((x, y) => y[1] - x[1])[0] || [''])[0];
+    }
+    const nom = Lg.perfil().apodo || (user ? (user.displayName || '').split(' ')[0] : ''), pl = (n, u, v) => n === 1 ? u : v;
+    const L = [[a.mv, pl(a.mv, 'película terminada', 'películas terminadas')], [a.ep, pl(a.ep, 'episodio', 'episodios')], [a.dias, pl(a.dias, 'día viendo Pelipe', 'días viendo Pelipe')], [a.racha, pl(a.racha, 'día seguido, tu mejor racha', 'días seguidos, tu mejor racha')]].filter(x => x[0] > 0);
+    const T = [a.genero && ['Tu género', cap(a.genero)], a.mes >= 0 && ['Tu mes', cap(MESES[a.mes])], a.maraton >= 1 && ['Tu maratón', Lg.horasTxt(a.maraton) + ' en un día'], ['Tu nivel', a.nivelNombre], a.medallas > 0 && ['Logros', a.medallas + ' ' + pl(a.medallas, 'desbloqueado', 'desbloqueados')]].filter(Boolean);
+    app.innerHTML = `<div class="wrap"><section class="rsm"><p class="rsm-n">${nom ? esc(nom) + ', este' : 'Este'} fue tu ${a.y} en Pelipe</p><p class="rsm-h"><b>${esc(Lg.horasTxt(a.horas))}</b><span>frente a la pantalla</span></p>
+      <div class="rsm-g">${L.map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('')}</div>
+      <dl class="rsm-t">${T.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>
+      <div class="actions" style="justify-content:center"><button class="btn" id="rs-c" type="button">Compartir imagen</button><a class="btn ghost" href="#/logros">Ver mis logros</a></div></div>`;
+    document.getElementById('rs-c').addEventListener('click', async e => {
+      const b = e.currentTarget; b.disabled = true;
+      try {
+        try { await document.fonts.load('200px "Bebas Neue"'); } catch { }
+        const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+        const x = c.getContext('2d'), F = (t, s, y, col, w, px = 540, al = 'center') => { x.font = `${w || 600} ${s}px ${w === 'B' ? '"Bebas Neue",Impact' : 'Inter,system-ui'},sans-serif`.replace(/^B /, '400 '); x.fillStyle = col; x.textAlign = al; x.fillText(t, px, y); };
+        const gr = x.createLinearGradient(0, 0, 700, 1350); gr.addColorStop(0, '#2a1420'); gr.addColorStop(0.5, '#12121a'); gr.addColorStop(1, '#0c2624'); x.fillStyle = gr; x.fillRect(0, 0, 1080, 1350);
+        F('PELIPE.ONLINE', 74, 130, '#ff5a36', 'B'); F(`${nom ? nom + ', este' : 'Este'} fue tu ${a.y}`, 46, 215, '#f2f2f7', 600);
+        F(Lg.horasTxt(a.horas).toUpperCase(), 250, 465, '#ffffff', 'B'); F('frente a la pantalla', 38, 525, '#9a9ab0', 500);
+        L.slice(0, 4).forEach(([n, t], i) => { const px = i % 2 ? 790 : 290, y = 690 + Math.floor(i / 2) * 170; F(String(n), 110, y, '#2ec4b6', 'B', px); F(t.split(',')[0], 32, y + 46, '#d6d6e2', 500, px); });
+        T.slice(0, 4).forEach(([k, v], i) => { const y = 1050 + i * 62; F(k, 34, y, '#9a9ab0', 500, 150, 'left'); F(String(v), 34, y, '#ffffff', 700, 930, 'right'); });
+        F('Películas y series libres', 28, 1312, '#9a9ab0', 500);
+        const bl = await new Promise(ok => c.toBlob(ok, 'image/png')), f = new File([bl], `mi-${a.y}-en-pelipe.png`, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [f] }) && matchMedia('(pointer:coarse)').matches) await navigator.share({ files: [f], text: `Mi ${a.y} en Pelipe.online` });
+        else { const l = document.createElement('a'); l.href = URL.createObjectURL(bl); l.download = f.name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 5000); toast('Imagen descargada.'); }
+      } catch (er) { if (!er || er.name !== 'AbortError') toast('No se pudo crear la imagen.'); }
+      b.disabled = false;
+    });
+  }
+
   async function home() {
     setNav('inicio');
     if (!Cloud.enabled) { app.innerHTML = needCloud(); return; }
@@ -888,6 +1051,19 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const byId = id => list.find(p => same(p.id, id));
     // Continuar viendo: solo aparece si la persona dejó algo a medias (videos propios, donde se puede medir)
     const recientes = [...list, ...serAll].sort((a, b) => (b.creado || 0) - (a.creado || 0)).slice(0, 12); // películas y series mezcladas, lo último subido primero
+    const emision = serAll.map(s => ({ s, x: proxEp(s) })).filter(o => o.x)
+      .sort((a, b) => (a.x.estreno || '9').localeCompare(b.x.estreno || '9') || (b.s.creado || 0) - (a.s.creado || 0)).slice(0, 20)
+      .map(({ s, x }) => ({ ...s, generos: '', genero: '', tag: `T${x.t} · E${x.n}${estrenoCorto(x.estreno) ? ' · ' + estrenoCorto(x.estreno) : ''}` })) // la que estrena antes, primero; sin la etiqueta del género para que quepa la fecha
+    const porque = porqueViste([...list, ...serAll]);
+    let temporada = [];
+    if (TEMPORADA) {
+      let todo = [...list, ...serAll];
+      if (canPublish()) { const m = new Map(((await staticCat()) || []).map(p => [p.id, p.temas])); todo = todo.map(p => ({ ...p, temas: m.get(p.id) })); } // el equipo lee los datos en vivo, que no traen `temas`
+      const de = p => (p.temas && p.temas[TEMPORADA.k]) || null;
+      temporada = todo.filter(de).sort((a, b) => de(b).p - de(a).p || (b.creado || 0) - (a.creado || 0)).slice(0, 20)
+        .map(p => { const v = de(p); return v.e ? { ...p, generos: '', genero: '', tag: `T${v.t} · E${v.e}`, href: `#/ver/${encodeURIComponent(p.id)}?t=${v.t}&e=${v.e}` } : p; });
+      if (temporada.length < 3) temporada = []; // con uno o dos títulos no vale la pena la fila
+    }
     const cont = data.progreso.filter(m => !m.del).map(m => {
       const s = m.ep ? serAll.find(y => same(y.id, m.id)) : null, x = s || byId(m.id);
       if (!x || !m.d) return null;
@@ -908,7 +1084,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
             <div class="meta-line"><span>${esc(f.anio || '')}</span>${f.duracion ? `<span>${esc(fmtDur(f.duracion))}</span>` : ''}${isSerie(f) ? `<span>${epsOf(f).length} temporada${epsOf(f).length === 1 ? '' : 's'}</span>` : ''}${qBadges(f, 'chip q')}${gensOf(f)[0] ? `<span class="chip">${esc(cap(gensOf(f)[0]))}</span>` : ''}</div>
             <p>${esc(f.sinopsis || '')}</p>
             <div class="actions">
-              <a class="btn" href="#/ver/${encodeURIComponent(f.id)}">▶ Ver ${isSerie(f) ? 'serie' : 'película'}</a>
+              <a class="btn" href="#/ver/${encodeURIComponent(f.id)}">${ic('play')} Ver ${isSerie(f) ? 'serie' : 'película'}</a>
               ${parseSource(f.trailer) ? `<button class="btn ghost htrailer" data-i="${i}">Ver tráiler</button>` : ''}
             </div>
           </div>
@@ -918,12 +1094,14 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       </section>
       ${kidsOn() ? '' : pedirHtml()}
       <div class="wrap" data-nosnippet>
-        ${rowCont('Continuar viendo 👀', cont)}
-        ${rowLocal('Subidas recientes 🍿', recientes)}
+        ${resumenBanner()}
+        ${rowCont('Continuar viendo', cont)}
+        ${rowLocal('Subidas recientes', recientes)}
+        ${rowLocal('Series en emisión', emision, '#/proximas?tipo=calendario', 'Ver calendario')}
+        ${TEMPORADA ? rowLocal(TEMPORADA.titulo, temporada) : ''}
         <div id="rk1"></div>
-        <div id="rks"></div>
         <div id="rk2"></div>
-        ${rowLocal('Te recomendamos… 👌', shuffle(list).slice(0, 10))}
+        ${porque.l.length ? rowLocal(`Porque viste ${porque.p.titulo}`, porque.l) : rowLocal('Te recomendamos…', shuffle(list).slice(0, 10))}
       </div>`;
     if (preBg && preUrl && preUrl !== 'none') {
       const nb = app.querySelector('#slider .slide.on .hero-bg');
@@ -945,16 +1123,15 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     // Se cuentan películas (100 más recientes) y series (50 más recientes) en la misma pasada
     const rankIn = [...list.slice(0, 120), ...serAll.slice(0, 60)];
     const fillRank = () => ranking(rankIn).then(rk => {
-      const r1 = document.getElementById('rk1'), r2 = document.getElementById('rk2'), rs = document.getElementById('rks');
+      const r1 = document.getElementById('rk1'), r2 = document.getElementById('rk2');
       if (!rk || !r1 || !r2) return;
       const n = (id, k) => (rk[k] && rk[k][id]) || 0;
       const top = (arr, extra) => arr.slice(0, 10).map((x, i) => ({ ...x, rank: i + 1, ...extra(x) }));
-      const sem = top([...list].sort((a, b) => n(b.id, 'sem') - n(a.id, 'sem') || n(b.id, 'tot') - n(a.id, 'tot') || (b.creado || 0) - (a.creado || 0)), () => ({}));
+      const sem = top([...list, ...serAll].sort( // películas y series juntas; ordena por las reacciones de los últimos 7 días
+        (a, b) => n(b.id, 'sem') - n(a.id, 'sem') || n(b.id, 'tot') - n(a.id, 'tot') || (b.creado || 0) - (a.creado || 0)), () => ({}));
       const votadas = top([...list, ...serAll].filter(x => n(x.id, 'tot') > 0).sort((a, b) => n(b.id, 'tot') - n(a.id, 'tot') || (b.creado || 0) - (a.creado || 0)), x => ({ votos: n(x.id, 'tot') }));
-      const semS = top([...serAll].sort((a, b) => n(b.id, 'sem') - n(a.id, 'sem') || n(b.id, 'tot') - n(a.id, 'tot') || (b.creado || 0) - (a.creado || 0)), () => ({}));
-      r1.innerHTML = rowLocal('Top Pelipe Semanales 🎬', sem);
-      if (rs) rs.innerHTML = rowLocal('Top Series Semanales 📺', semS);
-      r2.innerHTML = rowLocal('Las que más encantan ❤️', votadas);
+      r1.innerHTML = rowLocal('Top Pelipe', sem);
+      r2.innerHTML = rowLocal('Las que más encantan', votadas);
     });
     rkPending = fillRank; // si la página se vuelve a dibujar antes de que se active, solo cuenta la última versión
     if (rankCached()) fillRank(); else onActive(() => { if (rkPending === fillRank) fillRank(); });
@@ -1005,15 +1182,16 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     let list;
     const p = parseQuery();
     const mixto = !SER && !!p.q; // buscando desde el buscador: películas y series juntas
-    try { list = SER ? await seriesCat() : await catalog(); if (mixto) list = [...list, ...await seriesCat()]; } catch (e) { return failCloud(e); }
+    try { list = SER ? await seriesCat() : await catalog(); if (mixto) list = await conRep([...list, ...await seriesCat()]); } catch (e) { return failCloud(e); }
     const gm = [...genreMap(list).values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
     const years = [...new Set(list.map(x => String(x.anio || '')).filter(Boolean))].sort().reverse();
     const orden = p.orden || 'recientes';
     const items = list.filter(x =>
-      (!p.q || (h => norm(p.q).split(/\s+/).filter(Boolean).every(w => h.includes(w)))(norm([x.titulo, x.sinopsis, x.generos].join(' ')))) &&
+      (!p.q || (h => norm(p.q).split(/\s+/).filter(Boolean).every(w => h.includes(w)))(norm([x.titulo, x.sinopsis, x.generos, x.rep || ''].join(' ')))) &&
       (!p.genero || norm(gensOf(x)[0] || '') === norm(p.genero)) &&
       (!p.anio || String(x.anio) === p.anio) &&
       (!p.hasta || (Number(x.anio) > 0 && Number(x.anio) <= Number(p.hasta))));
+    if (mixto && !items.length && !p.genero && !p.anio) anotarBusqueda(p.q);
     if (orden === 'az') items.sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'));
     else if (orden === 'anio') items.sort((a, b) => (Number(b.anio) || 0) - (Number(a.anio) || 0));
     const titulo = p.q ? `Resultados para “${esc(p.q)}”` : p.genero ? esc(cap(p.genero)) : p.hasta ? `Clásicos (hasta ${esc(p.hasta)})` : SER ? 'Cajón de Series' : 'Catálogo Películas';
@@ -1061,12 +1239,30 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   }
 
   /* ---------- próximas: estrenos populares que se acercan (datos de TMDB, los genera build.mjs) ---------- */
+  // Calendario: por día, los episodios que faltan de las series en emisión y los estrenos de «Próximas»
+  async function calendario(J) {
+    let ser = []; try { ser = await seriesCat(); } catch { }
+    const hoy = isoDia(), solo = parseQuery().ver === 'pelipe', it = [];
+    for (const s of ser) for (const e of esperaOf(s)) if (e.estreno && e.estreno >= hoy) it.push({ f: e.estreno, a: 0, href: '#/ver/' + encodeURIComponent(s.id), poster: tmdbImg(s.poster, 92), t: s.titulo, d: `T${e.t} · E${e.n}${e.titulo && !/^en espera/i.test(e.titulo) ? ' · ' + e.titulo : ''}`, tag: 'En Pelipe', av: avisBtn({ serie: s.id, n: countEps(s) }) });
+    if (!solo) for (const [l, tipo, d] of [[J.peliculas, 'movie', 'Película'], [J.series, 'tv', 'Serie nueva']]) for (const x of Array.isArray(l) ? l : []) if (x && x.titulo && /^\d{4}-\d{2}-\d{2}$/.test(x.fecha || '') && x.fecha >= hoy) it.push({ f: x.fecha, a: 1, poster: tmdbImg(x.poster, 92), t: x.titulo, d: d + (x.generos ? ' · ' + String(x.generos).split(',')[0] : ''), av: avisBtn({ id: x.id, titulo: x.titulo, anio: x.fecha.slice(0, 4), tipo }) });
+    it.sort((x, y) => x.f.localeCompare(y.f) || x.a - y.a);
+    const dias = new Map(); it.forEach(x => dias.set(x.f, [...(dias.get(x.f) || []), x]));
+    const dia = f => { const d = new Date(f + 'T12:00:00'), t = cap(d.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', ...(f.slice(0, 4) !== hoy.slice(0, 4) ? { year: 'numeric' } : {}) })); return f === hoy ? 'Hoy · ' + t : f === isoDia(1) ? 'Mañana · ' + t : t; };
+    const pill = (t, h, on) => `<a class="sort ${on ? 'on' : ''}" href="${h}" aria-current="${on}">${t}</a>`;
+    app.innerHTML = `<div class="wrap"><h1 style="margin-bottom:6px">Calendario de estrenos</h1>
+      <p class="muted" style="max-width:70ch;margin-bottom:16px">Los que dicen «En Pelipe» son episodios de series que ya puedes ver aquí. Los demás son estrenos de cine y plataformas; con «Avísame» te enteras si llegan a Pelipe.</p>
+      <div class="filters prox-f"><div class="sorts" role="group" aria-label="Tipo">${pill('Películas', '#/proximas', false)}${pill('Series', '#/proximas?tipo=series', false)}${pill(ic('calendario') + ' Calendario', '#/proximas?tipo=calendario', true)}</div>
+        <span class="prox-sep" aria-hidden="true"></span><div class="sorts" role="group" aria-label="Mostrar">${pill('Todo', '#/proximas?tipo=calendario', !solo)}${pill('Solo en Pelipe', '#/proximas?tipo=calendario&ver=pelipe', solo)}</div></div>
+      ${dias.size ? [...dias].map(([f, l]) => `<section class="cal"><h2>${esc(dia(f))}</h2>${l.map(x => `<div class="cal-i">${httpsUrl(x.poster) ? `<img src="${esc(x.poster)}" alt="" loading="lazy">` : '<i></i>'}<div>${x.href ? `<a href="${x.href}"><b>${esc(x.t)}</b></a>` : `<b>${esc(x.t)}</b>`}<small>${esc(x.d)}</small>${x.tag ? `<em>${x.tag}</em>` : ''}</div>${x.av}</div>`).join('')}</section>`).join('') : `<p class="empty">${solo ? 'No hay episodios con fecha por ahora.' : 'Aún no hay estrenos cargados. Vuelve pronto.'}</p>`}
+      <p class="muted" style="font-size:.8rem;margin-top:26px">Fechas de TMDB; pueden cambiar.</p></div>`;
+  }
   async function proximas() {
     setNav('proximas');
     loading();
     let J = {};
     try { const r = await fetch('proximos.json'); if (r.ok) J = await r.json() || {}; } catch { }
     const q = parseQuery();
+    if (q.tipo === 'calendario') return calendario(J);
     const SER = q.tipo === 'series', ORD = q.orden === 'fecha' ? 'fecha' : 'pop';
     const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
     const day = x => new Date(x.fecha + 'T12:00:00');
@@ -1083,17 +1279,18 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       <h1 style="margin-bottom:6px">${SER ? 'Próximas Series' : 'Próximas en Cine'}</h1>
       <p class="muted" style="max-width:70ch;margin-bottom:16px">Los estrenos más populares que se acercan, en cines y plataformas. Aún no están disponibles para ver en Pelipe.online: es solo información.</p>
       <div class="filters prox-f">
-        <div class="sorts" role="group" aria-label="Tipo">${pill('Películas', go('pelis', ORD), !SER)}${pill('Series', go('series', ORD), SER)}</div>
+        <div class="sorts" role="group" aria-label="Tipo">${pill('Películas', go('pelis', ORD), !SER)}${pill('Series', go('series', ORD), SER)}${pill(ic('calendario') + ' Calendario', '#/proximas?tipo=calendario', false)}</div>
         <span class="prox-sep" aria-hidden="true"></span>
         <div class="sorts" role="group" aria-label="Ordenar por">${pill('Populares', go(q.tipo, 'pop'), ORD === 'pop')}${pill('Fecha de estreno', go(q.tipo, 'fecha'), ORD === 'fecha')}</div>
       </div>
       ${l.length ? '<div class="grid" id="pg"></div>' : `<p class="empty" id="pg">${SER ? 'Aún no hay estrenos de series cargados. Vuelve pronto.' : 'Aún no hay estrenos cargados. Vuelve pronto.'}</p>`}
-      <p class="muted" style="font-size:.8rem;margin-top:26px">Vía TMDB ¡Prepara tus Palomitas, Crispetas, Pochoclos! 🍿</p></div>`;
+      <p class="muted" style="font-size:.8rem;margin-top:26px">Vía TMDB ¡Prepara tus Palomitas, Crispetas, Pochoclos!</p></div>`;
     const cur = ORD === 'fecha' ? [...l].sort((a, b) => a.fecha.localeCompare(b.fecha)) : l;
     if (l.length) document.getElementById('pg').innerHTML = cur.map(card).join('');
     if (!l.length) return;
     // En PC: al pasar el cursor sale una ventana flotante con la info y el botón del tráiler (no hace falta hacer clic)
     const desk = window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches && innerWidth > 760;
+    const avisDe = x => avisBtn({ id: x.id, titulo: x.titulo, anio: x.fecha.slice(0, 4), tipo: SER ? 'tv' : 'movie' });
     const trUrl = x => /^[\w-]{6,20}$/.test(x.trailer || '') ? `https://www.youtube.com/watch?v=${x.trailer}` : '';
     if (desk) {
       let pk = document.getElementById('peekp');
@@ -1105,7 +1302,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       const show = a => {
         const x = cur[Number(a.dataset.i)]; if (!x) return;
         const tr = trUrl(x);
-        pk.innerHTML = `<h4>${esc(x.titulo)}</h4><div class="peek-meta"><span>${esc(fdate(x, true))}</span><span class="peek-r" style="font-size:.85rem">${esc(when(x))}</span>${x.generos ? `<span class="chip">${esc(String(x.generos).split(',')[0].trim())}</span>` : ''}</div><p>${esc(x.sinopsis || 'Sin sinopsis disponible.')}</p>${tr ? '<button class="btn sm" id="pktr" type="button">▶ Ver tráiler</button>' : ''}<p class="peek-note">Solo información: ${SER ? 'esta serie' : 'esta película'} aún no está disponible para ver en Pelipe.online.</p>`;
+        pk.innerHTML = `<h4>${esc(x.titulo)}</h4><div class="peek-meta"><span>${esc(fdate(x, true))}</span><span class="peek-r" style="font-size:.85rem">${esc(when(x))}</span>${x.generos ? `<span class="chip">${esc(String(x.generos).split(',')[0].trim())}</span>` : ''}</div><p>${esc(x.sinopsis || 'Sin sinopsis disponible.')}</p><div class="avis-f">${tr ? '<button class="btn sm" id="pktr" type="button">' + ic('play') + ' Ver tráiler</button>' : ''}${avisDe(x)}</div><p class="peek-note">Solo información: ${SER ? 'esta serie' : 'esta película'} aún no está disponible para ver en Pelipe.online.</p>`;
         pk.hidden = false;
         const r = a.getBoundingClientRect(), w = pk.offsetWidth, h = pk.offsetHeight;
         let px = r.right + 6; if (px + w > innerWidth - 8) px = r.left - w - 6; if (px < 8) px = Math.max(8, Math.min(innerWidth - w - 8, r.left));
@@ -1131,7 +1328,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       if (desk) return; // en PC la información sale al pasar el cursor
       const x = cur[Number(a.dataset.i)]; if (!x) return;
       const tr = /^[\w-]{6,20}$/.test(x.trailer || '') ? `https://www.youtube.com/watch?v=${x.trailer}` : '';
-      openModal(`<div class="proximo"><h2>${esc(x.titulo)}</h2><p class="muted">${esc(fdate(x, true))} · ${esc(when(x))}${x.generos ? ' · ' + esc(x.generos) : ''}</p><p style="margin:12px 0">${esc(x.sinopsis || 'Sin sinopsis disponible.')}</p>${tr ? '<button class="btn" id="ptr" type="button">▶ Ver tráiler</button>' : ''}<p class="muted" style="font-size:.8rem;margin-top:12px">Solo información: ${SER ? 'esta serie' : 'esta película'} aún no está disponible para ver en Pelipe.online.</p></div>`);
+      openModal(`<div class="proximo"><h2>${esc(x.titulo)}</h2><p class="muted">${esc(fdate(x, true))} · ${esc(when(x))}${x.generos ? ' · ' + esc(x.generos) : ''}</p><p style="margin:12px 0">${esc(x.sinopsis || 'Sin sinopsis disponible.')}</p><div class="avis-f">${tr ? '<button class="btn sm" id="ptr" type="button">' + ic('play') + ' Ver tráiler</button>' : ''}${avisDe(x)}</div><p class="muted" style="font-size:.8rem;margin-top:12px">Solo información: ${SER ? 'esta serie' : 'esta película'} aún no está disponible para ver en Pelipe.online.</p></div>`);
       const b = document.getElementById('ptr'); if (b) b.onclick = () => openTrailer(tr);
     });
   }
@@ -1179,15 +1376,15 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
 
   /* ---------- reacciones tipo Facebook (sin necesidad de registro) ---------- */
   const REACCIONES = [
-    ['like', '👍', 'Me gusta', '#2d88ff'], ['love', '❤️', 'Me encanta', '#f33e58'], ['haha', '😆', 'Me divierte', '#f7b125'],
-    ['wow', '😮', 'Me asombra', '#f7b125'], ['sad', '😢', 'Me entristece', '#f7b125'], ['angry', '😡', 'Me enoja', '#e9710f']
+    ['like', ic('like', '#2ec4b6'), 'Me gusta', '#2ec4b6'], ['love', ic('corazonL', '#f33e58'), 'Me encanta', '#f33e58'], ['haha', ic('risa', '#2ec4b6'), 'Me divierte', '#2ec4b6'],
+    ['wow', ic('wow', '#2ec4b6'), 'Me asombra', '#2ec4b6'], ['sad', ic('triste', '#2ec4b6'), 'Me entristece', '#2ec4b6'], ['angry', ic('enojo', '#ff5a36'), 'Me enoja', '#ff5a36']
   ];
   const reactHtml = () => `<div class="react" id="react">
       <div class="react-sum" id="rsum"><span class="muted">Cargando reacciones…</span></div>
-      <button type="button" class="link-btn" id="report" title="Avísanos si el video, el audio o los subtítulos fallan">⚑ Reportar un problema</button>
+      <button type="button" class="link-btn" id="report" title="Avísanos si el video, el audio o los subtítulos fallan">${ic('bandera')} Reportar un problema</button>
       <div class="react-act">
         <div class="react-pop" role="toolbar" aria-label="Reacciones">${REACCIONES.map(r => `<button type="button" data-t="${r[0]}" title="${r[2]}" aria-label="${r[2]}">${r[1]}</button>`).join('')}</div>
-        <button type="button" class="btn ghost" id="rmain"><span>👍</span> Me gusta</button>
+        <button type="button" class="btn ghost" id="rmain"><span>${ic('like')}</span> Me gusta</button>
       </div></div>`;
 
   async function setupReactions(pid) {
@@ -1206,7 +1403,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         : '<span class="muted">Sé la primera persona en reaccionar</span>';
       sum.title = tipos.filter(t => counts[t] > 0).map(t => `${R(t)[2]}: ${counts[t]}`).join('\n');
       const r = mine && R(mine);
-      main.innerHTML = r ? `<span>${r[1]}</span> <span style="color:${r[3]}">${r[2]}</span>` : '<span>👍</span> Me gusta';
+      main.innerHTML = r ? `<span>${r[1]}</span> <span style="color:${r[3]}">${r[2]}</span>` : `<span>${ic('like')}</span> Me gusta`;
       main.classList.toggle('on', !!r);
       pop.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.t === mine));
     }
@@ -1339,7 +1536,28 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     });
   }
 
+  // iPhone: Safari solo deja sonar un <video> que la persona ya tocó. Al pasar solo de episodio se reutiliza ese mismo elemento
+  // (limpio de los avisos del episodio anterior); con uno nuevo se quedaba en pausa.
+  let videoTocado = null;
+  {
+    const add = HTMLVideoElement.prototype.addEventListener;
+    HTMLVideoElement.prototype.addEventListener = function (t, f, o) { (this._regs || (this._regs = [])).push([t, f, o]); return add.call(this, t, f, o); };
+  }
+  function reusarVideo(root) {
+    const viejo = videoTocado, nuevo = root.querySelector('.player video');
+    videoTocado = null;
+    if (!viejo || !nuevo || !autoplayNext || nuevo.dataset.hls || !nuevo.getAttribute('src')) return;
+    for (const [t, f, o] of viejo._regs || []) viejo.removeEventListener(t, f, o);
+    viejo._regs = [];
+    viejo.querySelectorAll('track').forEach(x => x.remove());
+    viejo._cambiar = null; viejo.controls = false;
+    if (nuevo.getAttribute('poster')) viejo.setAttribute('poster', nuevo.getAttribute('poster')); else viejo.removeAttribute('poster');
+    nuevo.replaceWith(viejo);
+    viejo.src = nuevo.getAttribute('src');
+    viejo.load();
+  }
   async function watchPage(id, draft) {
+    let alSalaYCierre = () => { };
     setNav('catalogo');
     if (!Cloud.enabled) { app.innerHTML = needCloud(); return; }
     id = decodeURIComponent(id);
@@ -1350,13 +1568,14 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       if (!p) { try { p = draft ? await Cloud.getBorrador(id) : await Cloud.getPelicula(id); } catch (e) { if (!draft) throw e; } }
       const mine = canPublish() && p && (isAdmin() || p.por === user.email);
       if (!p || (draft && !mine) || (!draft && !visible(p) && !mine)) { app.innerHTML = '<div class="wrap"><p class="empty">No encontramos esta película.</p></div>'; return; }
-      if (!draft) { Pd.vistoPorTitulo(p); setTimeout(pintaCampana, 0); } // si abrió algo que había pedido, el aviso ya cuenta como visto
+      if (!draft) { Pd.vistoPorTitulo(p, isSerie(p) ? countEps(p) : 0); setTimeout(pintaCampana, 0); } // si abrió algo que había pedido, el aviso ya cuenta como visto
       // Series: el episodio sale de la dirección (#/ver/ID?t=temporada&e=episodio); sin indicar, el primero
       const serie = isSerie(p);
       const seasons = serie ? epsOf(p) : [];
       const q0 = parseQuery();
       const season = serie ? (seasons.find(t => t.n === Number(q0.t)) || seasons[0] || null) : null;
       const ep = season ? (season.episodios.find(x => x.n === Number(q0.e)) || season.episodios[0]) : null;
+      const prox = serie ? proxEp(p) : null;
       if (serie) setNav('series');
       const flat = seasons.flatMap(t => t.episodios.map(e => ({ t: t.n, e: e.n })));
       const at = ep ? flat.findIndex(x => x.t === season.n && x.e === ep.n) : -1;
@@ -1375,27 +1594,36 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       if (live) { recents.push(p); lastWatched = p.id; }
       document.title = `${p.titulo}${serie && ep ? ' ' + epTag : ''} — Pelipe.online`;
       const gens = gensOf(p);
-      const favLabel = () => isFav(p.id) ? '♥ En favoritas' : '♡ Favorita';
+      const favLabel = () => isFav(p.id) ? ic('corazonL') + ' En favoritas' : ic('corazon') + ' Favorita';
       let similar = [];
       try { similar = (serie ? await seriesCat() : await catalog()).filter(x => x.id !== p.id && gens[0] && norm(gensOf(x)[0] || '') === norm(gens[0])).slice(0, 12); } catch { }
+      // Saga: las demás películas, con su número de orden (lo calcula build.mjs)
+      let saga = [];
+      try {
+        const cat0 = await catalog(), S0 = canPublish() ? new Map(((await staticCat()) || []).map(x => [x.id, x.saga])) : null, de = x => S0 ? S0.get(x.id) : x.saga;
+        const mia = de(p) || (cat0.find(x => x.id === p.id) || {}).saga;
+        if (mia && !serie) { p = { ...p, saga: mia }; saga = cat0.filter(x => x.id !== p.id && (de(x) || {}).id === mia.id).map(x => ({ ...x, rank: de(x).o })).sort((a, b) => a.rank - b.rank); }
+      } catch { }
+      Lg.setGenero(gens[0] || '');
       const srvs = serversOf(serie ? (ep || {}) : p);
-      const first = srvs[0] ? srvs[0].u : serie ? '' : p.url;
-      let curSrv = 0;
+      let curSrv = srvs.length > 1 ? srvElegido(p.id, srvs) : 0; // el idioma que eligió en este título (también al pasar de episodio)
+      const first = srvs[curSrv] ? srvs[curSrv].u : serie ? '' : p.url;
       const quals = qualsOf(p);
       // Opciones bajo el video: HD, cada servidor con la bandera de su idioma
       const srvPanel = srvs.length > 1 || srvs.some(s => s.i) ? `<div class="servers" id="servers" role="group" aria-label="Servidor">
           <p class="servers-h">Elige servidor</p>
-          ${QORD.filter(q => srvs.some(s => s.q === q)).map(q => `<div class="srv-group"><span class="srv-q">${esc(q)}</span><div class="srv-btns">${srvs.map((s, idx) => ({ s, idx })).filter(x => x.s.q === q).map(({ s, idx }, n) => `<button type="button" class="srv ${idx === 0 ? 'on' : ''}" data-k="${idx}" aria-label="${esc(q + ' ' + (IDIOMAS[s.i] || '') + ' ' + (s.n || 'Servidor ' + (n + 1)))}">${flagOf(s.i)}<span class="srv-t"><b>${esc(IDIOMAS[s.i] || 'Idioma original')}</b><small>${esc(s.n || 'Servidor ' + (n + 1))}</small></span></button>`).join('')}</div></div>`).join('')}
+          ${QORD.filter(q => srvs.some(s => s.q === q)).map(q => `<div class="srv-group"><span class="srv-q">${esc(q)}</span><div class="srv-btns">${srvs.map((s, idx) => ({ s, idx })).filter(x => x.s.q === q).map(({ s, idx }, n) => `<button type="button" class="srv ${idx === curSrv ? 'on' : ''}" data-k="${idx}" aria-label="${esc(q + ' ' + (IDIOMAS[s.i] || '') + ' ' + (s.n || 'Servidor ' + (n + 1)))}">${flagOf(s.i)}<span class="srv-t"><b>${esc(IDIOMAS[s.i] || 'Idioma original')}</b><small>${esc(s.n || 'Servidor ' + (n + 1))}</small></span></button>`).join('')}</div></div>`).join('')}
         </div>` : '';
       // Series: idiomas como botones pequeños (solo si hay más de una opción; con una sola se muestra como etiqueta)
-      const srvPills = serie && srvs.length > 1 ? `<div class="eps-row langbar" id="servers" role="group" aria-label="Idioma"><span class="eps-lb">Idioma</span><div class="seas">${srvs.map((s, k) => `<button type="button" class="sort ${k === 0 ? 'on' : ''}" data-k="${k}" aria-pressed="${k === 0}">${flagOf(s.i)}${esc(IDIOMAS[s.i] || 'Idioma original')}${srvs.filter(x => x.i === s.i).length > 1 ? ' · ' + esc(s.n || 'Servidor ' + (k + 1)) : ''}</button>`).join('')}</div></div>` : '';
+      const srvPills = serie && srvs.length > 1 ? `<div class="eps-row langbar" id="servers" role="group" aria-label="Idioma"><span class="eps-lb">Idioma</span><div class="seas">${srvs.map((s, k) => `<button type="button" class="sort ${k === curSrv ? 'on' : ''}" data-k="${k}" aria-pressed="${k === curSrv}">${flagOf(s.i)}${esc(IDIOMAS[s.i] || 'Idioma original')}${srvs.filter(x => x.i === s.i).length > 1 ? ' · ' + esc(s.n || 'Servidor ' + (k + 1)) : ''}</button>`).join('')}</div></div>` : '';
       const oneLang = serie && srvs.length === 1 && srvs[0].i ? `<span class="eps-chip">${flagOf(srvs[0].i)}${esc(IDIOMAS[srvs[0].i])}</span>` : '';
       // Temporadas y episodios (solo series)
       const epsPanel = serie ? (ep ? `<div class="eps" id="eps">
           <div class="eps-h"><div class="eps-now"><b>${esc(epTag)}${ep.titulo ? ' — ' + esc(ep.titulo) : ''}</b>${ep.sinopsis ? `<p class="eps-syn">${esc(ep.sinopsis)}</p>` : ''}</div>${oneLang}
-            <span class="eps-nav">${at > 0 ? `<a class="btn ghost sm" href="${epHref(flat[at - 1])}">‹ Anterior</a>` : ''}${at >= 0 && at < flat.length - 1 ? `<a class="btn sm" href="${epHref(flat[at + 1])}">Siguiente ▶</a>` : ''}</span></div>
+            <span class="eps-nav">${at > 0 ? `<a class="btn ghost sm" href="${epHref(flat[at - 1])}">‹ Anterior</a>` : ''}${at >= 0 && at < flat.length - 1 ? `<a class="btn sm" href="${epHref(flat[at + 1])}">Siguiente ${ic('play')}</a>` : ''}</span></div>
           ${seasons.length > 1 ? `<div class="eps-row" id="seasons" role="group" aria-label="Temporada"><span class="eps-lb">Temporada</span><div class="seas">${seasons.map(t => `<button type="button" class="sort ${t.n === season.n ? 'on' : ''}" data-t="${t.n}" aria-pressed="${t.n === season.n}">${t.n}</button>`).join('')}</div></div>` : ''}
-          <div class="eps-list" role="list">${[...season.episodios, ...esperaOf(p).filter(e => e.t === season.n).map(e => ({ ...e, espera: true }))].sort((a, b) => a.n - b.n).map(e => e.espera ? `<div role="listitem" class="ep ep-esp" title="${esc(e.titulo || 'Próximamente')}"><b>${e.n}</b><span>${esc(e.titulo || 'Próximamente')}</span><i aria-label="Todavía no disponible">⏳</i></div>` : `<a role="listitem" class="ep ${e.n === ep.n ? 'on' : ''}" href="${epHref({ t: season.n, e: e.n })}" ${e.n === ep.n ? 'aria-current="true"' : ''}><b>${e.n}</b><span>${esc(e.titulo || 'Episodio ' + e.n)}</span></a>`).join('')}</div>
+          ${prox ? `<p class="eps-prox">${ic('calendario')} Próximo episodio: <b>T${prox.t} · E${prox.n}</b>${prox.estreno ? ' · ' + esc(estrenoTxt(prox.estreno)) : ''}${live ? ' ' + avisBtn({ serie: p.id, n: countEps(p) }) : ''}</p>` : ''}
+          <div class="eps-list" role="list">${[...season.episodios, ...esperaOf(p).filter(e => e.t === season.n).map(e => ({ ...e, espera: true }))].sort((a, b) => a.n - b.n).map(e => e.espera ? `<div role="listitem" class="ep ep-esp" title="${esc(e.titulo || 'Próximamente')}"><b>${e.n}</b><span>${esc(e.titulo || 'Próximamente')}${e.estreno ? `<small>${esc(estrenoTxt(e.estreno))}</small>` : ''}</span><i aria-label="Todavía no disponible">${ic('reloj')}</i></div>` : `<a role="listitem" class="ep ${e.n === ep.n ? 'on' : ''}" href="${epHref({ t: season.n, e: e.n })}" ${e.n === ep.n ? 'aria-current="true"' : ''}><b>${e.n}</b><span>${esc(e.titulo || 'Episodio ' + e.n)}</span></a>`).join('')}</div>
         </div>` : '<div class="notice slim"><p>Esta serie aún no tiene episodios disponibles.</p></div>') : '';
       const srvLabel = () => { const s = srvs[curSrv]; return s ? [serie ? epTag : '', s.q, IDIOMAS[s.i], s.n].filter(Boolean).join(' · ') : ''; };
       app.innerHTML = `<div class="theater"><div class="theater-in">
@@ -1420,17 +1648,34 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         ].filter(r => r[1]).map(([k, val, raw]) => `<div><dt>${k}</dt><dd>${raw || esc(val)}</dd></div>`).join('')}</dl>
         <div class="actions" style="margin-top:14px">
           ${live ? `<button class="btn ghost ${isFav(p.id) ? 'on' : ''}" id="fav">${favLabel()}</button>
-          <button class="btn ghost" id="share">↗ Compartir</button>
+          <button class="btn ghost" id="share">${ic('compartir')} Compartir</button>
+          ${first && !kidsOn() ? '<button class="btn ghost" id="juntos">' + ic('grupo') + ' Ver juntos</button>' : ''}
           <button class="btn ghost" id="addlist">＋ Añadir a lista</button>` : ''}
           ${parseSource(p.trailer) ? '<button class="btn ghost" id="trailer">Ver tráiler</button>' : ''}
         </div>
       </div></div>
-        <div class="wrap">${rowLocal('Más como esta 😎', similar)}</div>`;
+        <div class="wrap">${saga.length ? rowLocal(`Saga ${p.saga.n}`, saga) : ''}${rowLocal('Más como esta', similar.filter(x => !saga.some(y => y.id === x.id)))}</div>`;
+      // Al terminar una película o el último episodio: «Porque viste…» y trivia. Si hay sala, se engancha al reproductor nuevo
+      let cat0 = [];
+      try { cat0 = await conRep([...await catalog(), ...(await seriesCat())]); } catch { }
+      const pf = cat0.find(x => x.id === p.id) || p;
+      const recs = live && !nx ? [...saga.filter(x => x.rank > ((p.saga || {}).o || 0)).slice(0, 1), ...parecidos({ ...pf, saga: p.saga }, cat0.filter(x => !same(x.id, p.id)))] : [];
+      const recsU = recs.filter((x, i) => recs.findIndex(y => y.id === x.id) === i).slice(0, 4).map(x => ({ titulo: x.titulo, poster: tmdbImg(httpsUrl(x.poster), 185), href: '#/ver/' + encodeURIComponent(x.id) }));
+      alSalaYCierre = () => {
+        const v = app.querySelector('.player video');
+        if (!v) return;
+        const g = v._gen;
+        if (live && !nx) cierre(v, { p: { ...pf, titulo: p.titulo }, recs: recsU, cat: cat0, trivia: !serie && !kidsOn(), desde: mkFin, vivo: () => v._gen === g && v.isConnected, esc, alGanar: () => Lg.trivia(p.id) });
+        if (live) Sala.montar({ p, ep: serie && ep ? { t: season.n, e: ep.n } : null });
+      };
+      if (first) reusarVideo(app);
       if (first) wireVideo(app, { ...p, url: first }, { track: live && (!serie || !!ep), ep: serie && ep ? { t: season.n, e: ep.n } : null, next: serie && at >= 0 ? flat[at + 1] : null, ...nxOpts });
+      if (first) alSalaYCierre();
       // Cambiar de calidad/servidor: se sigue desde el mismo minuto
       const playSrv = k => {
         const s = srvs[k];
         if (!s || k === curSrv) return;
+        guardarIdioma(p.id, s);
         const old = app.querySelector('.player video');
         // Dos idiomas del mismo MP4 (un solo archivo): se cambia audio/subtítulos en el mismo video, sin recargar
         if (old && typeof old._cambiar === 'function' && old._cambiar(s.u)) {
@@ -1449,6 +1694,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         const rs = document.getElementById('resume'), pb = document.getElementById('pbar');
         rs.hidden = true; pb.hidden = true; pb.innerHTML = '';
         wireVideo(app, { ...p, url: s.u }, { track: live && (!serie || !!ep), startAt: t, keepPlaying: was, ep: serie && ep ? { t: season.n, e: ep.n } : null, next: serie && at >= 0 ? flat[at + 1] : null, ...nxOpts });
+        alSalaYCierre();
       };
       const seaBox = document.getElementById('seasons');
       if (seaBox) seaBox.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b && Number(b.dataset.t) !== season.n) location.hash = epHref({ t: b.dataset.t, e: 1 }); });
@@ -1457,10 +1703,13 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       if (live) {
         setupReactions(p.id);
         const fav = document.getElementById('fav');
-        fav.onclick = () => { toggleFav(p); fav.classList.toggle('on', isFav(p.id)); fav.textContent = favLabel(); };
+        fav.onclick = () => { toggleFav(p); fav.classList.toggle('on', isFav(p.id)); fav.innerHTML = favLabel(); };
         document.getElementById('addlist').onclick = () => listPicker(p);
         document.getElementById('report').onclick = () => reportDialog({ ...p, url: srvs[curSrv] ? srvs[curSrv].u : p.url }, srvLabel());
         document.getElementById('share').onclick = () => sharePage(p);
+        const jt = document.getElementById('juntos'), epA = serie && ep ? { t: season.n, e: ep.n } : null;
+        if (jt) jt.onclick = () => Sala.dialogo(p, epA);
+        if (jt && q0.juntos && !Sala.activa()) Sala.dialogo(p, epA); // desde el botón de la app
       }
       const tr = document.getElementById('trailer');
       if (tr) tr.onclick = () => openTrailer(p.trailer);
@@ -1494,7 +1743,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   function favoritas() {
     setNav('favoritas');
     app.innerHTML = `<div class="wrap"><h1 style="margin-bottom:16px">Mis favoritas</h1>${note()}
-      ${data.favoritos.length ? gridRm(data.favoritos, 'data-k="fav"') : '<p class="empty">Aún no tienes favoritas. Abre una película y pulsa “♡ Favorita”.</p>'}</div>`;
+      ${data.favoritos.length ? gridRm(data.favoritos, 'data-k="fav"') : '<p class="empty">Aún no tienes favoritas. Abre una película o serie y pulsa «Favorita».</p>'}</div>`;
   }
 
   function listas() {
@@ -1694,7 +1943,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   function ninosPage() {
     document.title = 'Modo infantil — Pelipe.online';
     const on = kidsOn();
-    app.innerHTML = `<div class="wrap"><h1>🧒 Modo infantil</h1>
+    app.innerHTML = `<div class="wrap"><h1>Modo infantil</h1>
       <p class="muted" style="max-width:62ch;margin:6px 0 16px">${on ? 'Está activado: solo se ven títulos aptos para menores y no se pueden pedir títulos. Escribe el PIN para salir.' : 'Solo muestra títulos de animación y familia (o los marcados como aptos) y oculta lo de adultos. Elige un PIN de 4 dígitos: sin él no se puede salir. Vale solo para este navegador.'}</p>
       <form id="kf" class="mailf"><input id="kp" type="password" inputmode="numeric" maxlength="4" pattern="\\d{4}" required placeholder="PIN de 4 dígitos" autocomplete="off"><button class="btn" type="submit">${on ? 'Salir del modo infantil' : 'Activar modo infantil'}</button></form>
       <p id="km" class="muted"></p></div>`;
@@ -1757,7 +2006,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const curPub = editing && !curDraft ? list.find(x => x.id === editing) : null;
     const curSerie = editing ? seriesL.find(x => x.id === editing) : null;
     const sinMap = sr => JSON.stringify(Object.fromEntries(epsOf(sr).flatMap(t => t.episodios.filter(e => e.sinopsis).map(e => [t.n + 'x' + e.n, e.sinopsis]))));
-    const serieText = sr => [...epsOf(sr).flatMap(t => t.episodios.flatMap(e => serversOf(e).map(sv => ({ t: t.n, e: e.n, x: `${t.n}x${String(e.n).padStart(2, '0')} | ${e.titulo || ''} | ${sv.i || ''} | ${sv.u}${sv.n ? ' | ' + sv.n : ''}` })))), ...esperaOf(sr).map(e => ({ t: e.t, e: e.n, x: `${e.t}x${String(e.n).padStart(2, '0')} | ${e.titulo}` }))].sort((a, b) => a.t - b.t || a.e - b.e).map(l => l.x).join('\n');
+    const serieText = sr => [...epsOf(sr).flatMap(t => t.episodios.flatMap(e => serversOf(e).map(sv => ({ t: t.n, e: e.n, x: `${t.n}x${String(e.n).padStart(2, '0')} | ${e.titulo || ''} | ${sv.i || ''} | ${sv.u}${sv.n ? ' | ' + sv.n : ''}` })))), ...esperaOf(sr).map(e => ({ t: e.t, e: e.n, x: `${e.t}x${String(e.n).padStart(2, '0')} | ${e.titulo}${e.estreno ? ' | ' + e.estreno : ''}` }))].sort((a, b) => a.t - b.t || a.e - b.e).map(l => l.x).join('\n');
     const cur = curDraft || curPub || null;
     const modoIni = curDraft ? 'borrador' : curPub && curPub.publicarEn > now ? 'programar' : 'ahora';
     const localDT = ms0 => { const d = new Date(ms0 - new Date(ms0).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
@@ -1829,7 +2078,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         <label>Género(s) <small class="muted">separados por coma; solo el primero cuenta: es la categoría de la serie</small><input name="generos" maxlength="120" value="${esc(curSerie?.generos ?? '')}"></label>
         <label>Sinopsis<textarea name="sinopsis" rows="4" maxlength="1500">${esc(curSerie?.sinopsis ?? '')}</textarea></label>
         <input type="hidden" name="epsin" value="${esc(curSerie ? sinMap(curSerie) : '{}')}">
-        <label>Episodios * <small class="muted">una línea por servidor: <b>TEMPORADAxEPISODIO | Título | idioma | enlace</b>. Idioma: <b>lat</b> (Latino), <b>es</b> (Castellano), <b>ensub</b> (English sub. español), <b>fr</b> (Francés), <b>it</b> (Italiano), <b>de</b> (Alemán), <b>pl</b> (Polaco), <b>pt</b> (Portugués), <b>ja</b> (Japonés), <b>zh</b> (Chino), <b>th</b> (Tailandés), <b>ko</b> (Coreano) o vacío. Para ofrecer varios idiomas del mismo episodio, repite la línea con otro idioma. Opcional: un 5.º campo con el nombre del servidor. <b>¿Aún no sale?</b> Escribe solo <b>1x11 | En espera…</b> (sin idioma ni enlace) y se verá como aviso.</small><textarea name="episodios" rows="10" required spellcheck="false" placeholder="1x01 | Piloto | lat | https://…/ep1-latino.mp4&#10;1x01 | Pilot | en | https://…/ep1-en.mp4&#10;1x02 | Segundo episodio | lat | https://…/ep2.mp4">${esc(curSerie ? serieText(curSerie) : '')}</textarea></label>
+        <label>Episodios * <small class="muted">una línea por servidor: <b>TEMPORADAxEPISODIO | Título | idioma | enlace</b>. Idioma: <b>lat</b> (Latino), <b>es</b> (Castellano), <b>ensub</b> (English sub. español), <b>fr</b> (Francés), <b>it</b> (Italiano), <b>de</b> (Alemán), <b>pl</b> (Polaco), <b>pt</b> (Portugués), <b>ja</b> (Japonés), <b>zh</b> (Chino), <b>th</b> (Tailandés), <b>ko</b> (Coreano) o vacío. Para ofrecer varios idiomas del mismo episodio, repite la línea con otro idioma. Opcional: un 5.º campo con el nombre del servidor. <b>¿Aún no sale?</b> Escribe <b>1x11 | Título | 2027-01-08</b> (con la fecha de estreno) o solo <b>1x11 | En espera…</b>: se verá como aviso y la serie saldrá en «Series en emisión». Con «Autocompletar serie desde TMDB» se agregan solos.</small><textarea name="episodios" rows="10" required spellcheck="false" placeholder="1x01 | Piloto | lat | https://…/ep1-latino.mp4&#10;1x01 | Pilot | en | https://…/ep1-en.mp4&#10;1x02 | Segundo episodio | lat | https://…/ep2.mp4">${esc(curSerie ? serieText(curSerie) : '')}</textarea></label>
         <div class="three">
           <label>Intro <small class="muted">inicio-fin, p. ej. 0:35-1:30 (opcional): muestra «Saltar intro»</small><input name="intro" maxlength="20" placeholder="0:35-1:30" value="${esc(fmtIntro(curSerie?.intro))}"></label>
           <label>Créditos desde <small class="muted">p. ej. 41:20 (opcional): ahí sale el siguiente episodio</small><input name="finaldesde" maxlength="10" placeholder="41:20" value="${esc(okFin(curSerie?.finalDesde) ? fmtT(okFin(curSerie.finalDesde)) : '')}"></label>
@@ -1844,7 +2093,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         <div class="actions"><button class="btn">${curSerie ? 'Guardar cambios' : 'Publicar serie'}</button>${curSerie ? '<button type="button" class="btn ghost" id="scancel">Cancelar</button>' : ''}</div>
       </form>
       ${(() => {
-        const row = (p, k) => `<div class="arow"><a href="#/${k === 'draft' ? 'vista' : 'ver'}/${encodeURIComponent(p.id)}"><b>${esc(p.titulo || '(sin título)')}</b></a><span class="muted">${k === 'sched' ? '🕒 ' + esc(new Date(p.publicarEn).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' })) : k === 'draft' ? 'Borrador' : esc(LICENCIAS[p.licencia] || '')}${isAdmin() && p.por ? ' · ' + esc(p.por) : ''}</span>${k !== 'pub' ? `<button class="btn ghost sm" data-now="${esc(p.id)}" data-k="${k}">Publicar ahora</button>` : ''}<button class="btn ghost sm" data-edit="${esc(p.id)}">Editar</button><button class="btn ghost sm" data-del="${esc(p.id)}" data-k="${k}">Eliminar</button></div>`;
+        const row = (p, k) => `<div class="arow"><a href="#/${k === 'draft' ? 'vista' : 'ver'}/${encodeURIComponent(p.id)}"><b>${esc(p.titulo || '(sin título)')}</b></a><span class="muted">${k === 'sched' ? ic('reloj') + ' ' + esc(new Date(p.publicarEn).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' })) : k === 'draft' ? 'Borrador' : esc(LICENCIAS[p.licencia] || '')}${isAdmin() && p.por ? ' · ' + esc(p.por) : ''}</span>${k !== 'pub' ? `<button class="btn ghost sm" data-now="${esc(p.id)}" data-k="${k}">Publicar ahora</button>` : ''}<button class="btn ghost sm" data-edit="${esc(p.id)}">Editar</button><button class="btn ghost sm" data-del="${esc(p.id)}" data-k="${k}">Eliminar</button></div>`;
         return `<h2 style="margin-top:28px">Publicadas (${pubs.length})</h2><div class="adminlist" id="lpub">${pubs.map(p => row(p, 'pub')).join('') || '<p class="muted">Aún no hay nada.</p>'}</div>
         <h2 style="margin-top:24px">Series (${seriesL.length})</h2><div class="adminlist" id="lser">${seriesL.map(p => `<div class="arow"><a href="#/ver/${encodeURIComponent(p.id)}"><b>${esc(p.titulo || '(sin título)')}</b></a><span class="muted">${epsOf(p).length} temp. · ${countEps(p)} ep. · ${esc(LICENCIAS[p.licencia] || '')}${isAdmin() && p.por ? ' · ' + esc(p.por) : ''}</span><button class="btn ghost sm" data-edit="${esc(p.id)}">Editar</button><button class="btn ghost sm" data-del="${esc(p.id)}" data-k="pub">Eliminar</button></div>`).join('') || '<p class="muted">Aún no hay series.</p>'}</div>
         ${sched.length ? `<h2 style="margin-top:24px">Programadas (${sched.length})</h2><div class="adminlist" id="lsched">${sched.map(p => row(p, 'sched')).join('')}</div>` : ''}
@@ -1853,7 +2102,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       <section class="panel wide" id="bkp" style="margin-top:28px">
         <h2>Copia de seguridad</h2>
         <p class="muted" style="font-size:.88rem">Descarga ${isAdmin() ? 'todas las películas, los borradores y el equipo' : 'tus películas y borradores'} en un archivo .json. No incluye las reacciones, las favoritas de las personas, los reportes ni los videos. <span id="bklast"></span></p>
-        <div class="actions"><button type="button" class="btn ghost" id="bk">⬇ Descargar copia</button>${isAdmin() ? '<button type="button" class="btn ghost" id="bkr">⬆ Restaurar desde un archivo…</button><input type="file" id="bkfile" accept=".json,application/json" hidden>' : ''}</div>
+        <div class="actions"><button type="button" class="btn ghost" id="bk">${ic('bajar')} Descargar copia</button>${isAdmin() ? '<button type="button" class="btn ghost" id="bkr">' + ic('subir') + ' Restaurar desde un archivo…</button><input type="file" id="bkfile" accept=".json,application/json" hidden>' : ''}</div>
       </section>
       ${isAdmin() ? teamHtml(team) : ''}
     </div>`;
@@ -1943,15 +2192,25 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     // ---- Series: formulario ----
     const sf = document.getElementById('sf');
     const LANG = { lat: 'lat', latino: 'lat', es: 'es', castellano: 'es', espanol: 'es', españa: 'es', en: 'en', english: 'en', ingles: 'en', ensub: 'ensub', sub: 'ensub', subtitulado: 'ensub', fr: 'fr', frances: 'fr', francés: 'fr', french: 'fr', it: 'it', italiano: 'it', italian: 'it', de: 'de', aleman: 'de', alemán: 'de', german: 'de', pl: 'pl', polaco: 'pl', polish: 'pl', pt: 'pt', portugues: 'pt', portugués: 'pt', portuguese: 'pt', ja: 'ja', japones: 'ja', japonés: 'ja', japanese: 'ja', zh: 'zh', chino: 'zh', chinese: 'zh', th: 'th', tailandes: 'th', tailandés: 'th', thai: 'th', thailandes: 'th', ko: 'ko', coreano: 'ko', corea: 'ko', korean: 'ko', '': '' };
+    // Fecha de estreno: 2027-01-08 o 08/01/2027 (día/mes/año) → 2027-01-08; '' si no es una fecha real
+    const fechaDe = s => {
+      const a = String(s || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/), b = String(s || '').match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+      const [y, m, d] = a ? [a[1], a[2], a[3]] : b ? [b[3], b[2], b[1]] : [];
+      if (!y) return '';
+      const x = new Date(Date.UTC(+y, +m - 1, +d));
+      return x.getUTCMonth() === +m - 1 && x.getUTCDate() === +d ? x.toISOString().slice(0, 10) : '';
+    };
     const parseEps = txt => {
       const temps = new Map(), errs = [];
       txt.split(/\n/).map(l => l.trim()).filter(Boolean).forEach((line, i) => {
         const c = line.split('|').map(x => x.trim());
         const m = (c[0] || '').match(/^(?:s|t)?\s*(\d{1,2})\s*[xe]\s*(\d{1,3})$/i);
-        if (m && c.length === 2) { // sin idioma ni enlace: episodio anunciado, aún en espera
+        const fe = c.length === 3 ? fechaDe(c[2]) : '';
+        if (m && c.length === 3 && !fe) return errs.push(`Línea ${i + 1}: la fecha de estreno va como 2027-01-08 o 08/01/2027.`);
+        if (m && (c.length === 2 || fe)) { // sin idioma ni enlace: episodio anunciado, aún en espera (con o sin fecha de estreno)
           const T = Number(m[1]), E = Number(m[2]);
           if (!temps.has(T)) temps.set(T, new Map());
-          if (!temps.get(T).has(E)) temps.get(T).set(E, { n: E, titulo: c[1], servidores: [], espera: true });
+          if (!temps.get(T).has(E)) temps.get(T).set(E, { n: E, titulo: c[1], servidores: [], espera: true, ...(fe ? { estreno: fe } : {}) });
           return;
         }
         if (!m || c.length < 4) return errs.push(`Línea ${i + 1}: usa “1x01 | Título | idioma | enlace”.`);
@@ -1963,7 +2222,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         const eps = temps.get(T);
         if (!eps.has(E)) eps.set(E, { n: E, titulo: c[1], servidores: [] });
         const ep = eps.get(E);
-        if (ep.espera) { delete ep.espera; ep.titulo = c[1]; } // ya llegó el enlace
+        if (ep.espera) { delete ep.espera; delete ep.estreno; ep.titulo = c[1]; } // ya llegó el enlace
         if (c[1] && !ep.titulo) ep.titulo = c[1];
         // Opcional: 6.ª columna = sinopsis del episodio, 7.ª = imagen (https) del episodio
         if (c[5] && !ep.sinopsis) ep.sinopsis = c[5].slice(0, 400);
@@ -2244,10 +2503,16 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
               if (!nm || (old && !/^episodio\s*\d+$/i.test(old))) return l;
               n++; c[1] = ' ' + nm + ' '; return c.join('|');
             }).join('\n');
-            note = (n ? ` Puse el nombre oficial a ${n} episodio(s); los enlaces no cambiaron.` : ' Tus episodios ya tenían nombre; no cambié nada.') + (nSin ? ` Cargué la sinopsis de ${nSin} episodio(s)` + (sr.nTrad ? `; traduje ${sr.nTrad} del inglés automáticamente (revísalas)` : sr.nIng ? `; ${sr.nIng} quedaron en inglés (no se pudo traducir ahora)` : '') + '.' : '');
+            // Serie en emisión: agrega los episodios que faltan por estrenar, con su fecha (de las temporadas escritas y de la siguiente)
+            const maxT = Math.max(...ts, 0), sig = all.includes(maxT + 1) ? await tmdbSeason(m.id, maxT + 1) : null;
+            const ya = new Set(rows.map(l => (l.split('|')[0].trim().match(/^(?:s|t)?\s*(\d{1,2})\s*[xe]\s*(\d{1,3})$/i) || []).slice(1).map(Number).join('x')).filter(Boolean));
+            const nuevos = [...seas.map((t, i) => [ts[i], t]), [maxT + 1, sig]].flatMap(([T, t]) => t ? (t.episodes || []).filter(x => x.air_date && x.air_date >= isoDia(-7) && !ya.has(T + 'x' + x.episode_number))
+              .map(x => `${T}x${String(x.episode_number).padStart(2, '0')} | ${String(x.name || '').replace(/\|/g, '-').trim()} | ${x.air_date}`) : []);
+            if (nuevos.length) sf.elements.episodios.value = sf.elements.episodios.value.trimEnd() + '\n' + nuevos.join('\n');
+            note = (nuevos.length ? ` Agregué ${nuevos.length} episodio(s) por estrenar con su fecha.` : '') + (n ? ` Puse el nombre oficial a ${n} episodio(s); los enlaces no cambiaron.` : ' Tus episodios ya tenían nombre; no cambié nada.') + (nSin ? ` Cargué la sinopsis de ${nSin} episodio(s)` + (sr.nTrad ? `; traduje ${sr.nTrad} del inglés automáticamente (revísalas)` : sr.nIng ? `; ${sr.nIng} quedaron en inglés (no se pudo traducir ahora)` : '') + '.' : '');
           } else if (want.length) {
             const seas = await Promise.all(want.map(n => tmdbSeason(m.id, n)));
-            const lines = seas.flatMap((t, i) => t ? (t.episodes || []).map(x => `${want[i]}x${String(x.episode_number).padStart(2, '0')} | ${String(x.name || '').replace(/\|/g, '-').trim()} | lat | `) : []);
+            const lines = seas.flatMap((t, i) => t ? (t.episodes || []).map(x => `${want[i]}x${String(x.episode_number).padStart(2, '0')} | ${String(x.name || '').replace(/\|/g, '-').trim()} | ${x.air_date && x.air_date > isoDia() ? x.air_date : 'lat | '}`) : []);
             setS('episodios', lines.join('\n'));
             const sr2 = await epSinopsis(seas, want), sinNew = sr2.map;
             sf.elements.epsin.value = JSON.stringify(sinNew);
@@ -2269,9 +2534,22 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const cw = document.getElementById('campana');
     if (cb && cw) { const ab2 = !cw.classList.contains('open'); cw.classList.toggle('open', ab2); cb.setAttribute('aria-expanded', String(ab2)); return; }
     const cx = e.target.closest('.campx');
-    if (cx) { Pd.visto(cx.dataset.k); pintaCampana(); return; }
+    if (cx) { Pd.visto(cx.dataset.k, cx.dataset.n); pintaCampana(); return; }
     const ca = e.target.closest('.campit a');
-    if (ca) { Pd.visto(ca.dataset.k); setTimeout(pintaCampana, 50); return; }
+    if (ca) { Pd.visto(ca.dataset.k, ca.dataset.n); setTimeout(pintaCampana, 50); return; }
+    // «Avísame»: estreno (data-id de TMDB) o serie en emisión (data-serie)
+    const av = e.target.closest('.avis');
+    if (av) {
+      e.preventDefault();
+      const d = av.dataset, k = d.serie ? 'ep:' + d.serie : 'tmdb:' + d.id;
+      if (Pd.sigue(k)) { Pd.dejar(k); toast('Listo, ya no te avisaremos.'); }
+      else {
+        if (d.serie) Pd.seguirSerie(d.serie, d.n); else Pd.add({ id: d.id, titulo: d.titulo, ot: '', anio: d.anio, tipo: d.tipo });
+        toast('Te avisaremos aquí, en la campana.');
+      }
+      document.querySelectorAll('.avis').forEach(b => { if (b.dataset.serie === d.serie && b.dataset.id === d.id) avisPinta(b); });
+      return;
+    }
     if (cw && cw.classList.contains('open') && !e.target.closest('#campana')) { cw.classList.remove('open'); const b2 = cw.querySelector('.campbtn'); if (b2) b2.setAttribute('aria-expanded', 'false'); }
     // celular: el botón «⋯» abre / cierra el menú de la cuenta (Logros, Vincular, Salir); tocar fuera o una opción lo cierra
     const mo = e.target.closest('.acctmore');
@@ -2326,7 +2604,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   async function vincularPage() {
     document.title = 'Vincular App o TV — Pelipe.online';
     if (!user) {
-      app.innerHTML = `<div class="wrap vinc"><h1>Vincular App o TV</h1><div class="notice"><p>Para vincular tu App o TV con tu cuenta, primero inicia sesión.</p><p style="margin-top:10px"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button> <button class="btn ghost sm maillogin" type="button">✉ Con correo (enlace)</button></p></div></div>`;
+      app.innerHTML = `<div class="wrap vinc"><h1>Vincular App o TV</h1><div class="notice"><p>Para vincular tu App o TV con tu cuenta, primero inicia sesión.</p><p class="entrar"><button class="gbtn login" type="button" aria-label="Iniciar sesión con Google">${G_SVG}<span>Iniciar sesión con Google</span></button> <button class="btn ghost sm maillogin" type="button">${ic('correo')} Con correo</button></p></div></div>`;
       return;
     }
     const c0 = new URLSearchParams(location.hash.split('?')[1] || '').get('c') || '';
@@ -2351,6 +2629,12 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   }
 
   /* ---------- router ---------- */
+  { // emojis que vienen escritos en index.html
+    const am = document.querySelector('.love span'), ins = document.getElementById('install');
+    if (am) am.innerHTML = ic('corazonL');
+    if (ins && /\p{Extended_Pictographic}/u.test(ins.textContent)) ins.innerHTML = ic('celular') + ' ' + esc(ins.textContent.replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim());
+  }
+  Sala.iniciar({ Cloud, esc, toast, modal: openModal, cerrarModal: closeModal, nombreDe: () => Lg.perfil().apodo || new URLSearchParams(location.hash.split('?')[1] || '').get('nom') || (user && user.displayName ? user.displayName.split(' ')[0] : ''), epHref: (id, t, e) => `#/ver/${encodeURIComponent(id)}?t=${t}&e=${e}` });
   const routes = [
     [/^#\/ver\/([^?]+)/, m => watchPage(m[1])],
     [/^#\/vista\/([^?]+)/, m => watchPage(m[1], true)],
@@ -2369,11 +2653,14 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     [/^#\/respaldo/, () => { respaldoRoute(); }],
     [/^#\/ninos/, ninosPage],
     [/^#\/logros/, () => { document.title = 'Logros — Pelipe.online'; Lg.render(app, { nombre: user ? (user.displayName || user.email || '').split(/[\s@]/)[0] : '', logged: !!user }); }],
+    [/^#\/resumen/, resumenPage],
+    [/^#\/sala\/(\d+)/, async m => { loading(); await Cloud.ready; if (!await Sala.entrar(m[1])) location.replace('#/'); }],
     [/^#\/vincular/, vincularPage],
     [/^#\/admin/, adminPage],
   ];
   window.addEventListener('pagehide', () => { if (leave) leave(); });
   function route() {
+    if (Sala.activa() && !/^#\/(ver|sala)\//.test(location.hash)) Sala.salir();
     pintaCampana();
     if (leave) { try { leave(); } catch { } leave = null; } // guarda el progreso de la película que se deja
     if (pager) { pager.disconnect(); pager = null; }
@@ -2424,7 +2711,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   // Buscador con sugerencias del catálogo publicado (títulos que empiezan o contienen lo escrito)
   {
     const form = document.getElementById('search'), inp = form.q, box = document.getElementById('sugs');
-    let t, act = -1, items = [], seq = 0;
+    let t, tNo, act = -1, items = [], seq = 0;
     const close = () => { box.hidden = true; box.innerHTML = ''; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); act = -1; items = []; };
     const mark = i => {
       act = i;
@@ -2439,15 +2726,18 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       const ws = q.split(/\s+/).filter(Boolean);
       if (ws.length > 1 && ws.every(w => ti.includes(w))) return 2.5; // todas las palabras, en cualquier orden
       if (norm(p.generos || '').includes(q)) return 3;
+      const re = norm(p.rep || ''); // actor o director
+      if (re && (re.startsWith(q) || re.includes(' ' + q) || (ws.length > 1 && ws.every(w => re.includes(w))))) return 3.5;
       return norm(p.sinopsis || '').includes(q) ? 4 : -1;
     };
     async function suggest() {
       const raw = inp.value.trim(), q = norm(raw), my = ++seq;
       if (q.length < 2) return close();
       let list = [];
-      try { list = [...await catalog(), ...await seriesCat()]; } catch { }
+      try { list = await conRep([...await catalog(), ...await seriesCat()]); } catch { }
       if (my !== seq) return;
       items = list.map(p => ({ p, s: score(p, q) })).filter(x => x.s >= 0).sort((a, b) => a.s - b.s || (a.p.titulo || '').localeCompare(b.p.titulo || '', 'es')).slice(0, 7).map(x => x.p);
+      clearTimeout(tNo); if (list.length && !items.length) tNo = setTimeout(() => { if (my === seq) anotarBusqueda(raw); }, 2500); // dejó de escribir y no hay nada
       box.innerHTML = (items.length
         ? items.map((p, i) => `<a class="sug" role="option" id="sug-${i}" aria-selected="false" href="#/ver/${encodeURIComponent(p.id)}">${httpsUrl(p.poster) ? `<img src="${esc(tmdbImg(p.poster, 154))}" alt="" loading="lazy">` : '<span class="sug-ph"></span>'}<span class="sug-t"><b>${esc(p.titulo)}</b><small>${esc([isSerie(p) ? 'Serie' : 'Película', p.anio, gensOf(p)[0] && cap(gensOf(p)[0]), qualsOf(p).join(' · ')].filter(Boolean).join(' · '))}</small></span></a>`).join('')
         : '<p class="sug-none">No hay películas ni series con ese nombre en el catálogo.</p>')
@@ -2526,7 +2816,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     let on = null;
     try { on = await Cloud.countOnline(6); } catch { }
     const f = n => n == null ? '—' : Number(n).toLocaleString('es');
-    statsEl.innerHTML = `<span title="Películas publicadas">🎬 ${f(s.pelis)} películas</span><span title="Series publicadas">📺 ${f(s.series)} series</span><span title="Personas con el sitio abierto en los últimos minutos">🟢 ${f(on)} en línea</span><span title="Reacciones en total">❤️ ${f(s.reacc)} reacciones</span>`;
+    statsEl.innerHTML = `<span title="Películas publicadas">${ic('cine')} ${f(s.pelis)} películas</span><span title="Series publicadas">${ic('tv')} ${f(s.series)} series</span><span title="Personas con el sitio abierto en los últimos minutos"><span style="color:#2ec4b6">${ic('punto')}</span> ${f(on)} en línea</span><span title="Reacciones en total">${ic('corazon')} ${f(s.reacc)} reacciones</span>`;
   }
   function startPresence() {
     if (presenceOn) return;
@@ -2551,6 +2841,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     // Las que dependen de tu sesión (favoritas, listas, publicar, vista previa) esperan a saber quién eres.
     const needsUser = /^#\/(favoritas|listas|admin|vista|vincular)/.test(location.hash);
     if (needsUser) loading(); else route();
+    Cloud.ready.then(() => Sala.reanudar()).catch(() => { });
     Cloud.ready.then(ok => { if (!ok) { renderAcct(); if (needsUser) route(); } }); // Firebase no cargó (bloqueado, sin red): las páginas públicas siguen con el catálogo estático
     let started = false, lastPull = 0;
     // Si cambió algo desde la app/TV, al volver a esta pestaña se trae lo último de la nube

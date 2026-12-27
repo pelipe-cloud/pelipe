@@ -1,3 +1,4 @@
+import { ic } from './iconos.js';
 // Logros por visualización (web): suma el tiempo realmente reproducido, sube de nivel y desbloquea medallas.
 // Mismas reglas, niveles y medallas que la app. Los datos se guardan en este navegador (localStorage "pelipe:logros").
 // Se sincroniza con la cuenta: cloudOut() y mergeCloud() (users/{uid}.logros) y el perfil con apodo / avatar / titulo (mismos campos que la app).
@@ -148,8 +149,12 @@ export const DEFS = [
   ['c50', '🛸', 'Cincuenta series', 'Termina 50 series hasta su último episodio', 'c', 50],
   ['c75', '🔝', 'Setenta y cinco series', 'Termina 75 series hasta su último episodio', 'c', 75],
   ['c100', '🌌', 'Cien series completas', 'Termina 100 series hasta su último episodio', 'c', 100],
+  ['t1', '💡', 'Memoria de cine', 'Acierta las 3 preguntas de una trivia', 't', 1],
+  ['t5', '🧠', 'Buena memoria', 'Acierta completas 5 trivias', 't', 5],
+  ['t15', '🎬', 'Crítico de cine', 'Acierta completas 15 trivias', 't', 15],
+  ['t40', '📽', 'Enciclopedia del cine', 'Acierta completas 40 trivias', 't', 40],
 ];
-const SUM = ['ms', 'nightMs', 'earlyMs', 'mv', 'ep', 'sd'];
+const SUM = ['ms', 'nightMs', 'earlyMs', 'mv', 'ep', 'sd', 'tr'];
 const DEV = 'web';
 
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -167,6 +172,7 @@ function value(s, t) {
     case 'm': return sum(s, 'mv');
     case 'p': return sum(s, 'ep');
     case 'c': return sum(s, 'sd');
+    case 't': return sum(s, 'tr');
   }
   return 0;
 }
@@ -204,7 +210,7 @@ export function confeti() {
     c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;z-index:10001;pointer-events:none';
     c.width = innerWidth; c.height = innerHeight;
     document.body.appendChild(c);
-    const g = c.getContext('2d'), col = ['#ff5a36', '#ffb347', '#2ec4b6', '#ffffff', '#c77dff', '#ffd08a'];
+    const g = c.getContext('2d'), col = ['#ff5a36', '#7fe3d9', '#2ec4b6', '#ffffff', '#c77dff', '#ffd08a'];
     const ps = Array.from({ length: 150 }, () => ({
       x: c.width * (0.15 + Math.random() * 0.7), y: -20 - Math.random() * c.height * 0.4,
       vx: (Math.random() - 0.5) * 5, vy: 2 + Math.random() * 5, w: 6 + Math.random() * 7, h: 4 + Math.random() * 6,
@@ -255,12 +261,27 @@ function anunciar(n) {
 }
 
 /* ---------- registro del tiempo ---------- */
+// «Tu año en Pelipe»: s.yr = { y: año, b: totales con los que empezó ese año }; s.prev = resumen del año anterior ya cerrado.
+// Pelipe nació en 2026, así que ese año parte de cero.
+let genero = '';
+export const setGenero = g => { genero = String(g || ''); };
+const totales = s => Object.fromEntries(['ms', 'mv', 'ep', 'sd'].map(k => [k, sum(s, k)]));
+const anoDe = s => Object.fromEntries(Object.entries(totales(s)).map(([k, v]) => [k, Math.max(0, v - (Number(s.yr.b && s.yr.b[k]) || 0))]));
+function ano(s) {
+  const y = new Date().getFullYear();
+  if (s.yr && s.yr.y === y) return;
+  if (s.yr) s.prev = { y: s.yr.y, ...anoDe(s), max: s.yr.max || 0 };
+  s.yr = y === 2026 ? { y, b: {}, max: Number(s.maxDayMs) || 0 } : { y, b: totales(s), max: 0, ...(s.prev || sum(s, 'ms') ? {} : { n: 1 }) }; // n = equipo nuevo: falta descontar lo que traiga la cuenta
+}
 function add(ms) {
   const s = load();
+  ano(s);
   s.ms = (Number(s.ms) || 0) + ms;
   const today = dayNum();
   if (s.dn !== today) { s.dn = today; s.dayMs = 0; }
   s.dayMs = (Number(s.dayMs) || 0) + ms;
+  s.yr.max = Math.max(Number(s.yr.max) || 0, s.dayMs);
+  if (genero) { s.gen = s.gen || {}; s.gen[genero] = (Number(s.gen[genero]) || 0) + ms; }
   if (s.dayMs > (Number(s.maxDayMs) || 0)) s.maxDayMs = s.dayMs;
   const hr = new Date().getHours();
   if (hr >= 1 && hr < 5) s.nightMs = (Number(s.nightMs) || 0) + ms;
@@ -283,6 +304,19 @@ function finished(key, serie) {
   s.done.push(key);
   if (s.done.length > 3000) s.done = s.done.slice(500);
   if (serie) s.ep = (Number(s.ep) || 0) + 1; else s.mv = (Number(s.mv) || 0) + 1;
+  const n = check(s);
+  store(s);
+  anunciar(n);
+  schedule();
+}
+
+/** Trivia con las 3 correctas. Cada película cuenta una sola vez. */
+export function trivia(id) {
+  const s = load();
+  s.trv = Array.isArray(s.trv) ? s.trv : [];
+  if (s.trv.includes(String(id))) return;
+  s.trv.push(String(id));
+  s.tr = (Number(s.tr) || 0) + 1;
   const n = check(s);
   store(s);
   anunciar(n);
@@ -321,6 +355,8 @@ export function mergeCloud(c) {
   const oth = {};
   for (const [id, d] of Object.entries(c.dev || {})) if (id !== DEV && d) for (const k of SUM) oth[k] = (oth[k] || 0) + (Number(d[k]) || 0);
   s.oth = oth;
+  ano(s);
+  if (s.yr.n) { for (const k of ['ms', 'mv', 'ep', 'sd']) s.yr.b[k] = (Number(s.yr.b[k]) || 0) + (oth[k] || 0); delete s.yr.n; }
   s.maxDayMs = Math.max(Number(s.maxDayMs) || 0, Number(c.maxDayMs) || 0);
   s.days = [...new Set([...(s.days || []), ...(c.days || []).map(Number)])].sort((a, b) => a - b).slice(-800);
   s.best = Math.max(Number(s.best) || 0, streak(s.days, dayNum()));
@@ -339,6 +375,24 @@ const fmtVal = (t, v) => (t === 'h' || t === 'd') ? fmtH(v) : (t === 'n' || t ==
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const levelIdx = () => { const h = sum(load(), 'ms') / 3600000; let lv = 0; LV_H.forEach((x, i) => { if (h >= x) lv = i; }); return lv; };
 const has = id => !!(load().un || {})[id];
+
+/** Datos de «Tu año en Pelipe». En enero (hasta que vuelva a ver algo o hasta el 10) sigue siendo el del año que terminó. */
+export function anual() {
+  flush();
+  const s = load(), hoy = new Date();
+  if (!s.yr) s.yr = { y: hoy.getFullYear(), b: {}, max: Number(s.maxDayMs) || 0 };
+  const y = hoy.getMonth() === 0 ? hoy.getFullYear() - 1 : hoy.getFullYear();
+  const d = s.yr.y === y ? { ...anoDe(s), max: s.yr.max || 0 } : s.prev && s.prev.y === y ? s.prev : null;
+  if (!d) return null;
+  const dias = (s.days || []).map(n => new Date(n * 864e5)).filter(x => x.getUTCFullYear() === y);
+  const mes = Array(12).fill(0); dias.forEach(x => mes[x.getUTCMonth()]++);
+  const nums = dias.map(x => Math.round(x / 864e5)).sort((a, b) => a - b);
+  let racha = 0, r = 0; nums.forEach((n, i) => { r = i && n === nums[i - 1] + 1 ? r + 1 : 1; racha = Math.max(racha, r); });
+  const g = Object.entries(s.gen || {}).sort((a, b) => b[1] - a[1])[0];
+  const lv = resumen(), medallas = Object.values(s.un || {}).filter(t => new Date(Number(t)).getFullYear() === y).length;
+  return { y, horas: d.ms / 3600000, mv: d.mv, ep: d.ep, series: d.sd, dias: dias.length, mes: dias.length ? mes.indexOf(Math.max(...mes)) : -1, racha, maraton: (d.max || 0) / 3600000, genero: g ? g[0] : '', medallas, nivel: lv.nivel, nivelNombre: lv.nombre };
+}
+export const horasTxt = h => fmtH(h);
 
 export function resumen() {
   flush();
@@ -454,14 +508,14 @@ export function personalizar(nombre, alCerrar) {
   const tecla = e => { if (e.key === 'Escape') cierra(); };
   cierra = () => { document.removeEventListener('keydown', tecla); ov.remove(); document.documentElement.classList.remove('lgp-open'); emit(); if (alCerrar) alCerrar(); };
   const q0 = perfil(), tits = ['', ...titulos()];
-  box.innerHTML = `<h2>🎨 Personalizar</h2>
-    <p class="muted lgp-info">${q0.marcoNombre ? '✨ ' + esc(q0.marcoNombre) + ' (por tu nivel: ' + esc(LV_N[q0.nivel - 1]) + ')' : 'El marco del animalito se desbloquea al llegar al nivel 4 (Habitual).'}</p>
+  box.innerHTML = `<h2>Personalizar</h2>
+    <p class="muted lgp-info">${q0.marcoNombre ? esc(q0.marcoNombre) + ' (por tu nivel: ' + esc(LV_N[q0.nivel - 1]) + ')' : 'El marco del animalito se desbloquea al llegar al nivel 4 (Habitual).'}</p>
     <label class="lgp-nick">Apodo <input type="text" maxlength="20" placeholder="${esc(nombre || 'Tu apodo')}" value="${esc(q0.apodo)}" autocomplete="off"></label>
     <h3>Título bajo tu nombre</h3>
     <div class="lgp-tit">${tits.map((t, i) => `<button type="button" class="lgp-c${t === q0.titulo ? ' sel' : ''}" data-t="${i}"${i >= LIM_T && tits.indexOf(q0.titulo) < LIM_T ? ' style="display:none" data-mas="1"' : ''}>${t ? esc(t) : 'Sin título'}</button>`).join('')}${tits.length > LIM_T && tits.indexOf(q0.titulo) < LIM_T ? `<button type="button" class="btn ghost sm" data-vermas>Ver más logros (${tits.length - LIM_T})</button>` : ''}</div>
     <h3>Animalito</h3>
-    <p class="muted lgp-info">Los de la primera fila se consiguen con logros (🔒 = aún bloqueado).</p>
-    <div class="lgp-av">${EXC.map((e, i) => { const ok = has(e[1]); return `<button type="button" class="lgp-c lgp-a${ok && e[0] === q0.avatar ? ' sel' : ''}${ok ? '' : ' lock'}" data-x="${i}" aria-label="${ok ? esc(e[0]) : 'Bloqueado: logro ' + esc(nameOf(e[1]))}">${ok ? e[0] : '🔒'}</button>`; }).join('')}${AV.map((e, i) => `<button type="button" class="lgp-c lgp-a${e === q0.avatar ? ' sel' : ''}" data-n="${i}">${e}</button>`).join('')}</div>
+    <p class="muted lgp-info">Los de la primera fila se consiguen con logros (con candado = aún bloqueado).</p>
+    <div class="lgp-av">${EXC.map((e, i) => { const ok = has(e[1]); return `<button type="button" class="lgp-c lgp-a${ok && e[0] === q0.avatar ? ' sel' : ''}${ok ? '' : ' lock'}" data-x="${i}" aria-label="${ok ? esc(e[0]) : 'Bloqueado: logro ' + esc(nameOf(e[1]))}">${ok ? e[0] : ic('candado')}</button>`; }).join('')}${AV.map((e, i) => `<button type="button" class="lgp-c lgp-a${e === q0.avatar ? ' sel' : ''}" data-n="${i}">${e}</button>`).join('')}</div>
     <div class="lgp-foot"><button type="button" class="btn" data-ok>Cerrar</button></div>`;
   const vm = box.querySelector('[data-vermas]');
   if (vm) vm.addEventListener('click', () => {
@@ -498,15 +552,15 @@ export function render(box, o = {}) {
   const nombre = q.apodo || o.nombre || '';
   const cells = DEFS.map(d => {
     const ok = !!un[d[0]], v = value(s, d[4]), pct = Math.max(2, Math.min(100, v / d[5] * 100));
-    const info = `${ok ? d[1] : '🔒'} ${d[2]} — ${d[3]}\n${ok ? 'Desbloqueada' : 'Progreso: ' + fmtVal(d[4], v) + ' de ' + fmtVal(d[4], d[5])}`;
-    return `<button type="button" class="lgm${ok ? ' ok' : ''}" data-info="${esc(info)}"><i>${ok ? d[1] : '🔒'}</i><b>${esc(d[2])}</b>${ok ? '' : `<u><s style="width:${pct}%"></s></u>`}</button>`;
+    const info = `${ok ? d[1] + ' ' : ''}${d[2]} — ${d[3]}\n${ok ? 'Desbloqueada' : 'Progreso: ' + fmtVal(d[4], v) + ' de ' + fmtVal(d[4], d[5])}`;
+    return `<button type="button" class="lgm${ok ? ' ok' : ''}" data-info="${esc(info)}"><i>${ok ? d[1] : ic('candado')}</i><b>${esc(d[2])}</b>${ok ? '' : `<u><s style="width:${pct}%"></s></u>`}</button>`;
   }).join('');
   box.innerHTML = `<div class="wrap lg">
-    <h1>🏆 Logros</h1>
+    <h1>Logros</h1>
     <div class="lg-prof">
-      ${q.avatar ? avatarHtml(54) : '<span class="avemo" style="--px:54px">👤</span>'}
-      <div class="lg-who"><b>${esc(nombre || 'Invitado')}</b>${q.titulo ? `<small>🏅 ${esc(q.titulo)}</small>` : '<small class="muted">Sin título</small>'}</div>
-      <button type="button" class="btn ghost sm" id="lg-pers">🎨 Personalizar</button>
+      ${q.avatar ? avatarHtml(54) : `<span class="avemo" style="--px:54px">${ic('persona')}</span>`}
+      <div class="lg-who"><b>${esc(nombre || 'Invitado')}</b>${q.titulo ? `<small>${esc(q.titulo)}</small>` : '<small class="muted">Sin título</small>'}</div>
+      <button type="button" class="btn ghost sm" id="lg-pers">${ic('lapiz')} Personalizar</button>
     </div>
     ${o.logged === false ? '<p class="muted lg-sync">Inicia sesión para que tu apodo, animalito y título se vean también en la app y la TV.</p>' : ''}
     <div class="lg-head"><span class="lg-pill">Nivel ${r.nivel} · ${esc(r.nombre)}</span><div class="lg-bar"><s style="width:${Math.max(3, Math.round(r.pct * 100))}%"></s></div><small class="muted">${esc(r.sig)} · ${r.desbloqueados} de ${DEFS.length} logros</small></div>

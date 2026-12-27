@@ -132,6 +132,19 @@ export const Cloud = {
     const s = await fb.getDocs(fb.query(fb.collection(db, 'errores'), fb.orderBy('t', 'desc'), fb.limit(300)));
     return s.docs.map(d => ({ id: d.id, ...d.data() }));
   },
+  // Ver juntos (salas): ver sala.js
+  salaCrear(c, d) { return fb.setDoc(fb.doc(db, 'salas', c), { ...d, creada: fb.serverTimestamp(), t: fb.serverTimestamp() }); },
+  async salaLeer(c) { const s = await fb.getDoc(fb.doc(db, 'salas', c)); return s.exists() ? s.data() : null; },
+  salaEstado(c, d) { return fb.updateDoc(fb.doc(db, 'salas', c), { ...d, t: fb.serverTimestamp() }); },
+  salaOir(c, cb, mal) { return fb.onSnapshot(fb.doc(db, 'salas', c), s => cb(s.exists() ? s.data() : null), mal); },
+  salaGente(c, uid, d) { return fb.setDoc(fb.doc(db, 'salas', c, 'gente', uid), { ...d, t: fb.serverTimestamp() }); },
+  async salaMiHora(c, uid) { const s = await fb.getDocFromServer(fb.doc(db, 'salas', c, 'gente', uid)); return s.exists() ? s.data().t : null; },
+  salaIrse(c, uid) { return fb.deleteDoc(fb.doc(db, 'salas', c, 'gente', uid)); },
+  salaOirGente(c, cb) { return fb.onSnapshot(fb.collection(db, 'salas', c, 'gente'), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), () => { }); },
+  salaMsg(c, d) { return fb.addDoc(fb.collection(db, 'salas', c, 'msg'), { ...d, t: fb.serverTimestamp() }); },
+  salaOirMsg(c, cb) { return fb.onSnapshot(fb.query(fb.collection(db, 'salas', c, 'msg'), fb.orderBy('t', 'desc'), fb.limit(20)), s => cb(s.docChanges().filter(x => x.type === 'added').map(x => ({ id: x.doc.id, ...x.doc.data() })).reverse()), () => { }); },
+  // Búsquedas sin resultado (anónimas): van en la misma colección «vistas», con el campo `busca`, para no tocar las reglas
+  sendBusqueda(d) { return fb.addDoc(fb.collection(db, 'vistas'), d); },
   // Estadísticas de visualización (la app escribe, solo el administrador lee)
   async listVistas(dias) {
     const desde = Date.now() - (dias || 30) * 86400000;
