@@ -15,7 +15,7 @@
     v.setAttribute('controlslist', cl.join(' '));
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'pfs';
+    b.className = 'pbt pfs';
     b.setAttribute('aria-label', 'Pantalla completa');
     b.title = 'Pantalla completa';
     b.innerHTML = ICON;
@@ -89,7 +89,7 @@
   function flotante(p, v) {
     const boton = (cls, txt, ico, f) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'ptop ' + cls; b.title = txt; b.setAttribute('aria-label', txt); b.innerHTML = ico;
+      b.type = 'button'; b.className = 'pbt ' + cls; b.title = txt; b.setAttribute('aria-label', txt); b.innerHTML = ico;
       b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); f(); });
       p.appendChild(b);
       return b;
@@ -244,6 +244,8 @@
     const $ = q => bar.querySelector(q);
     const tl = $('.ptl'), played = $('.pplayed'), buf = $('.pbuf'), knob = $('.pknob'), th = $('.pth'), img = $('.pimg'), tt = $('.ptt'), tm = $('.ptime'), pv = $('.pvr'), mu = $('.pmu'), pp2 = $('.pp2');
     pp2.innerHTML = I_PLAY + I_PAUSE;
+    // Pantalla completa, ventana flotante y (iPhone) reproductor del sistema: en la barra, al lado del play y con su mismo diseño
+    ['.pnat', '.ppip', '.pfs'].forEach(q => { const x = p.querySelector(q); if (x) pp2.after(x); });
     let scrub = false, hover = false, lastF = 0;
     const dur = () => (isFinite(v.duration) && v.duration > 0 ? v.duration : 0);
     const frac = e => { const r = tl.getBoundingClientRect(); return r.width ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0; };
@@ -325,7 +327,7 @@
     });
 
     // Volumen (se recuerda entre videos)
-    const volIcon = () => { const off = v.muted || v.volume === 0; mu.innerHTML = off ? I_MUTE : I_VOL; mu.setAttribute('aria-label', off ? 'Activar sonido' : 'Silenciar'); pv.value = off ? 0 : v.volume; };
+    const volIcon = () => { const off = v.muted || v.volume === 0; mu.innerHTML = off ? I_MUTE : I_VOL; mu.setAttribute('aria-label', off ? 'Activar sonido' : 'Silenciar'); pv.value = off ? 0 : v.volume; pv.style.setProperty('--v', pv.value * 100 + '%'); };
     try { const s = JSON.parse(localStorage.getItem('pelipe:vol')); if (s) { if (typeof s.v === 'number') v.volume = Math.max(0, Math.min(1, s.v)); v.muted = !!s.m; } } catch (_) { }
     v.addEventListener('volumechange', () => { volIcon(); try { localStorage.setItem('pelipe:vol', JSON.stringify({ v: v.volume, m: v.muted })); } catch (_) { } });
     volIcon();

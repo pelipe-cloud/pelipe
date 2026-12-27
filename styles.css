@@ -1084,18 +1084,18 @@ html.lgp-open{overflow:hidden}
 .rsm-t dd{margin:0;font-weight:700;text-align:right}
 
 /* ===== Botones de arriba del reproductor: ventana flotante y (iPhone) reproductor del sistema ===== */
-.ptop{position:absolute;z-index:3;top:clamp(10px,2.6%,18px);left:calc(clamp(10px,2.6%,18px) + 50px);width:42px;height:42px;border-radius:50%;display:grid;place-items:center;padding:0;background:rgba(11,11,16,.55);border:1px solid rgba(255,255,255,.35);color:#fff;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .15s,background .15s}
+.ptop{position:absolute;z-index:3;top:clamp(10px,2.6%,18px);left:clamp(10px,2.6%,18px);width:42px;height:42px;border-radius:50%;display:grid;place-items:center;padding:0;background:rgba(11,11,16,.55);border:1px solid rgba(255,255,255,.35);color:#fff;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .15s,background .15s}
 .ptop svg{width:22px;height:22px}
 .player.act .ptop,.player.paused .ptop,.ptop:focus-visible{opacity:.9;pointer-events:auto}
 .ptop:hover,.ptop:focus-visible{opacity:1;background:rgba(255,255,255,.18);outline:0}
 .pnat{display:none}
-html.pfs-on .player .ptop{top:3%;left:calc(2.6% + 64px);width:54px;height:54px}
+html.pfs-on .player .ptop{top:3%;left:2.6%;width:54px;height:54px}
 html.pfs-on .player .ptop svg{width:28px;height:28px}
 /* iPhone: pantalla completa hecha con la página. Se respetan la muesca y la barra de abajo */
 html.pfs-sim .player{touch-action:none}
 html.pfs-sim .player .pfs{left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));width:46px;height:46px}
-html.pfs-sim .player .ptop{left:calc(max(12px,env(safe-area-inset-left)) + 56px);top:max(12px,env(safe-area-inset-top));width:46px;height:46px}
-html.pfs-sim .player .pnat{display:grid;left:calc(max(12px,env(safe-area-inset-left)) + 112px)}
+html.pfs-sim .player .ptop{left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));width:46px;height:46px}
+html.pfs-sim .player .pnat{display:grid}
 html.pfs-sim .player .pfs svg,html.pfs-sim .player .ptop svg{width:24px;height:24px}
 html.pfs-sim .player .pmark{top:max(3%,env(safe-area-inset-top));right:max(2.6%,env(safe-area-inset-right))}
 html.pfs-sim .player .pbarc{padding:40px max(16px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
@@ -1176,9 +1176,6 @@ html.pfs-sim .player .pf-t{right:max(16px,env(safe-area-inset-right))}
 .sala form input,.psala form input{flex:1;min-width:0;font-size:16px}
 .sala-d input{width:100%;font-size:16px;margin:4px 0 12px}
 .sala-u{display:flex;gap:8px}.sala-u input{margin:0;flex:1;min-width:0}
-.ptop.psala-b{left:calc(clamp(10px,2.6%,18px) + 100px)}
-html.pfs-on .player .psala-b{left:calc(2.6% + 128px)}
-html.pfs-sim .player .psala-b{left:calc(max(12px,env(safe-area-inset-left)) + 168px)}
 .psala{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);z-index:32;width:min(420px,92%);padding:10px;border-radius:14px;background:rgba(14,14,20,.94);display:grid;gap:8px}
 .psala[hidden]{display:none}
 .psala-v{position:absolute;inset:0;z-index:28;pointer-events:none;overflow:hidden}
@@ -1234,3 +1231,26 @@ html.pfs-sim .player .psala-b{left:calc(max(12px,env(safe-area-inset-left)) + 16
   #acct{min-width:0;flex:none}
 }
 @media (min-width:1900px){#nav a{padding:8px 12px}#acct{flex:none}}
+
+/* ===== Pantalla completa y ventana flotante en la barra, junto al play (mismo diseño); «Ver juntos» al lado de «Ver en la TV» ===== */
+.player .prow .pfs{position:static!important;width:38px!important;height:38px!important;background:none!important;border:0!important;opacity:1}
+.player .prow .pfs svg,.player .prow .ppip svg,.player .prow .pnat svg{width:22px!important;height:22px!important}
+.player .prow .pbt:hover,.player .prow .pbt:focus-visible{background:rgba(255,255,255,.18)!important}
+html.pfs-on .player .prow .pfs{width:46px!important;height:46px!important}
+html.pfs-on .player .prow .pfs svg,html.pfs-on .player .prow .ppip svg,html.pfs-on .player .prow .pnat svg{width:26px!important;height:26px!important}
+.pbar-w{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin-top:10px}
+.pbar-w .pbar{margin-top:0}
+/* volumen dibujado por nosotros: algunos navegadores (Opera) lo mostraban como un bloque gris */
+.pvr{-webkit-appearance:none;appearance:none;height:18px;background:none;border:0;padding:0;margin:0}
+.pvr::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--sec) var(--v,100%),rgba(255,255,255,.3) var(--v,100%))}
+.pvr::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;margin-top:-4.500px;border-radius:50%;background:var(--sec);border:0}
+.pvr::-moz-range-track{height:4px;border-radius:4px;background:rgba(255,255,255,.3)}
+.pvr::-moz-range-progress{height:4px;border-radius:4px;background:var(--sec)}
+.pvr::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--sec);border:0}
+/* celular: el tiempo sube encima de la barra de progreso para que los botones quepan en una sola fila */
+@media (pointer:coarse),(max-width:720px){
+  .player .prow .pfs{width:42px!important;height:42px!important}
+  html:not(.pfs-on) .prow{gap:2px!important}
+  html:not(.pfs-on) .pbarc .ptime{position:absolute;left:14px;top:16px;margin:0;font-size:.78rem;text-shadow:0 1px 3px #000}
+  html:not(.pfs-on) .player :is(.pskip,.pplay){top:37%} /* los botones del centro suben un poco para no chocar con el tiempo */
+}

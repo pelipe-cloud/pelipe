@@ -1631,7 +1631,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         ${live ? '' : `<div class="notice slim"><p><b>Vista previa.</b> ${draft ? 'Este es un borrador: solo tú puedes verlo.' : 'Programada para el ' + esc(new Date(p.publicarEn).toLocaleString('es', { dateStyle: 'long', timeStyle: 'short' })) + '; hasta entonces solo tú puedes verla.'}</p></div>`}
         ${first ? playerHtml(parseSource(first), coverOf(p)) : ''}
         <div class="resume" id="resume" hidden></div>
-        <div class="pbar" id="pbar" hidden></div>
+        <div class="pbar-w"><div class="pbar" id="pbar" hidden></div>${live && first && !kidsOn() ? '<button class="btn ghost" id="juntos" title="Ver juntos">' + ic('grupo') + ' Ver juntos</button>' : ''}</div>
         ${serie ? srvPills : srvPanel}
         ${epsPanel}
         ${live ? reactHtml() : ''}
@@ -1649,7 +1649,6 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         <div class="actions" style="margin-top:14px">
           ${live ? `<button class="btn ghost ${isFav(p.id) ? 'on' : ''}" id="fav">${favLabel()}</button>
           <button class="btn ghost" id="share">${ic('compartir')} Compartir</button>
-          ${first && !kidsOn() ? '<button class="btn ghost" id="juntos">' + ic('grupo') + ' Ver juntos</button>' : ''}
           <button class="btn ghost" id="addlist">＋ Añadir a lista</button>` : ''}
           ${parseSource(p.trailer) ? '<button class="btn ghost" id="trailer">Ver tráiler</button>' : ''}
         </div>
