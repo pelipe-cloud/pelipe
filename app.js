@@ -291,8 +291,10 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   const estrenoCorto = f => f && f >= isoDia() ? Number(f.slice(8)) + ' ' + MESES[Number(f.slice(5, 7)) - 1].slice(0, 3) : '';
   const estrenoTxt = f => !f ? '' : f < isoDia() ? 'Muy pronto' : f === isoDia() ? 'Se estrena hoy' : f === isoDia(1) ? 'Se estrena mañana' : `Se estrena el ${Number(f.slice(8))} de ${MESES[Number(f.slice(5, 7)) - 1]}${f.slice(0, 4) !== isoDia().slice(0, 4) ? ' de ' + f.slice(0, 4) : ''}`;
   const proxEp = p => esperaOf(p).filter(e => !e.estreno || e.estreno >= isoDia(-30)).sort((a, b) => a.t - b.t || a.n - b.n)[0] || null;
+  // ¿Ese episodio ya tiene enlace? (p. ej. se subió antes de su fecha): entonces deja de contar como «por estrenar»
+  const conEnlace = (p, t, n) => epsOf(p).some(y => y.n === t && y.episodios.some(e => e.n === n));
   // Etiqueta «EN EMISIÓN» en lugar de «SERIE»: mientras le queden episodios con fecha de hoy en adelante
-  const enEmision = p => isSerie(p) && [...esperaOf(p), ...((autoM && autoM.get(p.id)) || []).map(x => x.e)].some(e => e.estreno && e.estreno >= isoDia());
+  const enEmision = p => isSerie(p) && [...esperaOf(p), ...((autoM && autoM.get(p.id)) || []).filter(x => !conEnlace(p, x.t, x.e.n)).map(x => x.e)].some(e => e.estreno && e.estreno >= isoDia());
   // Fila de temporada: sale y se va sola según la fecha. Qué títulos entran lo calcula build.mjs (campo `temas` de catalogo.json).
   // Para verla fuera de fecha: ?especial=navidad, ?especial=halloween o ?especial=amor
   const TEMPORADA = (() => {
