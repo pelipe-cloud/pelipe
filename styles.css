@@ -1309,3 +1309,39 @@ video::-internal-media-controls-overlay-cast-button{display:none}
 .tira-fin{flex:none;align-self:flex-start;display:inline-flex;align-items:center;gap:7px;margin:calc(112px - 18px) 14px 0 10px;padding:0 16px;height:36px;border-radius:999px;background:var(--sec);color:#06201d;font-size:.86rem;font-weight:700;white-space:nowrap;scroll-snap-align:end}
 .tira-fin:hover,.tira-fin:focus-visible{filter:brightness(1.1);outline:0}
 @media (max-width:720px){.tira-fin{margin-top:calc(90px - 18px)}}
+/* ===== Pantalla completa en vertical (celular): todo cabe en una fila, el tiempo va encima de la barra y las sugerencias no se pisan con la trivia ===== */
+@media (max-width:560px){
+  html.pfs-on .player .prow{gap:0}
+  html.pfs-on .player .prow .pbt,html.pfs-on .player .prow .pfs{width:40px!important;height:40px!important}
+  html.pfs-on .player .prow .pbt svg{width:23px!important;height:23px!important}
+  html.pfs-on .player .pbarc{padding:44px 12px max(12px,env(safe-area-inset-bottom))}
+  html.pfs-on .player .ptime{position:absolute;left:14px;top:24px;margin:0;font-size:.86rem;text-shadow:0 1px 3px #000}
+  html.pfs-on .player .popts{right:54px;bottom:max(15px,calc(env(safe-area-inset-bottom) + 3px));gap:5px}
+  html.pfs-on .player .popt{padding:7px 10px;font-size:.78rem}
+  html.pfs-on .player .pmenu{right:12px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px)}
+  html.pfs-on .pfin{display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:0 14px calc(max(12px,env(safe-area-inset-bottom)) + 100px)}
+  html.pfs-on .pfin .pf-r,html.pfs-on .pfin .pf-t{position:static;width:auto;max-width:none}
+  html.pfs-on .pfin .pf-t:not(.pf-q){align-self:center}
+  html.pfs-on .pfin .pf-c{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  html.pfs-on .pfin .pf-c a{width:auto;min-width:0}
+  html.pfs-on .pfin .pf-c img,html.pfs-on .pfin .pf-c i{width:100%;height:auto;aspect-ratio:2/3}
+  html.pfs-on .pfin.jug .pf-r{display:none}
+}
+/* horizontal en celular: sugerencias y trivia por encima de la barra, sin tapar los botones */
+@media (max-height:460px) and (min-width:561px){
+  html.pfs-on .pf-r{bottom:92px}html.pfs-on .pf-t{bottom:92px}html.pfs-on .pf-q{bottom:86px;max-height:calc(100% - 96px);overflow:auto}
+  html.pfs-on .pfin.fin .pf-r{bottom:92px}
+}
+@media (max-height:460px) and (min-width:561px){html.pfs-on .pfin.jug .pf-x{display:none}}
+@media (max-width:560px){
+  html.pfs-on .player .psala{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 100px)}
+  html.pfs-on .player .pnext,html.pfs-on .player .pintro{right:14px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 104px)}
+}
+@media (max-height:460px) and (min-width:561px){
+  html.pfs-on .pf-r,html.pfs-on .pf-t,html.pfs-on .pfin.fin .pf-r{bottom:100px}
+  html.pfs-on .pf-q{bottom:86px}
+  html.pfs-on .player:has(.pfin:not(.jug) .pf-r) .pback,html.pfs-on .player:has(.pfin.jug .pf-q) .pfwd{visibility:hidden} /* quedaban a medias debajo del panel */
+  html.pfs-on .pf-c span{text-overflow:clip}
+}
+@media (hover:none){.player .prow .pbt:hover:not(:focus-visible){background:none!important}} /* en táctil el círculo gris se quedaba marcado */
+@media (max-height:460px) and (min-width:561px){html.pfs-on .pf-t:not(.pf-q){bottom:90px}html.pfs-on .pf-t .pf-p{padding:8px 16px}}

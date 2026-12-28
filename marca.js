@@ -116,10 +116,11 @@
   const fmtR = r => String(r) + 'x';
   const SLP = [[0, 'Desactivado'], [-1, 'Al terminar el episodio'], [15, '15 minutos'], [30, '30 minutos'], [45, '45 minutos'], [60, '1 hora']];
   const sl = { end: 0, fin: false, t: null, w: null, iv: null };
-  const estrecho = () => !!(window.matchMedia && matchMedia('(max-width:420px)').matches); // celular angosto: el chip del temporizador sin texto para no taparse con el tiempo
+  const estrecho = () => !!(window.matchMedia && matchMedia('(max-width:560px)').matches); // celular angosto: el chip del temporizador sin texto para no taparse con el tiempo
   const I_REL = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></svg>';
   const slLabel = () => sl.fin ? I_REL + ' Fin del ep.' : sl.end ? I_REL + ' ' + Math.max(1, Math.ceil((sl.end - Date.now()) / 60000)) + ' min' : (estrecho() ? I_REL : I_REL + ' Apagar');
   const slPaint = () => document.querySelectorAll('.pslp').forEach(b => { b.innerHTML = slLabel(); b.classList.toggle('on', !!(sl.fin || sl.end)); });
+  addEventListener('resize', () => slPaint()); // al girar el celular: con o sin la palabra «Apagar»
   const avisoP = txt => document.querySelectorAll('.player').forEach(pl => {
     if (!pl.querySelector('video')) return;
     let a = pl.querySelector('.pavis');
@@ -459,6 +460,8 @@
     raiz.classList.add('pfs-on');
     let r;
     try { r = rq.call(raiz); } catch (_) { r = null; }
+    // En Android, Chrome muestra su propio aviso («Arrastra el dedo…») justo donde van los botones y la página no puede quitarlo: se esconden los controles y salen al tocar
+    if (matchMedia('(pointer:coarse)').matches && v && !v.paused) setTimeout(() => { const p = v.closest('.player'); if (p) p.classList.remove('act'); }, 250);
     if (r && r.then) r.then(bloquear).catch(() => { raiz.classList.remove('pfs-on'); nativoFs(v); });
     else if (!r && !fsEl()) setTimeout(() => { if (!fsEl()) raiz.classList.remove('pfs-on'); }, 600);
   };
