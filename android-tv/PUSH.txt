@@ -1,0 +1,13 @@
+AVISOS PUSH INSTANTANEOS (app 2.65)  -  una sola vez
+
+1) Firebase Console -> proyecto pelipe-m -> engranaje -> Configuracion del proyecto -> "Tus apps" -> Agregar app -> Android.
+   Nombre del paquete:  online.pelipe.tv   (lo demas puede quedar vacio). Descarga google-services.json.
+2) Ponlo en el repo en:  android-tv/app/google-services.json   (junto a app/build.gradle) y haz commit.
+   Sin ese archivo la app compila igual, solo que sin push.
+3) Funciones (Node 20 + CLI):  npm i -g firebase-tools  ->  firebase login
+   En la carpeta android-tv (la que contiene "functions"):  firebase init functions
+   (proyecto pelipe-m, JavaScript, NO sobreescribas index.js ni package.json)
+   Luego:  cd functions && npm install && cd .. && firebase deploy --only functions
+   Si dice que la region no coincide con Firestore, agrega { region: 'TU_REGION' } como primer argumento de onDocumentCreated en index.js.
+4) Compila la app (GitHub Actions), instala en el celular y acepta el permiso de notificaciones.
+5) Prueba: publica una pelicula desde #/admin -> en segundos llega "Nuevo en Pelipe" y al tocarla abre la ficha.
