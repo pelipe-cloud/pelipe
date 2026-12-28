@@ -91,8 +91,12 @@ function page(p) {
     genre: gens(p).length ? gens(p) : undefined, inLanguage: undefined, isAccessibleForFree: true, url: url || undefined,
     potentialAction: SITE ? { '@type': 'WatchAction', target: `${SITE}/#/ver/${encodeURIComponent(p.id)}` } : undefined
   };
-  const quals = ['HD'];
-  const chips = [p.anio, dur(p.duracion), ...quals, ...gens(p)].filter(Boolean).map(x => `<span class="chip">${esc(x)}</span>`).join('');
+  // Serie al aire: próximo episodio con fecha (lo que agregó ponerTemas o lo anunciado en el panel)
+  const hoyP = new Date(Date.now() - 5 * 36e5).toISOString().slice(0, 10), MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const prox = S ? (p.temporadas || []).flatMap((t, i) => (t.episodios || []).filter(e => e && e.espera && /^\d{4}-\d{2}-\d{2}$/.test(e.estreno || '') && e.estreno >= hoyP).map(e => ({ t: Number(t.n) || i + 1, n: e.n, f: e.estreno }))).sort((a, b) => a.f.localeCompare(b.f))[0] : null;
+  const nt = S ? (p.temporadas || []).filter(t => (t.episodios || []).some(e => e && (e.servidores || []).length)).length : 0;
+  const chips = [p.anio && [p.anio], dur(p.duracion) && [dur(p.duracion)], nt && [`${nt} temporada${nt === 1 ? '' : 's'}`], ['HD', ' q'], prox && ['EN EMISIÓN', ' emi'], ...gens(p).map(x => [x])].filter(Boolean).map(([x, c]) => `<span class="chip${c || ''}">${esc(x)}</span>`).join('');
+  const fondo = https(p.fondo).replace(/\/t\/p\/w\d+\//, '/t/p/w1280/');
   return `<!doctype html>
 <html lang="es">
 <head>
@@ -113,10 +117,11 @@ ${img ? `<meta property="og:image" content="${esc(img)}">` : ''}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap">
 <link rel="stylesheet" href="../../styles.css">
 <script src="../../marca.js" defer></script>
-<style>.film{display:flex;flex-direction:column;align-items:center;text-align:center;max-width:720px;margin:0 auto}.film>div{display:flex;flex-direction:column;align-items:center;width:100%}.film img{width:230px;max-width:62%;aspect-ratio:2/3;object-fit:cover;border-radius:var(--r);background:var(--bg2);margin-bottom:22px}.film h1{font-size:clamp(1.7rem,4.5vw,2.8rem);line-height:1.1;margin-bottom:10px}.film .chips{justify-content:center}.film p{color:#d3d3e0;margin:14px auto;max-width:68ch}.film .lic{color:var(--mute);font-size:.9rem}@media(max-width:700px){footer{flex-direction:column;align-items:center;text-align:center}footer>.apkbtn{margin:14px auto 0;align-self:center}.foot-l{flex:0 0 auto;width:100%;max-width:none}}</style>
+<style>.film{display:flex;flex-direction:column;align-items:center;text-align:center;max-width:720px;margin:0 auto}.film>div{display:flex;flex-direction:column;align-items:center;width:100%}.film img{width:230px;max-width:62%;aspect-ratio:2/3;object-fit:cover;border-radius:var(--r);background:var(--bg2);margin-bottom:22px}.film h1{font-size:clamp(1.7rem,4.5vw,2.8rem);line-height:1.1;margin-bottom:10px}.film .chips{justify-content:center}.film p{color:#d3d3e0;margin:14px auto;max-width:68ch}.film .lic{color:var(--mute);font-size:.9rem}.film .acc{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px;margin:22px 0 8px}.film .prox{margin:2px auto 0;color:var(--sec);font-weight:600;font-size:.95rem}.chip.emi{background:var(--sec);color:#06201d;font-weight:700}.fdo{position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(11,11,16,.72),#0b0b10 82%),radial-gradient(60% 50% at 50% 0,rgba(46,196,182,.16),transparent) ,var(--im,none) center top/cover no-repeat}.film img{box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.08)}main.wrap{padding-top:34px}body{background:none}html{background:#0b0b10}@media(max-width:700px){footer{flex-direction:column;align-items:center;text-align:center}footer>.apkbtn{margin:14px auto 0;align-self:center}.foot-l{flex:0 0 auto;width:100%;max-width:none}}</style>
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
 </head>
 <body>
+<div class="fdo"${fondo ? ` style="--im:url('${esc(fondo)}')"` : ''} aria-hidden="true"></div>
 <header class="top">${logo}</header>
 <main class="wrap">
 <article class="film">
@@ -124,13 +129,14 @@ ${img ? `<img src="${esc(img)}" alt="Póster de ${esc(p.titulo)}" width="230" he
 <div>
 <h1>${esc(p.titulo)}</h1>
 <div class="chips">${chips}</div>
+${prox ? `<p class="prox">Próximo episodio: T${prox.t} · E${prox.n} · ${Number(prox.f.slice(8))} de ${MES[Number(prox.f.slice(5, 7)) - 1]}</p>` : ''}
 <p>${esc(p.sinopsis || '')}</p>
 ${p.creditos ? `<p class="lic">${esc(p.creditos)}</p>` : ''}
-<p><a class="btn" href="${play}">${PLAY} Ver ${S ? 'serie' : 'película'}</a> &nbsp; <a class="btn ghost" href="../../#/${S ? 'series' : 'catalogo'}">Más ${S ? 'series' : 'películas'}</a></p>
+<p class="acc"><a class="btn" href="${play}">${PLAY} Ver ${S ? 'serie' : 'película'}</a><a class="btn ghost" href="../../#/${S ? 'series' : 'catalogo'}">Más ${S ? 'series' : 'películas'}</a></p>
 </div>
 </article>
 </main>
-<footer><div class="foot-l"><p>Pelipe.online es un proyecto personal sin fines de lucro. Todas las películas y series publicadas son obras propias, de dominio público o con licencia libre.</p></div><a class="apkbtn" href="/app/" aria-label="Descargar la app de Pelipe para TV, Chromecast y celulares"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="30" height="20" rx="3"/><path d="M13 34h10M18 28v6"/><rect x="33" y="17" width="12" height="23" rx="3" fill="#14141c"/><path d="M37.5 36.5h3"/><path d="M14 14.5l8 3.5-8 3.5z" fill="currentColor" stroke="none"/></svg><span><b>¡Ya somos APP!</b><small>Para TV · Chromecast · Celulares</small></span><span class="go">›</span>
+<footer><div class="foot-l"><p>Pelipe.online es un proyecto personal sin fines de lucro. Todas las películas y series publicadas son obras propias, de dominio público o con licencia libre.</p></div><a class="apkbtn" href="/app/" target="_blank" rel="noopener" aria-label="Descargar la app de Pelipe para TV, Chromecast y celulares"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="30" height="20" rx="3"/><path d="M13 34h10M18 28v6"/><rect x="33" y="17" width="12" height="23" rx="3" fill="#14141c"/><path d="M37.5 36.5h3"/><path d="M14 14.5l8 3.5-8 3.5z" fill="currentColor" stroke="none"/></svg><span><b>¡Ya somos APP!</b><small>Para TV · Chromecast · Celulares</small></span><span class="go">›</span>
     </a></footer>
 </body>
 </html>

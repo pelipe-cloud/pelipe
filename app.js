@@ -548,17 +548,57 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     v.addEventListener('error', () => { if (v.error && v.error.code === 2) setTimeout(recargar, 2500); }); // 2 = se cortó la conexión
   }
 
+  // Portada cuadrada para la pantalla de bloqueo. Se arma por adelantado y se guarda como imagen ya lista: con el teléfono bloqueado Safari no alcanza a bajarla
+  // y el recuadro salía vacío. Mientras llega (o si el título no tiene portada) va el logo de Pelipe a todo el cuadro, sin bordes.
+  const ARTE = new Map();
+  let logoArte = '';
+  function arteLogo() {
+    if (logoArte) return logoArte;
+    try {
+      const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 512;
+      const f = g.createRadialGradient(256, 236, 20, 256, 256, 360); f.addColorStop(0, '#2a1210'); f.addColorStop(1, '#0b0b10');
+      g.fillStyle = f; g.fillRect(0, 0, 512, 512);
+      const k = 300 / 288; g.setTransform(k, 0, 0, k, 256 - 286 * k + 10, 256 - 256 * k);
+      g.fillStyle = '#ff5a36'; g.fill(new Path2D('M168 112H292A112 112 0 0 1 292 336H240V400H168ZM240 176V272H292A48 48 0 0 0 292 176Z'), 'evenodd');
+      g.fillStyle = '#ffb347'; g.fill(new Path2D('M258 197V251L302 224Z'));
+      logoArte = c.toDataURL('image/png');
+    } catch { logoArte = new URL('icon-512.png', location.href).href; }
+    return logoArte;
+  }
+  function arteDe(p) {
+    const k = String(p.id);
+    if (ARTE.has(k)) return ARTE.get(k);
+    const cargar = u => new Promise((ok, no) => {
+      const i = new Image(); i.crossOrigin = 'anonymous';
+      i.onload = () => {
+        try {
+          const c = document.createElement('canvas'), w = i.naturalWidth, h = i.naturalHeight, l = Math.min(w, h); c.width = c.height = 512;
+          c.getContext('2d').drawImage(i, (w - l) / 2, (h - l) * (h > w ? 0.25 : 0.5), l, l, 0, 0, 512, 512); // del póster se toma la parte de arriba, donde van las caras
+          ok(c.toDataURL('image/jpeg', 0.86));
+        } catch (e) { no(e); }
+      };
+      i.onerror = no; i.src = u + (u.includes('?') ? '&' : '?') + 'arte=1'; // dirección aparte: la que ya usó la página puede estar guardada sin permiso para copiarla
+    });
+    const l = [[p.poster, 500], [p.fondo, 780]].filter(x => httpsUrl(x[0])).map(x => tmdbImg(x[0], x[1]));
+    const r = l.reduce((a, u) => a.catch(() => cargar(u)), Promise.reject()).catch(() => '');
+    if (ARTE.size > 6) ARTE.delete(ARTE.keys().next().value);
+    ARTE.set(k, r); r.then(u => { if (!u) ARTE.delete(k); });
+    return r;
+  }
+
   // Pantalla de bloqueo / centro de control: título, portada y controles del video
   function mediaSesion(v, p, ep) {
     const ms = navigator.mediaSession;
     if (!ms || !p || !window.MediaMetadata) return;
     const e = ep && epsOf(p).filter(t => t.n === ep.t).flatMap(t => t.episodios).find(x => x.n === ep.e);
-    const art = [[p.poster, 500, '500x750'], [p.fondo, 780, '780x439']].filter(x => httpsUrl(x[0])).map(x => ({ src: tmdbImg(x[0], x[1]), sizes: x[2] }));
+    let art = [{ src: arteLogo(), sizes: '512x512', type: 'image/png' }];
+    arteDe(p).then(u => { if (!u) return; art = [{ src: u, sizes: '512x512', type: 'image/jpeg' }]; if (v._ms === poner) poner(); });
     const on = (k, f) => { try { ms.setActionHandler(k, f); } catch { } };
     const ir = t => { const d = isFinite(v.duration) ? v.duration : Infinity; v.currentTime = Math.max(0, Math.min(d - 0.2, t)); };
     const poner = () => {
       if (!v.isConnected) return;
-      ms.metadata = new MediaMetadata({ title: p.titulo + (ep ? ` · T${ep.t} E${ep.e}` : ''), artist: (e && e.titulo) || (p.anio ? String(p.anio) : ''), album: 'Pelipe.online', artwork: art.length ? art : [{ src: new URL('icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }] });
+      ms.metadata = new MediaMetadata({ title: p.titulo + (ep ? ` · T${ep.t} E${ep.e}` : ''), artist: (e && e.titulo) || (p.anio ? String(p.anio) : ''), album: 'Pelipe.online', artwork: art });
+      v._ms = poner;
       on('play', () => { v.play().catch(() => { }); }); on('pause', () => v.pause());
       on('seekbackward', x => ir(v.currentTime - (x.seekOffset || 10))); on('seekforward', x => ir(v.currentTime + (x.seekOffset || 10)));
       on('seekto', x => ir(x.seekTime));
@@ -890,7 +930,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="9" width="30" height="24" rx="3"/><path d="M5 15h30M12 9v6M20 9v6M28 9v6"/><circle cx="36" cy="34" r="9" fill="#14141c"/><path d="M36 29.5v9M31.5 34h9"/></svg>
         <span><b>¿No encuentras tu Película/Serie?</b><small>Solicítala y la buscamos</small></span>
       </button>
-      <a class="apkbtn" href="/app/" aria-label="Descargar la app de Pelipe para Android TV, Chromecast y celulares">
+      <a class="apkbtn" href="/app/" target="_blank" rel="noopener" aria-label="Descargar la app de Pelipe para Android TV, Chromecast y celulares">
         <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="30" height="20" rx="3"/><path d="M13 34h10M18 28v6"/><rect x="33" y="17" width="12" height="23" rx="3" fill="#14141c"/><path d="M37.5 36.5h3"/><path d="M14 14.5l8 3.5-8 3.5z" fill="currentColor" stroke="none"/></svg>
         <span><b>¡Ya somos APP!</b><small>Para Android TV · Chromecast · Celulares</small></span><span class="go">›</span>
       </a>

@@ -1372,3 +1372,6 @@ video::-internal-media-controls-overlay-cast-button{display:none}
 @media (min-width:721px) and (max-width:1200px) and (min-height:461px){
   html.pfs-on .pf-r{padding:12px 14px}html.pfs-on .pf-c{gap:10px}html.pfs-on .pf-c a{width:78px;font-size:.76rem}
 }
+/* «¡Ya somos APP!» en turquesa, igual que «¿No encuentras tu Película/Serie?» */
+.apkbtn,.pedir .apkbtn{background:linear-gradient(rgba(20,20,28,.94),rgba(20,20,28,.94)) padding-box,linear-gradient(120deg,#1b7f78,#2ec4b6) border-box;box-shadow:0 8px 26px rgba(0,0,0,.45),0 0 22px rgba(46,196,182,.14)}
+.sharegrid .btn{min-width:92px;justify-content:center}
