@@ -1375,3 +1375,23 @@ video::-internal-media-controls-overlay-cast-button{display:none}
 /* «¡Ya somos APP!» en turquesa, igual que «¿No encuentras tu Película/Serie?» */
 .apkbtn,.pedir .apkbtn{background:linear-gradient(rgba(20,20,28,.94),rgba(20,20,28,.94)) padding-box,linear-gradient(120deg,#1b7f78,#2ec4b6) border-box;box-shadow:0 8px 26px rgba(0,0,0,.45),0 0 22px rgba(46,196,182,.14)}
 .sharegrid .btn{min-width:92px;justify-content:center}
+/* «Ver juntos» dentro de la app del celular: solo la sala (sin menú, pie ni ficha), para que se sienta una pantalla más de la app */
+html.enapp .top,html.enapp footer,html.enapp #app>*:not(.theater):not(.notice){display:none!important}
+html.enapp:not(.consala) #app{visibility:hidden}
+html.enapp #app>.notice{visibility:visible}
+html.enapp:not(.consala) .modal-x{display:none}
+html.enapp .theater-in>.resume,html.enapp .theater-in>.pbar-w,html.enapp .theater-in>.react,html.enapp .theater-in>.syn,html.enapp .theater-in>.ficha,html.enapp .theater-in>.actions{display:none!important}
+html.enapp .t-title{font-size:1.05rem;margin:4px 0 8px}
+/* «TU Pelipe»: borde dorado, al lado de «¿No encuentras…?» (en el celular, debajo) */
+.pedir .resu{display:inline-flex;gap:12px;max-width:none;margin:0;padding:11px 20px 11px 14px;border-radius:999px;border:1.5px solid transparent;color:#ffe9b8;
+  background:linear-gradient(rgba(33,28,20,.95),rgba(24,21,17,.95)) padding-box,linear-gradient(120deg,#fff0b8,#e0a93a 35%,#ffdf8c 60%,#b87f1e) border-box;
+  box-shadow:0 8px 26px rgba(0,0,0,.45),0 0 22px rgba(255,211,107,.2);transition:transform .2s,box-shadow .2s}
+.pedir .resu:hover,.pedir .resu:focus-visible{transform:translateY(-2px);box-shadow:0 12px 30px rgba(0,0,0,.5),0 0 30px rgba(255,211,107,.36);outline:0}
+.pedir .resu b{display:block;font-size:.95rem;line-height:1.15}.pedir .resu small{font-size:.74rem}
+.pedir .resu .i,.pedir .resu .go{color:#ffd36b}.pedir .resu>span:first-child{line-height:0}.pedir .resu .go{font-size:1.1rem;margin-left:2px}
+.rsm{position:relative;overflow:hidden;padding:40px 26px 54px;border:1.5px solid #d9a441;box-shadow:0 0 34px rgba(255,211,107,.14)}
+.rsm-e{position:absolute;width:42px;height:42px;line-height:0}
+.rsm-e svg{width:100%;height:100%}
+.rsm-e.si{left:12px;top:12px;transform:rotate(90deg)}.rsm-e.sd{right:12px;top:12px;transform:rotate(180deg)}
+.rsm-e.ii{left:12px;bottom:10px}.rsm-e.id{right:12px;bottom:10px;transform:rotate(-90deg)}
+.rsm-c{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

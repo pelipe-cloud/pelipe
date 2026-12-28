@@ -203,17 +203,21 @@ function schedule() {
 export function setSync(fn) { syncFn = fn; if (fn) schedule(); else clearTimeout(syncT); }
 
 /* ---------- confeti ---------- */
-export function confeti() {
+// Sin argumento cae por toda la pantalla; con un <canvas> cae solo dentro de él (tarjeta de «TU Pelipe»)
+export function confeti(en) {
   try {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const c = document.createElement('canvas');
-    c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;z-index:10001;pointer-events:none';
-    c.width = innerWidth; c.height = innerHeight;
-    document.body.appendChild(c);
+    const c = en || document.createElement('canvas');
+    if (en) { c.width = c.offsetWidth; c.height = c.offsetHeight; }
+    else {
+      c.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;z-index:10001;pointer-events:none';
+      c.width = innerWidth; c.height = innerHeight;
+      document.body.appendChild(c);
+    }
     const g = c.getContext('2d'), col = ['#ff5a36', '#7fe3d9', '#2ec4b6', '#ffffff', '#c77dff', '#ffd08a'];
-    const ps = Array.from({ length: 150 }, () => ({
-      x: c.width * (0.15 + Math.random() * 0.7), y: -20 - Math.random() * c.height * 0.4,
-      vx: (Math.random() - 0.5) * 5, vy: 2 + Math.random() * 5, w: 6 + Math.random() * 7, h: 4 + Math.random() * 6,
+    const ps = Array.from({ length: en ? 70 : 150 }, () => ({
+      x: c.width * (en ? Math.random() : 0.15 + Math.random() * 0.7), y: -20 - Math.random() * c.height * (en ? 0.7 : 0.4),
+      vx: (Math.random() - 0.5) * 5, vy: (2 + Math.random() * 5) * (en ? 0.5 : 1), w: 6 + Math.random() * 7, h: 4 + Math.random() * 6,
       r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: col[Math.floor(Math.random() * col.length)]
     }));
     const t0 = performance.now();

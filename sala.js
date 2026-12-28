@@ -6,6 +6,10 @@ const HORAS = 12; // una sala vieja ya no se puede usar
 let C, esc, toast, modal, cerrarModal, nombreDe, epHref, sesion, avatarDe, animales; // lo que presta app.js
 let S = null; // sala actual
 export function iniciar(x) { ({ Cloud: C, esc, toast, modal, cerrarModal, nombreDe, epHref, sesion, avatarDe, animales } = x); }
+// Dentro de la app del celular (SalaActivity, 3.06+): solo se ve la sala, sin menú ni ficha, y al salir se vuelve a la app
+export const enApp = (() => { try { return !!window.PelipeSala && typeof window.PelipeSala.cerrar === 'function'; } catch { return false; } })();
+if (enApp) document.documentElement.classList.add('enapp');
+export const cerrarApp = () => { if (enApp) try { window.PelipeSala.cerrar(); } catch { } };
 export const activa = () => !!S;
 export const codigo = () => S ? S.code : '';
 export const estado = () => S ? { code: S.code, peli: S.peli, creada: ms(S.st.creada) || Date.now() } : null;
@@ -45,11 +49,12 @@ async function reloj(code, uid, nombre) { // diferencia entre la hora de este eq
 async function conectar(code, uid, nombre, st, dueno, pide) { // pide: falta que diga su nombre (entró con el enlace); mientras tanto no sale en la lista
   salir(true);
   S = { code, uid, nombre, st, dueno, peli: st.peli, off: 0, gente: [], msgs: [], bajas: [], mudo: 0, gesto: dueno, pide: !!pide, nav: '', desde: 0, ctx: null };
+  document.documentElement.classList.add('consala');
   S.off = await reloj(code, uid, pide ? '' : nombre).catch(() => 0);
   S.desde = ahora() - 1500;
   recordar(code);
   const s = S;
-  s.bajas.push(C.salaOir(code, d => { if (S === s) d ? llegaEstado(d) : (toast('La sala se cerró.'), salir()); }, () => { if (S === s) toast('Se perdió la conexión con la sala.'); }));
+  s.bajas.push(C.salaOir(code, d => { if (S === s) d ? llegaEstado(d) : (toast('La sala se cerró.'), salir(), cerrarApp()); }, () => { if (S === s) toast('Se perdió la conexión con la sala.'); }));
   s.bajas.push(C.salaOirGente(code, l => { if (S !== s) return; s.gente = l.filter(x => !ms(x.t) || ahora() - ms(x.t) < 150000); pintaGente(); }));
   s.bajas.push(C.salaOirMsg(code, l => { if (S === s) l.forEach(llegaMsg); }));
   const lat = setInterval(() => { C.salaGente(code, uid, { nombre: s.pide ? '' : s.nombre }).catch(() => { }); }, 60000), dr = setInterval(deriva, 4000);
@@ -59,6 +64,7 @@ async function conectar(code, uid, nombre, st, dueno, pide) { // pide: falta que
 export function salir(callado) {
   if (!S) return;
   const s = S; S = null;
+  document.documentElement.classList.remove('consala');
   s.bajas.forEach(f => { try { f(); } catch { } });
   C.salaIrse(s.code, s.uid).catch(() => { });
   recordar('');
@@ -137,6 +143,7 @@ function salaLista() {
 export async function invitar() {
   if (!S) return;
   const u = enlace(S.code), txt = `Veamos «${S.st.titulo || 'una película'}» juntos en Pelipe. Código ${S.code}`;
+  if (enApp) { try { window.PelipeSala.compartir(txt + ' ' + u); return; } catch { } }
   if (navigator.share) { try { await navigator.share({ title: 'Ver juntos en Pelipe', text: txt, url: u }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   if (/; wv\)|PelipeApp/.test(navigator.userAgent)) { location.href = 'https://wa.me/?text=' + encodeURIComponent(txt + ' ' + u); return; }
   if (await copiar(txt + ' ' + u)) toast('Enlace copiado. Pégalo en WhatsApp.'); else { modal(`<div class="panel"><h2>Invitar</h2><p style="margin-top:8px">Comparte este enlace:</p><input readonly value="${esc(u)}" onfocus="this.select()"></div>`); }
@@ -287,7 +294,7 @@ function cablear(x) {
     const r = e.target.closest('[data-re]'); if (r && S) { manda({ r: r.dataset.re, txt: '' }); return; }
     if (e.target.closest('[data-inv]')) invitar();
     if (e.target.closest('[data-cod]')) copiarCodigo();
-    if (e.target.closest('[data-sal]')) salir();
+    if (e.target.closest('[data-sal]')) { salir(); cerrarApp(); }
     if (e.target.closest('[data-nom]') && S && !S.pide) cambiarNombre();
   });
   x.addEventListener('submit', e => { e.preventDefault(); const i = e.target.querySelector('input'), t = i.value.trim(); if (t && S) { manda({ r: '', txt: t.slice(0, 200) }); i.value = ''; } });

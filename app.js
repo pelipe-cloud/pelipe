@@ -372,8 +372,9 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     modal.hidden = true;
     modal.querySelector('.modal-body').innerHTML = '';
   }
-  modal.addEventListener('click', e => { if (e.target === modal || e.target.closest('.modal-x')) closeModal(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+  modal.addEventListener('click', e => { if (e.target === modal || e.target.closest('.modal-x')) cierraToque(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') cierraToque(); });
+  const cierraToque = () => { if (Sala.enApp && !Sala.activa()) return; closeModal(); }; // en la app, antes de entrar a la sala no hay nada detrás: se sale con la flecha
 
   /* ---------- reproductor ---------- */
   // Reconoce el enlace pegado y devuelve cómo reproducirlo. Solo https y proveedores conocidos.
@@ -937,6 +938,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="9" width="30" height="24" rx="3"/><path d="M5 15h30M12 9v6M20 9v6M28 9v6"/><circle cx="36" cy="34" r="9" fill="#14141c"/><path d="M36 29.5v9M31.5 34h9"/></svg>
         <span><b>¿No encuentras tu Película/Serie?</b><small>Solicítala y la buscamos</small></span>
       </button>
+      ${resumenBanner()}
       <a class="apkbtn" href="/app/" target="_blank" rel="noopener" aria-label="Descargar la app de Pelipe para Android TV, Chromecast y celulares">
         <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="30" height="20" rx="3"/><path d="M13 34h10M18 28v6"/><rect x="33" y="17" width="12" height="23" rx="3" fill="#14141c"/><path d="M37.5 36.5h3"/><path d="M14 14.5l8 3.5-8 3.5z" fill="currentColor" stroke="none"/></svg>
         <span><b>¡Ya somos APP!</b><small>Para Android TV · Chromecast · Celulares</small></span><span class="go">›</span>
@@ -1090,8 +1092,10 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   function resumenBanner() {
     if (kidsOn() || !enResumen()) return '';
     const a = Lg.anual();
-    return a && a.horas >= 0.5 ? `<a class="resu" href="#/resumen"><span>${ic('brillo')}</span><span><b>TU Pelipe ${a.y}</b><small>${esc(Lg.horasTxt(a.horas))} de pelis y series. Mira tu resumen</small></span><span class="go">›</span></a>` : '';
+    return a && a.horas >= 0.5 ? `<a class="resu" href="#/resumen"><span>${ic('trofeo')}</span><span><b>TU Pelipe ${a.y}</b><small>${esc(Lg.horasTxt(a.horas))} de pelis y series. Mira tu resumen</small></span><span class="go">›</span></a>` : '';
   }
+  // Cono de confeti con la punta abajo a la izquierda (en cada esquina se gira para que apunte hacia adentro)
+  const CONO = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21L7.6 8.600l7.800 7.800z" fill="#ffd36b40" stroke="#ffd36b"/><path d="M6 13l5 5" stroke="#ffd36b" stroke-width="1.4"/><path d="M11.500 9.500c1.300-1.800-.8-3.500.7-5.800" stroke="#2ec4b6"/><path d="M14.500 12.500c1.800-1.300 3.500.8 5.800-.7" stroke="#ff5a36"/><path d="M14 10l4.300-4.300" stroke="#f2f2f7"/><g stroke="none"><circle cx="16.300" cy="3.300" r="1.100" fill="#ffd36b"/><circle cx="20.900" cy="8.200" r="1.100" fill="#2ec4b6"/><circle cx="20.900" cy="3" r=".9" fill="#ff5a36"/><circle cx="20" cy="16.500" r="1" fill="#c77dff"/></g></svg>';
   async function resumenPage() {
     setNav('');
     const a = Lg.anual();
@@ -1105,10 +1109,11 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const nom = Lg.perfil().apodo || (user ? (user.displayName || '').split(' ')[0] : ''), pl = (n, u, v) => n === 1 ? u : v;
     const L = [[a.mv, pl(a.mv, 'película terminada', 'películas terminadas')], [a.ep, pl(a.ep, 'episodio', 'episodios')], [a.dias, pl(a.dias, 'día viendo Pelipe', 'días viendo Pelipe')], [a.racha, pl(a.racha, 'día seguido, tu mejor racha', 'días seguidos, tu mejor racha')]].filter(x => x[0] > 0);
     const T = [a.genero && ['Tu género', cap(a.genero)], a.mes >= 0 && ['Tu mes', cap(MESES[a.mes])], a.maraton >= 1 && ['Tu maratón', Lg.horasTxt(a.maraton) + ' en un día'], ['Tu nivel', a.nivelNombre], a.medallas > 0 && ['Logros', a.medallas + ' ' + pl(a.medallas, 'desbloqueado', 'desbloqueados')]].filter(Boolean);
-    app.innerHTML = `<div class="wrap"><section class="rsm"><p class="rsm-n">${nom ? esc(nom) + ', este' : 'Este'} fue tu ${a.y} en Pelipe</p><p class="rsm-h"><b>${esc(Lg.horasTxt(a.horas))}</b><span>frente a la pantalla</span></p>
+    app.innerHTML = `<div class="wrap"><section class="rsm">${['si', 'sd', 'ii', 'id'].map(k => `<i class="rsm-e ${k}" aria-hidden="true">${CONO}</i>`).join('')}<canvas class="rsm-c" aria-hidden="true"></canvas><p class="rsm-n">${nom ? esc(nom) + ', este' : 'Este'} fue tu ${a.y} en Pelipe</p><p class="rsm-h"><b>${esc(Lg.horasTxt(a.horas))}</b><span>frente a la pantalla</span></p>
       <div class="rsm-g">${L.map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('')}</div>
       <dl class="rsm-t">${T.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>
       <div class="actions" style="justify-content:center"><button class="btn" id="rs-c" type="button">Compartir imagen</button><a class="btn ghost" href="#/logros">Ver mis logros</a></div></div>`;
+    Lg.confeti(app.querySelector('.rsm-c')); // solo dentro de la tarjeta
     document.getElementById('rs-c').addEventListener('click', async e => {
       const b = e.currentTarget; b.disabled = true;
       try {
@@ -1188,7 +1193,6 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       </section>
       ${kidsOn() ? '' : pedirHtml()}
       <div class="wrap" data-nosnippet>
-        ${resumenBanner()}
         ${rowCont('Continuar viendo', cont)}
         ${rowLocal('Subidas recientes', recientes)}
         ${rowLocal('Series en emisión', emision, '', '', `<a class="tira-fin" href="#/proximas?tipo=calendario&ver=pelipe">${ic('calendario')} Ver calendario</a>`)}
@@ -1805,7 +1809,8 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         document.getElementById('share').onclick = () => sharePage(p);
         const jt = document.getElementById('juntos'), epA = serie && ep ? { t: season.n, e: ep.n } : null;
         if (jt) jt.onclick = () => Sala.dialogo(p, epA);
-        if (jt && q0.juntos && !Sala.activa()) Sala.dialogo(p, epA); // desde el botón de la app
+        if (jt && (q0.juntos || Sala.enApp) && !Sala.activa()) Sala.dialogo(p, epA); // desde el botón de la app
+        if (Sala.enApp) try { window.PelipeSala.listo(); } catch { }
       }
       const tr = document.getElementById('trailer');
       if (tr) tr.onclick = () => openTrailer(p.trailer);
@@ -2773,6 +2778,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   function route() {
     if (leave) { try { leave(); } catch { } leave = null; } // guarda el progreso de la película que se deja (antes de salir de la sala, para que quede anotada)
     if (Sala.activa() && !/^#\/(ver|sala)\//.test(location.hash)) Sala.salir();
+    if (Sala.enApp && !/^#\/(ver|sala)\//.test(location.hash)) { Sala.cerrarApp(); return; }
     pintaCampana();
     if (pager) { pager.disconnect(); pager = null; }
     closeModal();
