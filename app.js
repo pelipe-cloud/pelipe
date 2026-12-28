@@ -516,8 +516,11 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
 
   // Video trabado: se congela el último cuadro, se vuelve a cargar por detrás y sigue en el mismo segundo, sin avisos.
   // A los 6 s si ya había video descargado (se colgó el navegador), a los 10 s si no llega nada y a los 40 s si va lento pero sigue bajando.
+  // Al abrir o al adelantar se espera mientras lleguen datos: recargar ahí tira lo descargado y con internet lento no arrancaba nunca.
   function noTrabarse(v, vivo) {
-    let pos = -1, desde = 0, veces = 0, ok = 0, fin = 0, finT = 0;
+    let pos = -1, desde = 0, veces = 0, ok = 0, fin = 0, finT = 0, abre = true, llega = Date.now();
+    v.addEventListener('progress', () => { llega = Date.now(); });
+    v.addEventListener('seeking', () => { abre = true; desde = Date.now(); });
     const congelar = () => {
       if (!v.videoWidth || !v.parentElement || v.parentElement.querySelector('.pfrio')) return;
       const c = document.createElement('canvas'), k = Math.min(1, 1280 / v.videoWidth);
@@ -543,8 +546,10 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       if (!vivo() || !v.isConnected) { clearInterval(it); return; }
       const t = v.currentTime, a = Date.now(), atras = document.hidden || v.paused || v.ended || v.seeking && v.readyState > 1, h = hasta(t);
       if (h !== fin) { fin = h; finT = a; }
+      if (t !== pos && !atras && v.readyState > 2) abre = false;
       if (t !== pos || atras) { if (t !== pos && !v.paused && ++ok > 60) { veces = 0; ok = 0; } pos = t; desde = a; return; }
-      const dt = a - desde, baja = a - finT < 5000, hay = h - t;
+      const dt = a - desde, baja = a - Math.max(finT, llega) < 5000, hay = h - t;
+      if (abre) { if ((hay > 8 && dt > 9000) || a - Math.max(llega, desde) > 12000 || dt > 90000) recargar(); return; }
       if (((hay > 8 || (hay > 4 && !baja)) && dt > 6000) || dt > (baja ? 40000 : 10000) + veces * 4000) recargar();
     }, 1000);
     v.addEventListener('error', () => { if (v.error && v.error.code === 2) setTimeout(recargar, 2500); }); // 2 = se cortó la conexión
@@ -1085,7 +1090,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   function resumenBanner() {
     if (kidsOn() || !enResumen()) return '';
     const a = Lg.anual();
-    return a && a.horas >= 0.5 ? `<a class="resu" href="#/resumen"><span>${ic('brillo')}</span><span><b>Tu ${a.y} en Pelipe</b><small>${esc(Lg.horasTxt(a.horas))} de pelis y series. Mira tu resumen</small></span><span class="go">›</span></a>` : '';
+    return a && a.horas >= 0.5 ? `<a class="resu" href="#/resumen"><span>${ic('brillo')}</span><span><b>TU Pelipe ${a.y}</b><small>${esc(Lg.horasTxt(a.horas))} de pelis y series. Mira tu resumen</small></span><span class="go">›</span></a>` : '';
   }
   async function resumenPage() {
     setNav('');
