@@ -1688,9 +1688,9 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       // Saga: las demás películas, con su número de orden (lo calcula build.mjs)
       let saga = [];
       try {
-        const cat0 = await catalog(), S0 = canPublish() ? new Map(((await staticCat()) || []).map(x => [x.id, x.saga])) : null, de = x => S0 ? S0.get(x.id) : x.saga;
+        const cat0 = [...await catalog(), ...await seriesCat()], S0 = canPublish() ? new Map(((await staticCat()) || []).map(x => [x.id, x.saga])) : null, de = x => S0 ? S0.get(x.id) : x.saga;
         const mia = de(p) || (cat0.find(x => x.id === p.id) || {}).saga;
-        if (mia && !serie) { p = { ...p, saga: mia }; saga = cat0.filter(x => x.id !== p.id && (de(x) || {}).id === mia.id).map(x => ({ ...x, rank: de(x).o })).sort((a, b) => a.rank - b.rank); }
+        if (mia) { p = { ...p, saga: mia }; saga = cat0.filter(x => x.id !== p.id && (de(x) || {}).id === mia.id).map(x => ({ ...x, rank: de(x).o })).sort((a, b) => a.rank - b.rank); }
       } catch { }
       Lg.setGenero(gens[0] || '');
       const srvs = serversOf(serie ? (ep || {}) : p);
@@ -1748,7 +1748,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
           ${parseSource(p.trailer) ? '<button class="btn ghost" id="trailer">Ver tráiler</button>' : ''}
         </div>
       </div></div>
-        <div class="wrap">${saga.length ? rowLocal(`Saga ${p.saga.n}`, saga) : ''}${rowLocal('Más como esta', similar.filter(x => !saga.some(y => y.id === x.id)))}</div>`;
+        <div class="wrap">${saga.length ? rowLocal(`Saga ${p.saga.n}`, saga.map(x => isSerie(x) ? { ...x, rank: 0 } : x)) : ''}${rowLocal('Más como esta', similar.filter(x => !saga.some(y => y.id === x.id)))}</div>`;
       alSalaYCierre = () => {
         const v = app.querySelector('.player video');
         if (!v) return;

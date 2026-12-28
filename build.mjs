@@ -262,14 +262,19 @@ async function ponerTemas(lista) {
   const sagas = new Map();
   for (const p of lista) { delete p.saga; if (p.tk && p.tk.s) sagas.set(p.tk.s, [...(sagas.get(p.tk.s) || []), p]); }
   let nSagas = 0;
+  const conSerie = [];
+  // TMDB solo agrupa películas. Una serie se une a la saga cuando su título empieza por el nombre de la saga («Harry Potter», «The Witcher: …»)
+  const seriesLl = lista.filter(isSerie).map(p => ({ p, t: llano(p.titulo).replace(/[^a-z0-9]+/g, ' ').trim() }));
   for (const [id, l] of sagas) {
     if (l.length < 2) continue;
     nSagas++;
     const orden = p => p.tk.e || String(p.anio || '9999');
     const nombre = l[0].tk.n.replace(/\s*[-–:(]*\s*\b(la )?(colecci[oó]n|collection|saga|trilog[ií]a)\b( de)?\s*[)]?\s*/gi, ' ').trim() || l[0].titulo;
     l.sort((a, b) => orden(a).localeCompare(orden(b))).forEach((p, i) => { p.saga = { id, n: nombre, o: i + 1 }; });
+    const nl = llano(nombre).replace(/[^a-z0-9]+/g, ' ').trim();
+    if (nl.length >= 4) seriesLl.filter(x => !x.p.saga && (x.t === nl || x.t.startsWith(nl + ' '))).sort((a, b) => String(a.p.anio).localeCompare(String(b.p.anio))).forEach((x, i) => { x.p.saga = { id, n: nombre, o: l.length + i + 1 }; conSerie.push(`${x.p.titulo} → ${nombre}`); });
   }
-  console.log(`Sagas: ${nSagas}.`);
+  console.log(`Sagas: ${nSagas}.${conSerie.length ? ` Series unidas a una saga: ${conSerie.join('; ')}.` : ''}`);
   console.log(`Filas de temporada: ${Object.entries(cuenta).map(([k, n]) => `${k} ${n}`).join(', ') || 'sin títulos'}. TMDB: ${preg} consulta(s)${fallos ? `, ${fallos} con error` : ''}${key ? '' : ' (sin clave: solo por título, sinopsis y género)'}.`);
 }
 try { await ponerTemas(all); } catch (e) { console.warn('Filas de temporada: no se pudieron calcular (' + e.message + ').'); }
