@@ -31,6 +31,7 @@
     let tp;
     const sync = () => { clearTimeout(tp); tp = setTimeout(() => p.classList.toggle('paused', v.paused || v.ended), v.paused ? 180 : 0); };
     ['play', 'playing', 'pause', 'ended', 'loadedmetadata'].forEach(ev => v.addEventListener(ev, sync));
+    v.addEventListener('timeupdate', () => { if (p.classList.contains('paused') !== (v.paused || v.ended)) sync(); }); // por si el navegador no avisó: el botón nunca se queda en «play» con el video andando
     p.classList.toggle('paused', v.paused);
     pp.addEventListener('click', e => {
       e.preventDefault(); e.stopPropagation();
@@ -275,7 +276,7 @@
     const tl = $('.ptl'), played = $('.pplayed'), buf = $('.pbuf'), knob = $('.pknob'), th = $('.pth'), img = $('.pimg'), tt = $('.ptt'), tm = $('.ptime'), pv = $('.pvr'), mu = $('.pmu'), pp2 = $('.pp2');
     pp2.innerHTML = I_PLAY + I_PAUSE;
     // Pantalla completa, ventana flotante y (iPhone) reproductor del sistema: en la barra, al lado del play y con su mismo diseño
-    ['.pnat', '.ppip', '.pfs'].forEach(q => { const x = p.querySelector(q); if (x) pp2.after(x); });
+    ['.ppip', '.pnat', '.pfs'].forEach(q => { const x = p.querySelector(q); if (x) pp2.after(x); });
     let scrub = false, hover = false, lastF = 0;
     const dur = () => (isFinite(v.duration) && v.duration > 0 ? v.duration : 0);
     const frac = e => { const r = tl.getBoundingClientRect(); return r.width ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0; };

@@ -1674,6 +1674,13 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
           <div class="eps-list" role="list">${[...season.episodios, ...esperaOf(p).filter(e => e.t === season.n).map(e => ({ ...e, espera: true }))].sort((a, b) => a.n - b.n).map(e => e.espera ? `<div role="listitem" class="ep ep-esp" title="${esc(e.titulo || 'Próximamente')}"><b>${e.n}</b><span>${esc(e.titulo || 'Próximamente')}${e.estreno ? `<small>${esc(estrenoTxt(e.estreno))}</small>` : ''}</span><i aria-label="Todavía no disponible">${ic('reloj')}</i></div>` : `<a role="listitem" class="ep ${e.n === ep.n ? 'on' : ''}" href="${epHref({ t: season.n, e: e.n })}" ${e.n === ep.n ? 'aria-current="true"' : ''}><b>${e.n}</b><span>${esc(e.titulo || 'Episodio ' + e.n)}</span></a>`).join('')}</div>
         </div>` : '<div class="notice slim"><p>Esta serie aún no tiene episodios disponibles.</p></div>') : '';
       const srvLabel = () => { const s = srvs[curSrv]; return s ? [serie ? epTag : '', s.q, IDIOMAS[s.i], s.n].filter(Boolean).join(' · ') : ''; };
+      // Al terminar una película o el último episodio: «Porque viste…» y trivia. Si hay sala, se engancha al reproductor nuevo.
+      // Va ANTES de pintar la ficha: entre pintarla y poner el video (reusarVideo) no puede haber esperas, o los botones se conectan al video que se descarta
+      let cat0 = [];
+      try { cat0 = await conRep([...await catalog(), ...(await seriesCat())]); } catch { }
+      const pf = cat0.find(x => x.id === p.id) || p;
+      const recs = live && !nx ? [...saga.filter(x => x.rank > ((p.saga || {}).o || 0)).slice(0, 1), ...parecidos({ ...pf, saga: p.saga }, cat0.filter(x => !same(x.id, p.id)))] : [];
+      const recsU = recs.filter((x, i) => recs.findIndex(y => y.id === x.id) === i).slice(0, 4).map(x => ({ titulo: x.titulo, poster: tmdbImg(httpsUrl(x.poster), 185), href: '#/ver/' + encodeURIComponent(x.id) }));
       app.innerHTML = `<div class="theater"><div class="theater-in">
         <h1 class="t-title">${esc(p.titulo)} ${p.anio ? `<small class="muted">(${esc(p.anio)})</small>` : ''}${serie && ep ? ` <small class="muted">${esc(epTag)}</small>` : ''}</h1>
         ${live ? '' : `<div class="notice slim"><p><b>Vista previa.</b> ${draft ? 'Este es un borrador: solo tú puedes verlo.' : 'Programada para el ' + esc(new Date(p.publicarEn).toLocaleString('es', { dateStyle: 'long', timeStyle: 'short' })) + '; hasta entonces solo tú puedes verla.'}</p></div>`}
@@ -1702,12 +1709,6 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         </div>
       </div></div>
         <div class="wrap">${saga.length ? rowLocal(`Saga ${p.saga.n}`, saga) : ''}${rowLocal('Más como esta', similar.filter(x => !saga.some(y => y.id === x.id)))}</div>`;
-      // Al terminar una película o el último episodio: «Porque viste…» y trivia. Si hay sala, se engancha al reproductor nuevo
-      let cat0 = [];
-      try { cat0 = await conRep([...await catalog(), ...(await seriesCat())]); } catch { }
-      const pf = cat0.find(x => x.id === p.id) || p;
-      const recs = live && !nx ? [...saga.filter(x => x.rank > ((p.saga || {}).o || 0)).slice(0, 1), ...parecidos({ ...pf, saga: p.saga }, cat0.filter(x => !same(x.id, p.id)))] : [];
-      const recsU = recs.filter((x, i) => recs.findIndex(y => y.id === x.id) === i).slice(0, 4).map(x => ({ titulo: x.titulo, poster: tmdbImg(httpsUrl(x.poster), 185), href: '#/ver/' + encodeURIComponent(x.id) }));
       alSalaYCierre = () => {
         const v = app.querySelector('.player video');
         if (!v) return;
