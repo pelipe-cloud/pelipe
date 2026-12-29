@@ -1916,6 +1916,37 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     return t;
   }
 
+  // Empareja los episodios de una temporada con los de TMDB. Lo normal es por número, pero si los títulos escritos coinciden con OTROS números
+  // (TMDB cuenta episodios perdidos o especiales, o la serie se numeró distinto) se empareja por título. Devuelve Map: nuestro número → episodio de TMDB.
+  // La misma lógica está en la app (Empareja.java).
+  const generico = t => !String(t || '').trim() || /^(episod(e|io)|cap[ií]tulo)\s*\d+$/i.test(String(t).trim());
+  function emparejar(mios, tm) {
+    const PAL = new Set('el la los las un una de del y en a al con por se que the of and to in'.split(' '));
+    const tok = t => [...new Set(norm(t).replace(/\bparte\s*(\d+)/g, ' p$1 ').replace(/[^a-z0-9]+/g, ' ').split(' ').filter(w => w && !PAL.has(w)).map(w => w.length > 3 ? w.replace(/s$/, '') : w))];
+    const T = tm.filter(x => !generico(x.name)).map(x => ({ n: x.episode_number, k: tok(x.name) })), M = mios.filter(e => !generico(e.titulo)).map(e => ({ n: e.n, k: tok(e.titulo) }));
+    // Palabras que salen en casi todos los títulos («Mr. Bean») no sirven para distinguirlos
+    const veces = new Map(); T.forEach(x => x.k.forEach(w => veces.set(w, (veces.get(w) || 0) + 1)));
+    const quita = w => T.length >= 5 && (veces.get(w) || 0) > T.length * 0.3;
+    [...T, ...M].forEach(x => { x.k = x.k.filter(w => !quita(w)); });
+    const sim = (a, b) => !a.k.length && !b.k.length ? 1 : !a.k.length || !b.k.length ? 0 : 2 * a.k.filter(w => b.k.includes(w)).length / (a.k.length + b.k.length);
+    const porN = new Map(tm.map(x => [x.episode_number, x])), out = new Map(), pares = [];
+    let otros = 0;
+    M.forEach((e, i) => {
+      let propio = 0, mejor = 0;
+      T.forEach((t, j) => { const v = sim(e, t); if (t.n === e.n) propio = v; else if (v > mejor) mejor = v; if (v >= 0.6) pares.push([v, Math.abs(i / M.length - j / T.length), e.n, t.n]); });
+      if (propio < 0.6 && mejor >= 0.6) otros++;
+    });
+    if (!(otros >= 2 && otros >= M.length * 0.15)) { mios.forEach(e => porN.has(e.n) && out.set(e.n, porN.get(e.n))); return out; }
+    out.desfasada = true;
+    const usado = new Set(), va = new Map();
+    pares.sort((a, b) => b[0] - a[0] || a[1] - b[1]).forEach(([, , n, t]) => { if (!va.has(n) && !usado.has(t)) { va.set(n, t); usado.add(t); } });
+    // Uno sin pareja entre dos vecinos que sí la tienen y van seguidos: es el que falta en medio
+    const ns = mios.map(e => e.n).sort((a, b) => a - b);
+    ns.forEach((n, i) => { if (va.has(n)) return; const a = ns[i - 1], b = ns[i + 1]; if (va.has(a) && va.has(b) && va.get(b) - va.get(a) === 2 && !usado.has(va.get(a) + 1)) { va.set(n, va.get(a) + 1); usado.add(va.get(a) + 1); } });
+    va.forEach((t, n) => out.set(n, porN.get(t)));
+    return out;
+  }
+
   // Traducción automática inglés → español (MyMemory, gratis y sin clave; el correo sube su límite diario). Si falla, se deja el inglés.
   let traducirOk = true;
   async function aEspanol(texto) {
@@ -2366,9 +2397,9 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
               const m = rs.find(r => norm(r.name) === t0 || norm(r.original_name) === t0) || rs.find(r => norm(r.name).includes(t0) || t0.includes(norm(r.name)));
               if (m) {
                 const seas = await Promise.all(faltan.map(t => tmdbSeason(m.id, t.n)));
-                seas.forEach((ts, i) => ts && (ts.episodes || []).forEach(x => {
-                  const e = faltan[i].episodios.find(z => z.n === x.episode_number);
-                  if (!e) return;
+                seas.forEach((ts, i) => ts && emparejar(faltan[i].episodios, ts.episodes || []).forEach((x, n) => {
+                  const e = faltan[i].episodios.find(z => z.n === n);
+                  if (!e || !x) return;
                   const nm = String(x.name || '').replace(/\|/g, '-').trim();
                   if (sinTit(e) && nm && !/^episod[io]\s*\d+$/i.test(nm)) { e.titulo = nm; nTit++; }
                   if (!e.sinopsis && x.overview && !x._en) { e.sinopsis = String(x.overview).replace(/\s+/g, ' ').trim().slice(0, 400); sinTmdb = true; }
@@ -2595,6 +2626,16 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
             const rows = cur.split('\n');
             const ts = [...new Set(rows.map(l => (l.trim().split('|')[0].trim().match(/^(?:s|t)?\s*(\d{1,2})\s*[xe]\s*\d{1,3}$/i) || [])[1]).filter(Boolean).map(Number))].filter(n => all.includes(n));
             const seas = await Promise.all(ts.map(n => tmdbSeason(m.id, n)));
+            // Si la numeración escrita no es la de TMDB, cada episodio toma los datos del que tiene su mismo título
+            const mios = {}, desf = [];
+            rows.forEach(l => { const c = l.split('|'), k = (c[0] || '').trim().match(/^(?:s|t)?\s*(\d{1,2})\s*[xe]\s*(\d{1,3})$/i); if (k) { const T = mios[Number(k[1])] = mios[Number(k[1])] || new Map(), n = Number(k[2]), ti = (c[1] || '').trim(); if (!T.get(n)) T.set(n, ti); } });
+            seas.forEach((t, i) => {
+              if (!t || !Array.isArray(t.episodes)) return;
+              const l = [...(mios[ts[i]] || new Map())].map(([n, titulo]) => ({ n, titulo })), mp = emparejar(l, t.episodes);
+              if (!mp.desfasada) return;
+              desf.push(`T${ts[i]}: ${mp.size} de ${l.length}`);
+              seas[i] = { ...t, episodes: [...mp].map(([n, x]) => ({ ...x, episode_number: n })) };
+            });
             const names = new Map();
             seas.forEach((t, i) => t && (t.episodes || []).forEach(x => { names.set(ts[i] + 'x' + x.episode_number, String(x.name || '').replace(/\|/g, '-').trim()); }));
             const sr = await epSinopsis(seas, ts), sinNew = sr.map;
@@ -2613,7 +2654,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
             const nuevos = [...seas.map((t, i) => [ts[i], t]), [maxT + 1, sig]].flatMap(([T, t]) => t ? (t.episodes || []).filter(x => x.air_date && x.air_date >= isoDia(-7) && !ya.has(T + 'x' + x.episode_number))
               .map(x => `${T}x${String(x.episode_number).padStart(2, '0')} | ${String(x.name || '').replace(/\|/g, '-').trim()} | ${x.air_date}`) : []);
             if (nuevos.length) sf.elements.episodios.value = sf.elements.episodios.value.trimEnd() + '\n' + nuevos.join('\n');
-            note = (nuevos.length ? ` Agregué ${nuevos.length} episodio(s) por estrenar con su fecha.` : '') + (n ? ` Puse el nombre oficial a ${n} episodio(s); los enlaces no cambiaron.` : ' Tus episodios ya tenían nombre; no cambié nada.') + (nSin ? ` Cargué la sinopsis de ${nSin} episodio(s)` + (sr.nTrad ? `; traduje ${sr.nTrad} del inglés automáticamente (revísalas)` : sr.nIng ? `; ${sr.nIng} quedaron en inglés (no se pudo traducir ahora)` : '') + '.' : '');
+            note = (desf.length ? ` Tu numeración no es la de TMDB, así que emparejé por título (${desf.join(', ')}).` : '') + (nuevos.length ? ` Agregué ${nuevos.length} episodio(s) por estrenar con su fecha.` : '') + (n ? ` Puse el nombre oficial a ${n} episodio(s); los enlaces no cambiaron.` : ' Tus episodios ya tenían nombre; no cambié nada.') + (nSin ? ` Cargué la sinopsis de ${nSin} episodio(s)` + (sr.nTrad ? `; traduje ${sr.nTrad} del inglés automáticamente (revísalas)` : sr.nIng ? `; ${sr.nIng} quedaron en inglés (no se pudo traducir ahora)` : '') + '.' : '');
           } else if (want.length) {
             const seas = await Promise.all(want.map(n => tmdbSeason(m.id, n)));
             const lines = seas.flatMap((t, i) => t ? (t.episodes || []).map(x => `${want[i]}x${String(x.episode_number).padStart(2, '0')} | ${String(x.name || '').replace(/\|/g, '-').trim()} | ${x.air_date && x.air_date > isoDia() ? x.air_date : 'lat | '}`) : []);
