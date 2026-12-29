@@ -3,7 +3,7 @@
 // 2.98: si el video de origen es HDR (BT.2020 con PQ o HLG: Dolby Vision / HDR10) se pasa a SDR (BT.709) con tone-mapping.
 // Un teaser que sale marcado HDR va a tirones en el Chromecast / TV Box, asi que nunca se sube uno marcado HDR.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, existsSync, statSync, unlinkSync } from 'node:fs';
+import { mkdirSync, existsSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const BASE = 'https://pelipe.online/catalogo.json';
@@ -44,7 +44,8 @@ export function crearTeaser(u, ini, out) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const cat = await (await fetch(BASE + '?t=' + Date.now())).json();
-  let lista = (cat.peliculas || []).filter((p) => p.id);
+  const todos = (cat.peliculas || []).filter((p) => p.id);
+  let lista = todos.slice();
   if (SOLO) lista = lista.filter((p) => (p.titulo || '').toLowerCase().includes(SOLO));
 
   function origenes(p) {
@@ -61,11 +62,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
 
   // 'no' = no existe, 'ok' = existe y esta bien, 'hdr' = existe pero esta marcado HDR (solo se mira con REHACER_HDR=1)
-  async function estado(id) {
+  async function estado(id, mirarHdr = true) {
     let existe = false;
     try { const r = await fetch(MEDIA + id + '.mp4?c=' + Date.now(), { method: 'HEAD' }); existe = r.ok && Number(r.headers.get('content-length') || 0) > 20000; } catch { }
     if (!existe) return 'no';
-    if (REHACER_HDR && esHdr(transferencia(MEDIA + id + '.mp4?c=' + Date.now()))) return 'hdr';
+    if (REHACER_HDR && mirarHdr && esHdr(transferencia(MEDIA + id + '.mp4?c=' + Date.now()))) return 'hdr';
     return 'ok';
   }
 
@@ -99,6 +100,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (ok) hechos++;
     else { fallos++; problemas.push(`${p.titulo} [${p.id}]: ${motivo}`); }
   }
+  // Lista de titulos que tienen teaser (teasers/index.json): la app la usa para saber cuales mostrar
+  try {
+    const ids = [];
+    for (let i = 0; i < todos.length; i += 10) {
+      const si = await Promise.all(todos.slice(i, i + 10).map(async (p) => existsSync(`out/${p.id}.mp4`) || (await estado(p.id, false)) !== 'no'));
+      si.forEach((v, k) => { if (v) ids.push(todos[i + k].id); });
+    }
+    if (ids.length) writeFileSync('out/index.json', JSON.stringify({ ids, t: Date.now() }));
+    console.log(`Indice de teasers: ${ids.length} de ${todos.length} titulos`);
+    const sin = todos.filter((p) => !ids.includes(p.id));
+    if (sin.length) console.log('SIN TEASER: ' + sin.map((p) => p.titulo).join(', '));
+  } catch (e) { console.log('No se pudo escribir el indice:', e.message); }
   console.log(`Teasers creados: ${hechos} (HDR pasados a SDR: ${aSdr}), fallos: ${fallos}`);
   if (problemas.length) console.log('PROBLEMAS:\n- ' + problemas.join('\n- '));
 }

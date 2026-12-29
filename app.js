@@ -301,7 +301,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const T = { navidad: 'Especial de Navidad', halloween: 'Especial de Halloween', amor: 'Amor y amistad' };
     const f = ((location.search + location.hash).match(/especial=([a-z]+)/) || [])[1];
     const d = new Date(), x = (d.getMonth() + 1) * 100 + d.getDate();
-    const k = T[f] ? f : x >= 1120 || x <= 106 ? 'navidad' : x >= 1001 && x <= 1102 ? 'halloween' : (x >= 901 && x <= 930) || (x >= 207 && x <= 214) ? 'amor' : '';
+    const k = T[f] ? f : x >= 1120 || x <= 102 ? 'navidad' : x >= 1001 && x <= 1102 ? 'halloween' : (x >= 901 && x <= 930) || (x >= 207 && x <= 214) ? 'amor' : '';
     return k ? { k, titulo: k === 'amor' && x < 300 ? 'San Valentín' : T[k] } : null;
   })();
   const countEps = p => epsOf(p).reduce((a, t) => a + t.episodios.length, 0);
@@ -1088,7 +1088,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   }
 
   /* ---------- «Tu año en Pelipe»: del 15 de diciembre al 10 de enero ---------- */
-  const enResumen = () => { const d = new Date(), x = (d.getMonth() + 1) * 100 + d.getDate(); return x >= 1215 || x <= 110 || /especial=resumen/.test(location.search + location.hash); };
+  const enResumen = () => { const d = new Date(), x = (d.getMonth() + 1) * 100 + d.getDate(); return x >= 1215 || x <= 102 || /especial=resumen/.test(location.search + location.hash); };
   function resumenBanner() {
     if (kidsOn() || !enResumen()) return '';
     const a = Lg.anual();
@@ -1916,7 +1916,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     return t;
   }
 
-  // Empareja los episodios de una temporada con los de TMDB. Lo normal es por número, pero si los títulos escritos coinciden con OTROS números
+  // Empareja los episodios de una temporada con los de TMDB. Lo normal es por número, pero si los títulos coinciden con OTROS números
   // (TMDB cuenta episodios perdidos o especiales, o la serie se numeró distinto) se empareja por título. Devuelve Map: nuestro número → episodio de TMDB.
   // La misma lógica está en la app (Empareja.java).
   const generico = t => !String(t || '').trim() || /^(episod(e|io)|cap[ií]tulo)\s*\d+$/i.test(String(t).trim());
@@ -1929,21 +1929,32 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const quita = w => T.length >= 5 && (veces.get(w) || 0) > T.length * 0.3;
     [...T, ...M].forEach(x => { x.k = x.k.filter(w => !quita(w)); });
     const sim = (a, b) => !a.k.length && !b.k.length ? 1 : !a.k.length || !b.k.length ? 0 : 2 * a.k.filter(w => b.k.includes(w)).length / (a.k.length + b.k.length);
-    const porN = new Map(tm.map(x => [x.episode_number, x])), out = new Map(), pares = [];
-    let otros = 0;
+    const porN = new Map(tm.map(x => [x.episode_number, x])), va = new Map(), usado = new Set(), pares = [], pon = (n, t) => { va.set(n, t); usado.add(t); };
+    const ns = mios.map(e => e.n).sort((x, y) => x - y), libre = t => porN.has(t) && !usado.has(t);
+    let mismos = 0, otros = 0;
     M.forEach((e, i) => {
-      let propio = 0, mejor = 0;
-      T.forEach((t, j) => { const v = sim(e, t); if (t.n === e.n) propio = v; else if (v > mejor) mejor = v; if (v >= 0.6) pares.push([v, Math.abs(i / M.length - j / T.length), e.n, t.n]); });
-      if (propio < 0.6 && mejor >= 0.6) otros++;
+      let p = 0, mejor = 0;
+      T.forEach((t, j) => { const v = sim(e, t); if (t.n === e.n) p = v; else if (v > mejor) mejor = v; if (v >= 0.6) pares.push([v, t.n === e.n ? -1 : Math.abs(i / M.length - j / T.length), e.n, t.n]); });
+      if (p >= 0.6) mismos++; else if (mejor >= 0.6) otros++;
     });
-    if (!(otros >= 2 && otros >= M.length * 0.15)) { mios.forEach(e => porN.has(e.n) && out.set(e.n, porN.get(e.n))); return out; }
-    out.desfasada = true;
-    const usado = new Set(), va = new Map();
-    pares.sort((a, b) => b[0] - a[0] || a[1] - b[1]).forEach(([, , n, t]) => { if (!va.has(n) && !usado.has(t)) { va.set(n, t); usado.add(t); } });
-    // Uno sin pareja entre dos vecinos que sí la tienen y van seguidos: es el que falta en medio
-    const ns = mios.map(e => e.n).sort((a, b) => a - b);
-    ns.forEach((n, i) => { if (va.has(n)) return; const a = ns[i - 1], b = ns[i + 1]; if (va.has(a) && va.has(b) && va.get(b) - va.get(a) === 2 && !usado.has(va.get(a) + 1)) { va.set(n, va.get(a) + 1); usado.add(va.get(a) + 1); } });
-    va.forEach((t, n) => out.set(n, porN.get(t)));
+    pares.sort((x, y) => y[0] - x[0] || x[1] - y[1]);
+    // Corrimiento (número de TMDB − nuestro) del vecino ya emparejado más cercano hacia cada lado
+    const lado = (n, paso) => { for (let i = ns.indexOf(n) + paso; i >= 0 && i < ns.length; i += paso) if (va.has(ns[i])) return va.get(ns[i]) - ns[i]; return null; };
+    const intenta = (min, vale) => pares.forEach(([v, , n, t]) => { if (v >= min && !va.has(n) && !usado.has(t) && vale(n, t)) pon(n, t); });
+    intenta(0.95, () => true); // 1) título idéntico, esté en el número que esté
+    intenta(0.6, (n, t) => t === n || t - n === lado(n, -1) || t - n === lado(n, 1)); // 2) parecido, en el mismo número o tan corrido como sus vecinos
+    if (otros >= 2 && otros > mismos) intenta(0.6, () => true); // 3) parecido en cualquier puesto, solo si la numeración es claramente otra
+    // 4) Los que no se reconocen (otra traducción) siguen a sus vecinos cuando los dos lados van corridos lo mismo; en las puntas, máximo dos
+    const fijos = new Map(va);
+    for (let i = 0; i < ns.length; i++) {
+      if (fijos.has(ns[i])) continue;
+      let j = i; while (j < ns.length && !fijos.has(ns[j])) j++;
+      const da = i > 0 ? fijos.get(ns[i - 1]) - ns[i - 1] : null, db = j < ns.length ? fijos.get(ns[j]) - ns[j] : null;
+      const d = da !== null && db !== null ? (da === db ? da : da === 0 || db === 0 ? 0 : null) : da === null && db === null ? 0 : (da !== null ? da : db) === 0 ? 0 : j - i <= 2 ? (da !== null ? da : db) : null;
+      for (; i < j; i++) if (d !== null && libre(ns[i] + d)) pon(ns[i], ns[i] + d);
+    }
+    const out = new Map([...va].map(([n, t]) => [n, porN.get(t)]));
+    out.desfasada = [...va].some(([n, t]) => n !== t);
     return out;
   }
 
