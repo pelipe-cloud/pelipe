@@ -1589,7 +1589,7 @@ public class PlayerActivity extends AppCompatActivity {
                 final long en = player == null ? 0 : player.getCurrentPosition();
                 // 3.12: el decodificador de la TV falló o no se soltó (Hisense, AI PONT, OnePlus): se abre uno nuevo en el mismo minuto antes de mostrar el error
                 if (recargas < 3 && !isFinishing() && (error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT || error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
-                        || error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED || error.errorCode == PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED)) {
+                        || error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED || error.errorCode == 4006)) {
                     reabrir(en, "decodificador: " + error.getErrorCodeName());
                     return;
                 }
