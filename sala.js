@@ -1,6 +1,7 @@
 /* Ver juntos: una sala con código de 6 números. Todos ven el mismo video a la vez; cualquiera puede pausar o adelantar.
    Firestore: salas/{codigo} (estado), salas/{codigo}/gente/{uid} (quién está) y salas/{codigo}/msg (mensajes y reacciones). */
 import { ic } from './iconos.js';
+import { cineSvg } from './cine.js';
 const RE = { risa: ic('risa', '#2ec4b6'), amor: ic('corazonL', '#f33e58'), wow: ic('wow', '#2ec4b6'), triste: ic('triste', '#2ec4b6') };
 const HORAS = 12; // una sala vieja ya no se puede usar
 let C, esc, toast, modal, cerrarModal, nombreDe, epHref, sesion, avatarDe, animales; // lo que presta app.js
@@ -30,8 +31,8 @@ function avatar() {
 const ponerAvatar = a => { try { sessionStorage.setItem('pelipe:salaav', a); localStorage.setItem('pelipe:salaav', a); } catch { } };
 const conAv = n => avatar() + ' ' + limpioNombre(n);
 const parte = t => { const m = EMO.exec(t || ''); return m ? [m[1], t.slice(m[0].length)] : ['', t || '']; };
-const quien = t => { const [a, n] = parte(t); return `${a ? `<span class="sala-a">${a}</span>` : ''}${esc(n || 'Invitado')}`; };
-const botonAv = () => `<button type="button" class="sala-av" data-av title="Cambiar animalito" aria-label="Cambiar animalito">${avatar()}</button>`;
+const quien = t => { const [a, n] = parte(t); return `${a ? `<span class="sala-a">${cineSvg(a) || a}</span>` : ''}${esc(n || 'Invitado')}`; };
+const botonAv = () => `<button type="button" class="sala-av" data-av title="Cambiar animalito" aria-label="Cambiar animalito">${cineSvg(avatar()) || avatar()}</button>`;
 const cablearAv = x => { const b = x.querySelector('[data-av]'); if (b) b.onclick = e => { e.stopPropagation(); let a = azar(); while (a === b.textContent) a = azar(); b.textContent = a; b.dataset.nuevo = a; }; return () => { if (b && b.dataset.nuevo) ponerAvatar(b.dataset.nuevo); }; };
 // Nombre: el que se puso a mano en esta visita, si no el de la cuenta (apodo o nombre) y, sin sesión, el último que escribió
 const leerNombre = () => { let v = ''; try { v = sessionStorage.getItem('pelipe:salanom') || ''; } catch { } return limpioNombre(v) || limpioNombre(nombreDe()) || guardado(); };

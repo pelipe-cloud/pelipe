@@ -1,4 +1,5 @@
 import { ic } from './iconos.js';
+import { CINE, cineSvg } from './cine.js';
 // Logros por visualización (web): suma el tiempo realmente reproducido, sube de nivel y desbloquea medallas.
 // Mismas reglas, niveles y medallas que la app. Los datos se guardan en este navegador (localStorage "pelipe:logros").
 // Se sincroniza con la cuenta: cloudOut() y mergeCloud() (users/{uid}.logros) y el perfil con apodo / avatar / titulo (mismos campos que la app).
@@ -475,7 +476,7 @@ function setPerfil(cambios) {
 export function avatarHtml(px) {
   const q = perfil();
   if (!q.avatar) return '';
-  return `<span class="avemo" style="--px:${px || 30}px${q.marco ? ';--mc:' + q.marco : ''}" title="${esc(q.marcoNombre)}">${esc(q.avatar)}</span>`;
+  return `<span class="avemo" style="--px:${px || 30}px${q.marco ? ';--mc:' + q.marco : ''}" title="${esc(q.marcoNombre)}">${cineSvg(q.avatar) || esc(q.avatar)}</span>`;
 }
 
 // Al abrir Logros: si subiste de nivel desde la última vez, confeti y aviso
@@ -506,6 +507,7 @@ export function personalizar(nombre, alCerrar) {
     const q = perfil(), tits = ['', ...titulos()];
     box.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('sel', tits[Number(b.dataset.t)] === q.titulo));
     box.querySelectorAll('[data-x]').forEach(b => b.classList.toggle('sel', has(EXC[Number(b.dataset.x)][1]) && EXC[Number(b.dataset.x)][0] === q.avatar));
+    box.querySelectorAll('[data-ci]').forEach(b => { const c = CINE[Number(b.dataset.ci)]; b.classList.toggle('sel', has(c[3]) && c[0] === q.avatar); });
     box.querySelectorAll('[data-n]').forEach(b => b.classList.toggle('sel', AV[Number(b.dataset.n)] === q.avatar));
   };
   let cierra;
@@ -517,6 +519,9 @@ export function personalizar(nombre, alCerrar) {
     <label class="lgp-nick">Apodo <input type="text" maxlength="20" placeholder="${esc(nombre || 'Tu apodo')}" value="${esc(q0.apodo)}" autocomplete="off"></label>
     <h3>Título bajo tu nombre</h3>
     <div class="lgp-tit">${tits.map((t, i) => `<button type="button" class="lgp-c${t === q0.titulo ? ' sel' : ''}" data-t="${i}"${i >= LIM_T && tits.indexOf(q0.titulo) < LIM_T ? ' style="display:none" data-mas="1"' : ''}>${t ? esc(t) : 'Sin título'}</button>`).join('')}${tits.length > LIM_T && tits.indexOf(q0.titulo) < LIM_T ? `<button type="button" class="btn ghost sm" data-vermas>Ver más logros (${tits.length - LIM_T})</button>` : ''}</div>
+    <h3>Avatares de cine</h3>
+    <p class="muted lgp-info">Cada uno se gana con un logro. Toca uno con candado para ver cuál.</p>
+    <div class="lgp-cine">${CINE.map((c, i) => { const ok = has(c[3]); return `<button type="button" class="lgp-c lgp-ci${ok && c[0] === q0.avatar ? ' sel' : ''}${ok ? '' : ' lock'}" data-ci="${i}" aria-label="${ok ? c[2] : 'Bloqueado: ' + c[2] + ', logro ' + esc(nameOf(c[3]))}"><span class="cv">${cineSvg(c[0])}</span>${ok ? '' : `<span class="cl">${ic('candado')}</span>`}<span>${c[2]}</span></button>`; }).join('')}</div>
     <h3>Animalito</h3>
     <p class="muted lgp-info">Los de la primera fila se consiguen con logros (con candado = aún bloqueado).</p>
     <div class="lgp-av">${EXC.map((e, i) => { const ok = has(e[1]); return `<button type="button" class="lgp-c lgp-a${ok && e[0] === q0.avatar ? ' sel' : ''}${ok ? '' : ' lock'}" data-x="${i}" aria-label="${ok ? esc(e[0]) : 'Bloqueado: logro ' + esc(nameOf(e[1]))}">${ok ? e[0] : ic('candado')}</button>`; }).join('')}${AV.map((e, i) => `<button type="button" class="lgp-c lgp-a${e === q0.avatar ? ' sel' : ''}" data-n="${i}">${e}</button>`).join('')}</div>
@@ -536,6 +541,11 @@ export function personalizar(nombre, alCerrar) {
     const e = EXC[Number(b.dataset.x)];
     if (!has(e[1])) { aviso(`Se desbloquea con el logro «${nameOf(e[1])}»`); return; }
     setPerfil({ avatar: e[0] }); marca();
+  }));
+  box.querySelectorAll('[data-ci]').forEach(b => b.addEventListener('click', () => {
+    const c = CINE[Number(b.dataset.ci)], d = DEFS.find(x => x[0] === c[3]);
+    if (!has(c[3])) { aviso(`${c[2]}: se desbloquea con el logro «${nameOf(c[3])}»${d ? ' (' + d[3].charAt(0).toLowerCase() + d[3].slice(1) + ')' : ''}`); return; }
+    setPerfil({ avatar: c[0] }); marca();
   }));
   box.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => { setPerfil({ avatar: AV[Number(b.dataset.n)] }); marca(); }));
   box.querySelector('[data-ok]').addEventListener('click', () => cierra());

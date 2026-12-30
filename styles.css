@@ -1395,3 +1395,60 @@ html.enapp .t-title{font-size:1.05rem;margin:4px 0 8px}
 .rsm-e.si{left:12px;top:12px;transform:rotate(90deg)}.rsm-e.sd{right:12px;top:12px;transform:rotate(180deg)}
 .rsm-e.ii{left:12px;bottom:10px}.rsm-e.id{right:12px;bottom:10px;transform:rotate(-90deg)}
 .rsm-c{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+/* ===== avatares de cine (cine.js): el marco queda quieto y se mueve el personaje ===== */
+svg.cine{display:block;width:100%;height:100%;border-radius:50%;overflow:hidden}
+svg.cine [class]{transform-box:fill-box}
+svg.cine.flota .mv{animation:ci-fl 3s ease-in-out infinite}
+svg.cine.rebota .mv{transform-origin:50% 100%;animation:ci-rb 1.5s ease-in-out infinite}
+svg.cine.ladea .mv{transform-origin:50% 100%;animation:ci-ld 2.4s ease-in-out infinite}
+svg.cine.olea .mv{transform-origin:50% 100%;animation:ci-ol 3s ease-in-out infinite}
+svg.cine .pa{transform-origin:50% 50%;animation:ci-pa 4s infinite}
+svg.cine .ti{transform-origin:50% 50%;animation:ci-ti 1.5s ease-in-out infinite}
+svg.cine .ti.d1{animation-delay:-.75s}
+svg.cine .ti.d2{animation-duration:2s}
+svg.cine .ola.d1{animation-delay:-.6s}
+svg.cine .ola{animation:ci-oa 2.4s linear infinite}
+svg.cine .ala{transform-origin:100% 60%;animation:ci-al .5s ease-in-out infinite alternate}
+svg.cine .ala.r{transform-origin:0 60%;animation-name:ci-ale}
+svg.cine .vara{transform-origin:10% 100%;animation:ci-ld 2s ease-in-out infinite}
+svg.cine .lupa{animation:ci-lu 3s ease-in-out infinite}
+svg.cine .saluda{transform-origin:0 100%;animation:ci-sa .75s ease-in-out infinite alternate}
+svg.cine .boca{transform-origin:50% 0;animation:ci-bo 1.5s ease-in-out infinite}
+svg.cine .boca2{transform-origin:50% 50%;animation:ci-bo 2s ease-in-out infinite}
+svg.cine .cola{transform-origin:0 100%;animation:ci-sa .375s ease-in-out infinite alternate}
+svg.cine .ore{transform-origin:80% 0;animation:ci-or 1.5s ease-in-out infinite}
+svg.cine .ore.r{transform-origin:20% 0;animation-name:ci-or2}
+svg.cine .clap{transform-origin:0 100%;animation:ci-cl 3s ease-in-out infinite}
+svg.cine .palo{animation:ci-po 2s ease-in-out infinite}
+svg.cine .capa{transform-origin:50% 0;animation:ci-cp .75s ease-in-out infinite alternate}
+svg.cine .vel{animation:ci-ve .6s linear infinite}
+svg.cine .nudo,svg.cine .venda{transform-origin:0 0;animation:ci-sa .75s ease-in-out infinite alternate}
+svg.cine .mira{animation:ci-mi 3s ease-in-out infinite}
+@keyframes ci-fl{50%{transform:translateY(-6px) rotate(3deg)}}
+@keyframes ci-rb{0%,100%{transform:scale(1.04,.95)}45%{transform:translateY(-8px) scale(.97,1.03)}}
+@keyframes ci-ld{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+@keyframes ci-ol{0%,100%{transform:translateY(6px) rotate(-6deg)}50%{transform:translateY(-4px) rotate(6deg)}}
+@keyframes ci-pa{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes ci-ti{50%{transform:scale(.45);opacity:.5}}
+@keyframes ci-oa{to{transform:translateX(32px)}}
+@keyframes ci-al{from{transform:rotate(-12deg)}to{transform:rotate(14deg)}}
+@keyframes ci-lu{0%,100%{transform:translate(0,0)}35%{transform:translate(-13px,-22px)}65%{transform:translate(-34px,-20px)}}
+@keyframes ci-sa{from{transform:rotate(-8deg)}to{transform:rotate(12deg)}}
+@keyframes ci-bo{50%{transform:scaleY(1.5)}}
+@keyframes ci-po{0%{transform:translateY(8px)}45%{transform:translateY(-22px)}100%{transform:translateY(8px)}}
+@keyframes ci-or{50%{transform:rotate(9deg)}}
+@keyframes ci-or2{50%{transform:rotate(-9deg)}}
+@keyframes ci-cl{0%,55%,100%{transform:rotate(0)}30%{transform:rotate(-24deg)}38%{transform:rotate(-24deg)}46%{transform:rotate(0)}}
+@keyframes ci-ale{from{transform:rotate(12deg)}to{transform:rotate(-14deg)}}
+@keyframes ci-cp{from{transform:rotate(-3deg)}to{transform:rotate(3deg) scaleY(1.06)}}
+@keyframes ci-ve{from{transform:translateY(-16px)}to{transform:translateY(16px)}}
+@keyframes ci-mi{0%,30%,100%{transform:translateX(-3px)}50%,80%{transform:translateX(3px)}}
+.sala-a svg.cine,.sala-av svg.cine{width:1.5em;height:1.5em;display:inline-block;vertical-align:-.4em}
+.lgp-cine{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-bottom:6px}
+.lgp-ci{display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 5px;font-size:.72rem;line-height:1.2;text-align:center;position:relative}
+.lgp-ci .cv{width:58px;height:58px}
+.lgp-ci.lock .cv{filter:grayscale(1) brightness(.55)}
+.lgp-ci.lock svg.cine *{animation-play-state:paused!important}
+.lgp-ci .cl{position:absolute;top:26px;left:50%;transform:translateX(-50%);display:grid;color:#fff;font-size:1.35rem}
+@media (prefers-reduced-motion:reduce){svg.cine *{animation:none!important}}
