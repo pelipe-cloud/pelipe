@@ -1764,7 +1764,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         const v = app.querySelector('.player video');
         if (!v) return;
         const g = v._gen;
-        if (live && !nx) cierre(v, { p: { ...pf, titulo: p.titulo }, recs: recsU, cat: cat0, trivia: !serie && !kidsOn(), desde: mkFin, vivo: () => v._gen === g && v.isConnected, esc, alGanar: () => Lg.trivia(p.id) });
+        if (live && !nx) cierre(v, { p: { ...pf, titulo: p.titulo }, recs: recsU, cat: cat0, trivia: !serie && !kidsOn(), serie, desde: mkFin, vivo: () => v._gen === g && v.isConnected, esc, alGanar: () => Lg.trivia(p.id) });
         const pr = progOf(p.id), iba = pr && (!ep || (pr.ep && pr.ep.t === season.n && pr.ep.e === ep.n)) && !pr.sig ? pr.t : 0; // por dónde iba esta persona
         if (live) Sala.montar({ p, iba, ep: serie && ep ? { t: season.n, e: ep.n } : null });
       };
