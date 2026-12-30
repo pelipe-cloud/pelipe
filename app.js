@@ -1158,7 +1158,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       let todo = [...list, ...serAll];
       if (canPublish()) { const m = new Map(((await staticCat()) || []).map(p => [p.id, p.temas])); todo = todo.map(p => ({ ...p, temas: m.get(p.id) })); } // el equipo lee los datos en vivo, que no traen `temas`
       const de = p => (p.temas && p.temas[TEMPORADA.k]) || null;
-      temporada = todo.filter(de).sort((a, b) => de(b).p - de(a).p || (b.creado || 0) - (a.creado || 0)).slice(0, 20)
+      temporada = todo.filter(de).sort((a, b) => de(b).p - de(a).p || (b.creado || 0) - (a.creado || 0)).slice(0, 40)
         .map(p => { const v = de(p); return v.e ? { ...p, generos: '', genero: '', tag: `T${v.t} · E${v.e}`, href: `#/ver/${encodeURIComponent(p.id)}?t=${v.t}&e=${v.e}` } : p; });
       if (temporada.length < 3) temporada = []; // con uno o dos títulos no vale la pena la fila
     }

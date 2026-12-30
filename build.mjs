@@ -154,7 +154,7 @@ const pub = all.filter(visible).filter(p => p.titulo && safeId(p.id));
 const llano = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const PLAY = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z" fill="currentColor"/></svg>';
 const TEMAS = {
-  navidad: { txt: /\b(navidad(es)?|navide[a-z]+|santa claus|papa noel|nochebuena|villancicos?|grinch|christmas|xmas)\b/, kw: /christmas|santa claus|\bxmas\b/ },
+  navidad: { txt: /\b(navidad(es)?|navide[a-z]+|santa claus|papa noel|nochebuena|villancicos?|grinch|christmas|xmas)\b/, kw: /christmas|santa claus|\bxmas\b|north pole|saint nicholas|krampus|nutcracker/ },
   halloween: { txt: /\b(halloween|noche de brujas|dia de brujas)\b/, kw: /halloween/, gen: /\b(terror|horror)\b/ },
   amor: { txt: /\b(san valentin|dia de los enamorados|amor y amistad)\b/, kw: /valentine/, gen: /\b(romance|romantic[ao]s?)\b/ }
 };
@@ -171,7 +171,7 @@ async function ponerTemas(lista) {
   };
   const antes = new Map();
   try { for (const p of JSON.parse(rd('catalogo.json')).peliculas || []) if (p.tk) antes.set(p.id, { ...p.tk, r: p.rep || '', c: p.fic || null }); } catch { }
-  const firma = p => createHash('md5').update(['v3', p.tmdb, p.titulo, p.anio, isSerie(p)].join('|')).digest('hex').slice(0, 8);
+  const firma = p => createHash('md5').update(['v4', p.tmdb, p.titulo, p.anio, isSerie(p)].join('|')).digest('hex').slice(0, 8);
   const img = u => (String(u || '').match(/\/t\/p\/\w+(\/[\w-]+\.\w+)/) || [])[1] || '-';
   const deTmdb = async p => {
     const tv = isSerie(p), t = llano(p.titulo).trim();
@@ -182,19 +182,25 @@ async function ponerTemas(lista) {
       if (!rs.length && p.anio) rs = await buscar('');
       const cerca = r => { const y = Number((r.release_date || r.first_air_date || '').slice(0, 4)); return !p.anio || !y || Math.abs(y - Number(p.anio)) <= 1; };
       const m = rs.find(r => r.poster_path === img(p.poster) || r.backdrop_path === img(p.fondo)) // la misma portada = seguro es ese título
-        || rs.find(r => cerca(r) && [r.title, r.name, r.original_title, r.original_name].some(x => x && llano(x).trim() === t));
+        || rs.find(r => cerca(r) && [r.title, r.name, r.original_title, r.original_name].some(x => x && llano(x).trim() === t))
+        || (rs.length === 1 && p.anio && cerca(rs[0]) ? rs[0] : null); // un solo resultado para ese título y año
       if (!m) return { t: [], i: 0 };
       id = m.id;
     }
-    const r = await api(`/${tv ? 'tv' : 'movie'}/${id}`, { append_to_response: 'keywords,credits' }), k = r.keywords || {};
+    const r = await api(`/${tv ? 'tv' : 'movie'}/${id}`, { append_to_response: 'keywords,credits,translations' }), k = r.keywords || {};
     const kws = (k.keywords || k.results || []).map(x => llano(x.name)).join(' | ');
+    // Título original y en inglés: van con el reparto (`rep`), que es donde ya buscan la web y la app. Se guardan también sin signos («Spider-Man» → «Spider Man», «SpiderMan»)
+    const en = (((r.translations || {}).translations || []).find(x => x.iso_639_1 === 'en') || {}).data || {};
+    const otros = [...new Set([r.original_title || r.original_name, en.title || en.name].filter(x => x && /[a-z]/i.test(x) && llano(x).trim() !== t)
+      .flatMap(x => [x, x.replace(/['’.]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' '), x.replace(/[-'’.]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ')]).map(x => x.replace(/[|,]/g, ' ').replace(/\s+/g, ' ').trim()))];
+    const textos = llano([r.original_title, en.title, r.overview, en.overview].join(' ')); // para las filas de temporada: a veces solo la sinopsis de TMDB dice que es navideña
     const c = r.belongs_to_collection;
     // Reparto principal y dirección: no se muestran, solo sirven para que el buscador encuentre por actor o director
     const cr = r.credits || {}, gente = [...(cr.crew || []).filter(x => x.job === 'Director'), ...(r.created_by || []), ...(cr.cast || []).slice(0, 12)].map(x => String(x.name || '').replace(/[|,]/g, ' ').trim()).filter(Boolean);
     // Para la trivia de los créditos (solo películas): dirección y reparto principal con su personaje
     const per = x => { const c = String(x.character || '').split('/')[0].replace(/\([^)]*\)/g, '').trim(); return c.length > 1 && c.length <= 28 && !/self|himself|herself|narrator|uncredited|voice|\d/i.test(c) && c !== x.name ? c : ''; };
     const fic = tv ? null : { d: (cr.crew || []).filter(x => x.job === 'Director').slice(0, 2).map(x => x.name), c: (cr.cast || []).slice(0, 6).map(x => [x.name, per(x)]) };
-    return { i: Number(id) || 0, c: fic && (fic.d.length || fic.c.length) ? fic : null, r: [...new Set(gente)].join(', '), t: Object.keys(TEMAS).filter(n => TEMAS[n].kw.test(kws)), ...(c && c.id ? { s: c.id, n: String(c.name || '').slice(0, 80), e: r.release_date || '' } : {}) };
+    return { i: Number(id) || 0, c: fic && (fic.d.length || fic.c.length) ? fic : null, r: [...new Set([...gente, ...otros])].join(', '), t: Object.keys(TEMAS).filter(n => TEMAS[n].kw.test(kws) || TEMAS[n].txt.test(textos)), ...(c && c.id ? { s: c.id, n: String(c.name || '').slice(0, 80), e: r.release_date || '' } : {}) };
   };
   let preg = 0, fallos = 0;
   const cola = [...lista];
@@ -202,7 +208,8 @@ async function ponerTemas(lista) {
     for (let p; (p = cola.shift());) {
       const f = firma(p), a = antes.get(p.id);
       if (a && a.f === f && (!isSerie(p) || 'i' in a)) p.tk = a;
-      else if (key && fallos < 8) { try { preg++; p.tk = { f, ...await deTmdb(p) }; } catch { fallos++; } } // si falla, se intenta en la próxima actualización
+      else if (key && fallos < 8) { try { preg++; p.tk = { f, ...await deTmdb(p) }; } catch { fallos++; if (a) p.tk = a; } } // si falla, sigue con lo que ya sabía y se intenta en la próxima actualización
+      else if (a) p.tk = a;
     }
   }));
   for (const p of lista) { delete p.rep; delete p.fic; if (p.tk && 'r' in p.tk) { const { r, c, ...tk } = p.tk; p.tk = tk; if (r) p.rep = r; if (c) p.fic = c; } }
@@ -275,6 +282,9 @@ async function ponerTemas(lista) {
     if (nl.length >= 4) seriesLl.filter(x => !x.p.saga && (x.t === nl || x.t.startsWith(nl + ' '))).sort((a, b) => String(a.p.anio).localeCompare(String(b.p.anio))).forEach((x, i) => { x.p.saga = { id, n: nombre, o: l.length + i + 1 }; conSerie.push(`${x.p.titulo} → ${nombre}`); });
   }
   console.log(`Sagas: ${nSagas}.${conSerie.length ? ` Series unidas a una saga: ${conSerie.join('; ')}.` : ''}`);
+  const nav = lista.filter(p => p.temas && p.temas.navidad).sort((a, b) => b.temas.navidad.p - a.temas.navidad.p).map(p => p.titulo), sinT = lista.filter(p => p.tk && !p.tk.i && !isSerie(p)).map(p => p.titulo);
+  console.log(`Navidad (${nav.length}): ${nav.join('; ')}.`);
+  if (sinT.length) console.log(`Películas sin encontrar en TMDB (${sinT.length}): ${sinT.join('; ')}.`);
   console.log(`Filas de temporada: ${Object.entries(cuenta).map(([k, n]) => `${k} ${n}`).join(', ') || 'sin títulos'}. TMDB: ${preg} consulta(s)${fallos ? `, ${fallos} con error` : ''}${key ? '' : ' (sin clave: solo por título, sinopsis y género)'}.`);
 }
 try { await ponerTemas(all); } catch (e) { console.warn('Filas de temporada: no se pudieron calcular (' + e.message + ').'); }
