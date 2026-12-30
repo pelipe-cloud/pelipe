@@ -25,6 +25,7 @@ final class AvatarView extends FrameLayout {
     private String current = "";
     private boolean ready = false;
     private long pendingUntil = 0;
+    private final int ls, lleno, fijoDp;
 
     AvatarView(Context c, int sizeDp) {
         this(c, sizeDp, 44);
@@ -46,7 +47,9 @@ final class AvatarView extends FrameLayout {
         lv.setVisibility(View.GONE);
         lv.setRenderMode(com.airbnb.lottie.RenderMode.HARDWARE);
         lv.setRepeatCount(com.airbnb.lottie.LottieDrawable.INFINITE);
-        int ls = Math.round(sizeDp * d * 0.72f);
+        ls = Math.round(sizeDp * d * 0.72f);
+        lleno = Math.round((sizeDp - 6) * d); // los de cine llenan el círculo hasta el marco
+        fijoDp = sizeDp - 6;
         dentro.addView(lv, new LayoutParams(ls, ls, Gravity.CENTER));
         lv.addAnimatorListener(new AnimatorListenerAdapter() {
             @Override
@@ -83,15 +86,22 @@ final class AvatarView extends FrameLayout {
         ready = false;
         stopIdle();
         if ("👤".equals(e)) tv.setText(Ui.soloIcono(getContext(), R.drawable.ic_nav_person, 20)); // 3.05: sin sesión, icono de línea
+        else if (Cine.es(e)) tv.setText(Cine.fijo(getContext(), e, fijoDp)); // 3.14: avatar de cine
         else tv.setText(e);
         tv.setVisibility(View.VISIBLE);
         lv.setVisibility(View.GONE);
         if ("👤".equals(e)) return; // sin sesión: no hay animación que bajar
         if (isAttachedToWindow()) startIdle(); // mientras llega la animación de Google, ya se mece
         final String h = hex(e);
+        final boolean cine = Cine.es(e);
+        android.view.ViewGroup.LayoutParams p = lv.getLayoutParams();
+        p.width = p.height = cine ? lleno : ls;
+        lv.setLayoutParams(p);
+        lv.setClipToOutline(cine); // el dibujo es más grande que el círculo: se recorta redondo
+        lv.setOutlineProvider(cine ? REDONDO : android.view.ViewOutlineProvider.BACKGROUND);
         try {
-            LottieCompositionFactory.fromUrl(getContext().getApplicationContext(),
-                    "https://fonts.gstatic.com/s/e/notoemoji/latest/" + h + "/lottie.json", "noto_" + h)
+            (cine ? LottieCompositionFactory.fromAsset(getContext().getApplicationContext(), Cine.json(e)) : LottieCompositionFactory.fromUrl(getContext().getApplicationContext(),
+                    "https://fonts.gstatic.com/s/e/notoemoji/latest/" + h + "/lottie.json", "noto_" + h))
                     .addListener(new LottieListener<LottieComposition>() {
                         @Override
                         public void onResult(LottieComposition c) {
@@ -113,11 +123,18 @@ final class AvatarView extends FrameLayout {
         }
     }
 
+    private static final android.view.ViewOutlineProvider REDONDO = new android.view.ViewOutlineProvider() {
+        @Override
+        public void getOutline(View v, android.graphics.Outline o) {
+            o.setOval(0, 0, v.getWidth(), v.getHeight());
+        }
+    };
+
     private android.animation.ValueAnimator idle;
 
     /** Sin animación de Google para este animalito (o sin internet): se mece suavemente sin parar. */
     private void startIdle() {
-        if (ready || "👤".equals(current) || (idle != null && idle.isRunning())) return;
+        if (ready || "👤".equals(current) || Cine.es(current) || (idle != null && idle.isRunning())) return;
         idle = android.animation.ValueAnimator.ofFloat(0f, 1f);
         idle.setDuration(1100);
         idle.setRepeatCount(android.animation.ValueAnimator.INFINITE);

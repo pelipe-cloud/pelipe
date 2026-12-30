@@ -68,6 +68,7 @@ final class Sync {
 
     static boolean disponible(Context c, String emoji) {
         for (String[] e : EXC) if (e[0].equals(emoji)) return Logros.has(c, e[1]);
+        for (String[] e : Cine.L) if (e[0].equals(emoji)) return Logros.has(c, e[3]);
         return true;
     }
 
@@ -106,6 +107,7 @@ final class Sync {
         java.util.Random r = new java.util.Random();
         java.util.List<String> pool = new java.util.ArrayList<String>(java.util.Arrays.asList(AV));
         for (String[] e : EXC) if (Logros.has(c, e[1])) pool.add(e[0]);
+        for (String[] e : Cine.L) if (Logros.has(c, e[3])) pool.add(e[0]);
         while (v.equals(cur) && pool.size() > 1) v = pool.get(r.nextInt(pool.size()));
         sp(c).edit().putString("cuenta_av", v).putBoolean("cuenta_pdirty", true).commit();
         touch(c, 1500);

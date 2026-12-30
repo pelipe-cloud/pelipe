@@ -93,6 +93,45 @@ final class Personalizar {
             });
         }
 
+        // ---- Avatares de cine (3.14) ----
+        final String curAv = Sync.avatar(a);
+        final List<View> aCells = new ArrayList<View>();
+        final List<String> aVals = new ArrayList<String>();
+        TextView ch = Ui.text(a, "Avatares de cine", 14, 0xFF7FE3D9, true);
+        ch.setPadding(0, Ui.dp(a, 14), 0, 0);
+        col.addView(ch);
+        TextView cx = Ui.text(a, "Cada uno se gana con un logro. " + (tv ? "Pulsa OK en" : "Toca") + " uno con candado para ver cuál.", 11, Ui.MUTE, false);
+        cx.setPadding(0, 0, 0, Ui.dp(a, 4));
+        col.addView(cx);
+        List<View> cs = new ArrayList<View>();
+        for (final String[] e : Cine.L) {
+            final boolean ok = Sync.disponible(a, e[0]);
+            TextView c = cell(a, "", 11, ok && e[0].equals(curAv));
+            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder(Cine.fijo(a, e[0], 52));
+            sb.append("\n");
+            if (!ok) sb.append(Ui.soloIcono(a, R.drawable.ic_nav_lock, 11)).append(" ");
+            sb.append(e[2]);
+            c.setText(sb);
+            c.setMaxLines(3);
+            if (!ok) c.setAlpha(0.5f);
+            c.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (!ok) {
+                        Toast.makeText(a, e[2] + ": se desbloquea con el logro «" + Logros.nameOf(e[3]) + "»", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    Sync.setAvatar(a, e[0]);
+                    marcar(a, aCells, aVals, e[0]);
+                    Ui.refreshCuenta(a);
+                }
+            });
+            cs.add(c);
+            aCells.add(c);
+            aVals.add(ok ? e[0] : "🔒");
+        }
+        col.addView(grid(a, cs, tv ? 5 : 3));
+
         // ---- Animalitos ----
         TextView ah = Ui.text(a, "Animalito", 14, 0xFF7FE3D9, true);
         ah.setPadding(0, Ui.dp(a, 14), 0, 0);
@@ -100,10 +139,7 @@ final class Personalizar {
         TextView ex = Ui.text(a, "Los de la primera fila se consiguen con logros (con candado = aún bloqueado).", 11, Ui.MUTE, false);
         ex.setPadding(0, 0, 0, Ui.dp(a, 4));
         col.addView(ex);
-        final String curAv = Sync.avatar(a);
         List<View> as = new ArrayList<View>();
-        final List<View> aCells = new ArrayList<View>();
-        final List<String> aVals = new ArrayList<String>();
         for (final String[] e : Sync.exclusivos()) {
             final boolean ok = Sync.disponible(a, e[0]);
             TextView c = cell(a, ok ? e[0] : "🔒", 26, ok && e[0].equals(curAv));
