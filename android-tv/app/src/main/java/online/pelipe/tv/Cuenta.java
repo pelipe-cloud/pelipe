@@ -31,7 +31,12 @@ final class Cuenta {
 
     private static final String WEB = "https://pelipe.online/";
 
+    private static java.lang.ref.WeakReference<Dialog> abierta; // la ventana de Cuenta que está en pantalla
+
     static void show(final Activity a) {
+        // 3.16: una sola ventana a la vez. Desde Perfiles se abría otra encima, con otro código, y al cerrar una se anulaba el código de la otra
+        Dialog ya = abierta == null ? null : abierta.get();
+        if (ya != null && ya.isShowing() && ya.getOwnerActivity() == a) return; // misma pantalla: al cambiar de perfil la app se rehace y la ventana vieja no cuenta
         final Dialog d = new Dialog(a, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
         final boolean tv = Ui.tv(a);
 
@@ -409,6 +414,8 @@ final class Cuenta {
             w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         }
         d.show();
+        d.setOwnerActivity(a);
+        abierta = new java.lang.ref.WeakReference<Dialog>(d);
         if (linked) close.requestFocus();
     }
 
