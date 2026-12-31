@@ -221,9 +221,7 @@ final class Perfiles {
         TextView t = Ui.text(a, editar ? "Administrar perfiles" : "¿Quién está viendo?", 30, 0xFFFFFFFF, true);
         t.setGravity(Gravity.CENTER);
         root.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        LinearLayout row = new LinearLayout(a);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER);
+        Filas row = new Filas(a); // 3.15: en el celular pasan a la línea de abajo en vez de aplastarse
         row.setClipChildren(false);
         row.setPadding(0, Ui.dp(a, 30), 0, Ui.dp(a, 30));
         final JSONArray ex = extras(a);
@@ -262,7 +260,8 @@ final class Perfiles {
                 }
             }));
         }
-        if (ex.length() < 4) {
+        final boolean cuenta = Sync.linked(a); // 3.15: para crear perfiles hay que entrar con la cuenta
+        if (cuenta && ex.length() < 4) {
             row.addView(tile(a, "＋", "Agregar", false, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -297,7 +296,29 @@ final class Perfiles {
                 }
             }));
         }
-        root.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (!cuenta && ex.length() < 4) {
+            boolean boton = !obligatorio && !ninos(a, activo(a)); // al abrir la app todavía no hay nada detrás: solo el aviso
+            TextView av = Ui.text(a, "Entra con tu cuenta para crear otros perfiles, incluido el infantil." + (boton ? "" : " Lo haces después, en «Cuenta»."), 15, 0xFFD6D6E2, false);
+            av.setGravity(Gravity.CENTER);
+            av.setPadding(Ui.dp(a, 24), 0, Ui.dp(a, 24), 0);
+            LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ap.bottomMargin = Ui.dp(a, 14);
+            root.addView(av, ap);
+            if (boton) {
+                TextView en = Ui.button(a, "Entrar con mi cuenta", true);
+                en.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        d.dismiss();
+                        Cuenta.show(a);
+                    }
+                });
+                LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ep.bottomMargin = Ui.dp(a, 14);
+                root.addView(en, ep);
+            }
+        }
         if (!editar && ex.length() > 0) {
             TextView ad = Ui.button(a, "Administrar perfiles", false);
             ad.setOnClickListener(new View.OnClickListener() {
@@ -327,11 +348,17 @@ final class Perfiles {
         if (!obligatorio) {
             TextView note = Ui.text(a, "Los perfiles extra guardan su lista, progreso y logros solo en este equipo.", 13, Ui.MUTE, false);
             note.setGravity(Gravity.CENTER);
+            note.setPadding(Ui.dp(a, 24), 0, Ui.dp(a, 24), 0);
             LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             np.topMargin = Ui.dp(a, 16);
             root.addView(note, np);
         }
-        d.setContentView(root);
+        android.widget.ScrollView sc = new android.widget.ScrollView(a); // con varios perfiles en un celular acostado no cabe todo
+        sc.setFillViewport(true);
+        sc.setBackgroundColor(Ui.BG);
+        root.setPadding(0, Ui.dp(a, 20), 0, Ui.dp(a, 20));
+        sc.addView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        d.setContentView(sc);
         d.show();
         if (d.getWindow() != null) d.getWindow().setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
         if (row.getChildCount() > 0) row.getChildAt(0).requestFocus();
@@ -425,8 +452,17 @@ final class Perfiles {
         c.setPadding(Ui.dp(a, 16), Ui.dp(a, 12), Ui.dp(a, 16), Ui.dp(a, 12));
         c.setFocusable(true);
         c.setClickable(true);
-        final AvatarView e = new AvatarView(a, 110, 44); // 3.13: el animalito se mueve y el marco queda quieto, como en el menú
-        e.setEmoji(emo);
+        final AvatarView animal = "＋".equals(emo) ? null : new AvatarView(a, 110, 44); // 3.13: el animalito se mueve y el marco queda quieto, como en el menú
+        final View e;
+        if (animal != null) {
+            animal.setEmoji(emo);
+            e = animal;
+        } else { // 3.15: la cruz de «Agregar» no se mueve
+            TextView mas = Ui.text(a, emo, 44, 0xFFC9C9D6, false);
+            mas.setGravity(Gravity.CENTER);
+            mas.setIncludeFontPadding(false);
+            e = mas;
+        }
         e.setFocusable(false);
         e.setClickable(false);
         GradientDrawable g = new GradientDrawable();
@@ -437,6 +473,7 @@ final class Perfiles {
         c.addView(e, new LinearLayout.LayoutParams(Ui.dp(a, 110), Ui.dp(a, 110)));
         TextView t = Ui.text(a, name, 16, 0xFFFFFFFF, true);
         t.setGravity(Gravity.CENTER);
+        t.setMaxWidth(Ui.dp(a, 122)); // un nombre largo baja de línea y no ensancha la casilla
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tp.topMargin = Ui.dp(a, 8);
         c.addView(t, tp);
@@ -451,15 +488,54 @@ final class Perfiles {
         c.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override
             public void onFocusChange(View v, boolean f) {
-                if (f) e.play();
+                if (f && animal != null) animal.play();
                 halo.setColor(f ? 0x33FFFFFF : 0x00FFFFFF);          // sombreado claro detrás del perfil enfocado
                 halo.setStroke(Ui.dp(v.getContext(), 2), f ? Ui.RING : 0x00FFFFFF);
             }
         });
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cp.leftMargin = Ui.dp(a, 10);
-        cp.rightMargin = Ui.dp(a, 10);
-        c.setLayoutParams(cp);
         return c;
+    }
+
+    /** 3.15: casillas del mismo ancho, centradas, que pasan a la línea siguiente cuando no caben. */
+    private static final class Filas extends ViewGroup {
+        private final int ancho, hueco;
+        private int porFila = 1;
+
+        Filas(Context c) {
+            super(c);
+            ancho = Ui.dp(c, 154);
+            hueco = Ui.dp(c, 6);
+        }
+
+        /** Alto de la línea que empieza en i. */
+        private int alto(int i) {
+            int h = 0;
+            for (int k = i; k < Math.min(getChildCount(), i + porFila); k++) h = Math.max(h, getChildAt(k).getMeasuredHeight());
+            return h;
+        }
+
+        @Override
+        protected void onMeasure(int w, int h) {
+            int total = MeasureSpec.getSize(w), n = getChildCount();
+            porFila = Math.max(1, Math.min(Math.max(1, n), (total + hueco) / (ancho + hueco)));
+            for (int i = 0; i < n; i++) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(Math.min(ancho, total), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            int y = getPaddingTop() + getPaddingBottom();
+            for (int i = 0; i < n; i += porFila) y += alto(i) + (i > 0 ? hueco : 0);
+            setMeasuredDimension(total, y);
+        }
+
+        @Override
+        protected void onLayout(boolean ch, int l, int t, int r, int b) {
+            int n = getChildCount(), y = getPaddingTop();
+            for (int i = 0; i < n; i += porFila) {
+                int m = Math.min(porFila, n - i), x = (r - l - m * ancho - (m - 1) * hueco) / 2;
+                for (int k = 0; k < m; k++) {
+                    View v = getChildAt(i + k);
+                    v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight());
+                    x += ancho + hueco;
+                }
+                y += alto(i) + hueco;
+            }
+        }
     }
 }
