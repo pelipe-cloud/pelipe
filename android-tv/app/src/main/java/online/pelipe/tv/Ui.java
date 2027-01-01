@@ -797,7 +797,7 @@ final class Ui {
         LinearLayout bar = new LinearLayout(a);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(BG);
+        if (!(a instanceof MainActivity)) bar.setBackgroundColor(BG); // 3.17: en el inicio se ve el fondo difuminado
         bar.setPadding(margin(a), dp(a, 8), margin(a), dp(a, 8));
         bar.addView(logoView(a, dp(a, 34), 29, null));
         View sp = new View(a);
@@ -887,7 +887,8 @@ final class Ui {
         }
         final int wc = dp(a, 78), wx = dp(a, 250);
         final FrameLayout root = new FrameLayout(a);
-        root.setBackgroundColor(BG);
+        root.setBackground(Ambiente.nuevo(a)); // 3.17: colores difuminados del título donde está el cursor
+        shell.setBackground(null);
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         sp.leftMargin = wc;
         root.addView(shell, sp);
@@ -1202,12 +1203,16 @@ final class Ui {
             final Activity act = a;
             final JSONObject item = o;
             final boolean rem = onRemove != null;
+            String ua = ancha ? (img != null && !img.isEmpty() ? img : Repo.fondo(o)) : Repo.poster(o);
+            if (ua.isEmpty()) ua = ancha ? Repo.poster(o) : Repo.fondo(o);
+            final String amb = liviana(ua, w); // la misma imagen de la tarjeta: ya está descargada
             final boolean clip = rem && ancha; // 2.98: «Continuar viendo»: tras unos segundos suena un fragmento del teaser dentro de la tarjeta
             frame.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                 @Override
                 public void onFocusChange(View x, boolean f) {
                     if (base != null) base.onFocusChange(x, f);
                     Preview.focus(act, x, item, f, rem);
+                    if (f) Ambiente.poner(act, amb);
                     if (clip && x instanceof FrameLayout) CardClip.focus(act, (FrameLayout) x, item, f);
                 }
             });

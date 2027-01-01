@@ -2159,6 +2159,8 @@ public class PlayerActivity extends AppCompatActivity {
         h.postDelayed(hideHint, 900);
     }
 
+    private boolean atrasOculta = false; // este «atrás» se usó para ocultar la barra
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (e.getAction() == KeyEvent.ACTION_DOWN && errBox.getVisibility() != View.VISIBLE) {
@@ -2197,7 +2199,23 @@ public class PlayerActivity extends AppCompatActivity {
                 return true;
             }
         }
+        // 3.17 (TV): con la barra a la vista, «atrás» solo la oculta; el siguiente «atrás» sale del video
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && Ui.tv(this)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                atrasOculta = pv != null && pv.isControllerFullyVisible() && errBox.getVisibility() != View.VISIBLE;
+                if (atrasOculta) pv.hideController();
+            }
+            if (atrasOculta) {
+                if (e.getAction() == KeyEvent.ACTION_UP) atrasOculta = false;
+                return true;
+            }
+        }
         if (e.getAction() == KeyEvent.ACTION_DOWN && pv != null && pv.isControllerFullyVisible()) armAutoHide();
+        // 3.17: al bajar de la barra de tiempo, el cursor cae siempre en play/pausa
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN && pv != null && pv.isControllerFullyVisible() && errBox.getVisibility() != View.VISIBLE) {
+            View fb = getCurrentFocus(), pp = pv.findViewById(androidx.media3.ui.R.id.exo_play_pause);
+            if (fb != null && fb.getId() == androidx.media3.ui.R.id.exo_progress && pp != null && pp.requestFocus()) return true;
+        }
         // 3.01: ya en la fila de abajo (play, atrasar, adelantar, anterior/siguiente, ajustes, 1x, temporizador, Aa), «abajo» no hace nada
         if (e.getAction() == KeyEvent.ACTION_DOWN && e.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN && pv != null && pv.isControllerFullyVisible() && errBox.getVisibility() != View.VISIBLE) {
             View f = getCurrentFocus();

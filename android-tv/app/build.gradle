@@ -24,8 +24,8 @@ android {
         applicationId 'online.pelipe.tv'
         minSdk 21
         targetSdk 34
-        versionCode 120
-        versionName '3.16'
+        versionCode 122
+        versionName '3.18'
     }
 
     signingConfigs {

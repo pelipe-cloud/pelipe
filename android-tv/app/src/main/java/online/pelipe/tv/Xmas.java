@@ -12,7 +12,7 @@ import android.widget.LinearLayout;
 import java.util.Calendar;
 import java.util.Random;
 
-/** Navidad: luces y nieve sobre el logo de la barra superior. Activo del 20 de noviembre al 2 de enero (3.13). */
+/** Navidad: luces y nieve sobre el logo de la barra superior. 3.18: apagado desde el 31 de diciembre de 2026; vuelve solo cada año del 20 de noviembre al 31 de diciembre. */
 final class Xmas {
     private Xmas() {
     }
@@ -20,7 +20,7 @@ final class Xmas {
     static boolean on() {
         Calendar c = Calendar.getInstance();
         int m = c.get(Calendar.MONTH) + 1, d = c.get(Calendar.DAY_OF_MONTH);
-        return (m == 11 && d >= 20) || m == 12 || (m == 1 && d <= 2);
+        return c.get(Calendar.YEAR) > 2026 && ((m == 11 && d >= 20) || m == 12);
     }
 
     /** Envuelve el logo con el cable de luces y la nieve (solo dentro del área del logo). */

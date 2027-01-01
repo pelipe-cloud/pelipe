@@ -833,7 +833,7 @@ final class Repo {
     static String[] temporada() {
         java.util.Calendar c = java.util.Calendar.getInstance();
         int x = (c.get(java.util.Calendar.MONTH) + 1) * 100 + c.get(java.util.Calendar.DAY_OF_MONTH);
-        if (x >= 1120 || x <= 102) return new String[]{"navidad", "Especial de Navidad"};
+        if (x >= 1120 || x <= 107) return new String[]{"navidad", "Especial de Navidad"};
         if (x >= 1001 && x <= 1102) return new String[]{"halloween", "Especial de Halloween"};
         if (x >= 901 && x <= 930) return new String[]{"amor", "Amor y amistad"};
         if (x >= 207 && x <= 214) return new String[]{"amor", "San Valentín"};
