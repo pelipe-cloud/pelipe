@@ -42,6 +42,7 @@ public class PlayerActivity extends AppCompatActivity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private JSONObject it;
     private String id, lang;
+    private String tituloAparte = ""; // 3.21: video suelto, sin película asociada (escenas eliminadas)
     private int season, ep;
     private boolean ended = false;
     // Intro y créditos (marcas del panel web) + siguiente episodio con cuenta regresiva
@@ -130,7 +131,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private String logTitle() {
         String t = it == null ? "" : Repo.titulo(it);
-        return t.isEmpty() ? String.valueOf(id) : t;
+        return !t.isEmpty() ? t : !tituloAparte.isEmpty() ? tituloAparte : String.valueOf(id);
     }
 
     private String logEp() {
@@ -574,6 +575,7 @@ public class PlayerActivity extends AppCompatActivity {
         player = null;
         android.content.Intent i = new android.content.Intent(this, PlayerActivity.class);
         i.putExtra("id", id);
+        i.putExtra("titulo", tituloAparte);
         i.putExtra("s", season);
         i.putExtra("e", ep);
         i.putExtra("url", lastUrl);
@@ -1017,6 +1019,8 @@ public class PlayerActivity extends AppCompatActivity {
         volverA = in.getLongExtra("volver", 0);
         if (recargas == 0) autoChain = 0; // se abrió el reproductor: alguien está viendo
         id = in.getStringExtra("id");
+        tituloAparte = in.getStringExtra("titulo");
+        if (tituloAparte == null) tituloAparte = "";
         season = in.getIntExtra("s", 0);
         ep = in.getIntExtra("e", 0);
         lang = in.getStringExtra("lang");
@@ -1797,6 +1801,7 @@ public class PlayerActivity extends AppCompatActivity {
     private String tituloEp(String tmdbName) {
         StringBuilder t = new StringBuilder();
         if (it != null) t.append(Repo.titulo(it));
+        else t.append(tituloAparte);
         if (it != null && Repo.isSerie(it) && season > 0) {
             Repo.Ep e = Nav.findEp(Repo.seasons(it), season, ep);
             t.append("   ·   T").append(season).append(" E").append(ep);

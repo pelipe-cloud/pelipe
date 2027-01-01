@@ -1033,6 +1033,52 @@ public class DetailActivity extends AppCompatActivity {
     /** 2.95: «Idiomas disponibles»: solo banderas pequenas (informativas, no se eligen aqui); al enfocar o mantener se ve el nombre. Si los servidores de una pelicula no son idiomas distintos, queda el selector de antes. */
     private void buildLang() {
         langBox.removeAllViews();
+        filaIdiomas = null;
+        buildLang0();
+        botonEscenas();
+    }
+
+    private LinearLayout filaIdiomas; // la fila de banderas, si la hay
+
+    /** 3.21: «Escenas eliminadas» (campo `escenas` de la película). Al lado de las banderas si cabe; si no, en su propia línea debajo. */
+    private void botonEscenas() {
+        if (serie || !Repo.str(it, "escenas").startsWith("http")) return;
+        TextView b = Ui.button(this, "Escenas eliminadas", false);
+        b.setTextSize(14);
+        b.setPadding(d(14), d(8), d(16), d(8));
+        android.graphics.drawable.Drawable ic = androidx.appcompat.content.res.AppCompatResources.getDrawable(this, R.drawable.ic_escenas);
+        if (ic != null) {
+            ic.setBounds(0, 0, d(27), d(18));
+            b.setCompoundDrawables(ic, null, null, null);
+            b.setCompoundDrawablePadding(d(9));
+        }
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Nav.escenas(DetailActivity.this, it);
+            }
+        });
+        LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        langBox.setClipChildren(false);
+        langBox.setClipToPadding(false);
+        if (filaIdiomas != null) {
+            int ancho = getResources().getDisplayMetrics().widthPixels;
+            ancho = tv ? (int) ((ancho - d(78)) * 0.48f) - Ui.margin(this) - d(34) : ancho - 2 * Ui.margin(this);
+            filaIdiomas.measure(0, 0);
+            b.measure(0, 0);
+            if (filaIdiomas.getMeasuredWidth() + b.getMeasuredWidth() <= ancho) {
+                filaIdiomas.setGravity(Gravity.CENTER_VERTICAL);
+                filaIdiomas.addView(b, p);
+                return;
+            }
+        }
+        p.leftMargin = tv ? d(4) : d(20);
+        p.topMargin = d(filaIdiomas == null ? 12 : 2);
+        p.bottomMargin = d(12);
+        langBox.addView(b, p);
+    }
+
+    private void buildLang0() {
         final List<String> ls = idiomasTitulo();
         boolean soloIdiomas = serie || (srvs != null && ls.size() == srvs.size());
         if (!soloIdiomas) {
@@ -1071,6 +1117,7 @@ public class DetailActivity extends AppCompatActivity {
             p.rightMargin = Ui.dp(this, 8);
             row.addView(f, p);
         }
+        filaIdiomas = row;
         langBox.addView(row);
     }
 

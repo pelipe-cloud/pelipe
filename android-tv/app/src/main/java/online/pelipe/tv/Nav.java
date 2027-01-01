@@ -23,6 +23,16 @@ final class Nav {
         a.startActivity(i);
     }
 
+    /** 3.21: escenas eliminadas: un video aparte. Va sin «id»: no toca el avance de la película ni cuenta como vista. */
+    static void escenas(Activity a, JSONObject it) {
+        String u = Repo.str(it, "escenas");
+        if (!u.startsWith("http")) return;
+        Intent i = new Intent(a, Repo.isDirect(u) ? PlayerActivity.class : WebPlayerActivity.class);
+        i.putExtra("url", u);
+        i.putExtra("titulo", Repo.titulo(it) + "   ·   Escenas eliminadas");
+        a.startActivity(i);
+    }
+
     /** 2.98: «Continuar viendo» reproduce directo (sin pasar por la ficha). Si el titulo tiene 2 o mas idiomas y aun no se eligio uno, abre la ficha para que pregunte. */
     static void continuar(Activity a, JSONObject it) {
         try {

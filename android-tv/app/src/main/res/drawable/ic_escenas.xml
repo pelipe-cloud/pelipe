@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3.21: «Escenas eliminadas»: una tijera sobre una tira de película -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="27dp"
+    android:height="18dp"
+    android:viewportWidth="24"
+    android:viewportHeight="16">
+    <path
+        android:fillColor="#FF14141F"
+        android:pathData="M2.25,0.25h19.5a2,2 0 0 1 2,2v11.5a2,2 0 0 1 -2,2h-19.5a2,2 0 0 1 -2,-2v-11.5a2,2 0 0 1 2,-2z"
+        android:strokeColor="#55FFFFFF"
+        android:strokeWidth="0.5" />
+    <path
+        android:fillColor="#FFF4F5F8"
+        android:pathData="M1.2,1.2h2v1.9h-2zM1.2,12.9h2v1.9h-2zM4.4,1.2h2v1.9h-2zM4.4,12.9h2v1.9h-2zM7.6,1.2h2v1.9h-2zM7.6,12.9h2v1.9h-2zM10.8,1.2h2v1.9h-2zM10.8,12.9h2v1.9h-2zM14,1.2h2v1.9h-2zM14,12.9h2v1.9h-2zM17.2,1.2h2v1.9h-2zM17.2,12.9h2v1.9h-2zM20.6,1.2h2v1.9h-2zM20.6,12.9h2v1.9h-2zM18.9,7.5h1.3v1h-1.3zM21.2,7.5h1.3v1h-1.3z" />
+    <path
+        android:pathData="M3.85,5.7a1.55,1.55 0 1 0 3.1,0a1.55,1.55 0 1 0 -3.1,0zM3.85,10.3a1.55,1.55 0 1 0 3.1,0a1.55,1.55 0 1 0 -3.1,0z"
+        android:strokeColor="#FF2EC4B6"
+        android:strokeWidth="1.25" />
+    <path
+        android:pathData="M6.7,6.5L17.4,11.2M6.7,9.5L17.4,4.8"
+        android:strokeColor="#FF2EC4B6"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.35" />
+</vector>

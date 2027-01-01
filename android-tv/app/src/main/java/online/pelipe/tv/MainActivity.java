@@ -285,8 +285,8 @@ public class MainActivity extends AppCompatActivity {
                 caja.addView(sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 int tq = Ui.TURQ & 0xFFFFFF;
                 View velo = new View(this);
-                velo.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF000000 | tq, 0xBF000000 | tq, 0x59000000 | tq, 0x1A000000 | tq, tq}));
-                caja.addView(velo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 30), Gravity.TOP));
+                velo.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF000000 | tq, 0xEB000000 | tq, 0xBD000000 | tq, 0x80000000 | tq, 0x42000000 | tq, 0x14000000 | tq, tq}));
+                caja.addView(velo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 62), Gravity.TOP));
                 shell.addView(caja, svp);
             }
             setContentView(Ui.finish(this, "inicio", shell));
@@ -823,7 +823,7 @@ public class MainActivity extends AppCompatActivity {
 
         final int t = Ui.TURQ & 0xFFFFFF; // 3.19: el banner se funde con el fondo turquesa
         View left = new View(this);
-        left.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, tv ? new int[]{0xF2000000 | t, 0x99000000 | t, 0x26000000 | t, t} : new int[]{0x8C000000 | t, 0x59000000 | t, t}));
+        left.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, tv ? new int[]{0xF2000000 | t, 0x99000000 | t, 0x26000000 | t, t} : new int[]{0x66000000, 0x33000000, 0} /* 3.22: sombra neutra, sin teñir de turquesa la imagen */));
         f.addView(left, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         View bottom = new View(this);
         bottom.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xFF000000 | t, t}));
@@ -831,7 +831,7 @@ public class MainActivity extends AppCompatActivity {
         bpp.gravity = Gravity.BOTTOM;
         // 3.21: la imagen se ve más; una sombra suave para leer el texto y solo el borde de abajo se funde con el fondo
         View sombra = new View(this);
-        sombra.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, tv ? new int[]{0x80000000 | t, 0x33000000 | t, t} : new int[]{0x99000000 | t, 0x66000000 | t, t}));
+        sombra.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, tv ? new int[]{0x80000000 | t, 0x33000000 | t, t} : new int[]{0x99000000, 0x59000000, 0}));
         f.addView(sombra, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, tv ? 170 : 220), Gravity.BOTTOM));
         f.addView(bottom, bpp);
 
