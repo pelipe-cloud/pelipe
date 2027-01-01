@@ -301,7 +301,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const T = { navidad: 'Especial de Navidad', halloween: 'Especial de Halloween', amor: 'Amor y amistad' };
     const f = ((location.search + location.hash).match(/especial=([a-z]+)/) || [])[1];
     const d = new Date(), x = (d.getMonth() + 1) * 100 + d.getDate();
-    const k = T[f] ? f : x >= 1120 || x <= 107 ? 'navidad' : x >= 1001 && x <= 1102 ? 'halloween' : (x >= 901 && x <= 930) || (x >= 207 && x <= 214) ? 'amor' : '';
+    const k = T[f] ? f : x >= 1120 ? 'navidad' : x >= 1001 && x <= 1102 ? 'halloween' : (x >= 901 && x <= 930) || (x >= 207 && x <= 214) ? 'amor' : '';
     return k ? { k, titulo: k === 'amor' && x < 300 ? 'San Valentín' : T[k] } : null;
   })();
   const countEps = p => epsOf(p).reduce((a, t) => a + t.episodios.length, 0);
