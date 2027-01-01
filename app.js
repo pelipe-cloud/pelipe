@@ -329,6 +329,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     lsSet(LS_CAT, JSON.stringify({ t: catT, s, l: cat }));
     return cat;
   }
+  const fijadoDe = l => l.filter(p => p.fijado > 0).sort((a, b) => b.fijado - a.fijado)[0] || null; // solo puede haber uno: el último que se fijó
   const bust = () => { cat = null; try { localStorage.removeItem(LS_CAT); } catch { } };
   function genreMap(list) {
     const m = new Map();
@@ -1145,7 +1146,8 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       return;
     }
     let serAll = []; try { serAll = await seriesCat(); } catch { }
-    const slides = [...list, ...serAll].sort((a, b) => (b.creado || 0) - (a.creado || 0)).slice(0, 10); // las 10 publicadas más recientemente (películas y series)
+    const fijo = fijadoDe([...list, ...serAll]); // título fijado desde el panel: siempre va primero en el banner (solo ahí; las filas no cambian)
+    const slides = [...(fijo ? [fijo] : []), ...[...list, ...serAll].filter(p => p !== fijo).sort((a, b) => (b.creado || 0) - (a.creado || 0))].slice(0, 10); // las publicadas más recientemente (películas y series)
     const byId = id => list.find(p => same(p.id, id));
     // Continuar viendo: solo aparece si la persona dejó algo a medias (videos propios, donde se puede medir)
     const recientes = [...list, ...serAll].sort((a, b) => (b.creado || 0) - (a.creado || 0)).slice(0, 12); // películas y series mezcladas, lo último subido primero
@@ -1178,7 +1180,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         ${slides.map((f, i) => { const bg = httpsUrl(f.fondo) ? tmdbImg(f.fondo, SMALL ? 780 : 1280) : httpsUrl(f.poster); return `<article class="slide ${i === 0 ? 'on' : ''}" ${i ? 'inert' : ''}>
           ${bg ? `<div class="hero-bg ${httpsUrl(f.fondo) ? '' : 'blur'}" ${i === 0 ? `style="background-image:url('${esc(bg)}')"` : `data-bg="${esc(bg)}"`}></div>` : ''}
           <div class="hero-in">
-            <span class="tag">${i === 0 ? 'Lo más nuevo' : 'Recién publicada'}</span>
+            <span class="tag">${f === fijo ? 'Destacada' : i === (fijo ? 1 : 0) ? 'Lo más nuevo' : 'Recién publicada'}</span>
             <h1>${esc(f.titulo)}</h1>
             <div class="meta-line"><span>${esc(f.anio || '')}</span>${f.duracion ? `<span>${esc(fmtDur(f.duracion))}</span>` : ''}${isSerie(f) ? `<span>${epsOf(f).length} temporada${epsOf(f).length === 1 ? '' : 's'}</span>` : ''}${qBadges(f, 'chip q')}${gensOf(f)[0] ? `<span class="chip">${esc(cap(gensOf(f)[0]))}</span>` : ''}</div>
             <p>${esc(f.sinopsis || '')}</p>
@@ -2141,6 +2143,9 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     const seriesL = list.filter(isSerie); list = list.filter(p => !isSerie(p)); // las series tienen su propio formulario y lista
     const now = Date.now();
     const pubs = list.filter(p => !(p.publicarEn > now)), sched = list.filter(p => p.publicarEn > now).sort((a, b) => a.publicarEn - b.publicarEn);
+    // Título fijado en el banner (solo administrador)
+    const fijables = [...pubs, ...seriesL.filter(p => !(p.publicarEn > now))].sort((a, b) => String(a.titulo).localeCompare(String(b.titulo), 'es')), fijoA = fijadoDe(fijables);
+    const etiFijo = p => `${p.titulo || ''}${p.anio ? ` (${p.anio})` : ''}${isSerie(p) ? ' · serie' : ''}`;
     let reps = [];
     try { reps = (await Cloud.listReportes(isAdmin() ? null : user.email)).sort((a, b) => ms(b.t) - ms(a.t)); } catch (e) { /* sin reglas de reportes: no se muestra el panel */ }
     let sols = null; // solicitudes de películas/series (solo administrador); null = no se pudieron leer
@@ -2166,6 +2171,13 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
           <div class="muted" style="font-size:.8rem">${r.t ? esc(new Date(ms(r.t)).toLocaleString('es')) : ''}${r.seg ? ' · minuto ' + fmtT(r.seg) : ''}${r.fuente ? ' · ' + esc(r.fuente) : ''}<br>${esc(r.ua || '')}</div>
           <button class="btn ghost sm" data-rres="${esc(r.id)}">Marcar como resuelto</button>
         </div>`).join('')}
+      </section>` : ''}
+      ${isAdmin() ? `<section class="panel wide" id="bfijo">
+        <h2>Banner del inicio</h2>
+        ${fijoA ? `<p>Fijada en primer lugar: <b>${esc(fijoA.titulo)}</b>${fijoA.anio ? ' (' + esc(fijoA.anio) + ')' : ''} <button type="button" class="btn ghost sm" id="bfq">Quitar</button></p>` : '<p class="muted">No hay ningún título fijado: el banner rota como siempre.</p>'}
+        <form class="newlist" id="bff"><input name="q" list="bfl" placeholder="Escribe el título de la película o serie…" autocomplete="off" required><button class="btn sm">${fijoA ? 'Cambiar' : 'Fijar'}</button></form>
+        <datalist id="bfl">${fijables.map(p => `<option value="${esc(etiFijo(p))}"></option>`).join('')}</datalist>
+        <p class="muted" style="font-size:.82rem;margin-top:10px">Ese título sale siempre de primero en el banner de la web y de la app; los demás siguen cambiando. «Subidas recientes» no cambia. El público lo ve cuando se actualiza el sitio.</p>
       </section>` : ''}
       ${isAdmin() ? solicitudesHtml(sols, [...list, ...seriesL]) : ''}
       ${hasTmdb() ? `<section class="panel wide">
@@ -2265,6 +2277,25 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       } catch (err) { b.disabled = false; toast('No se pudo guardar: ' + (err.code || err.message)); }
     });
 
+    const fijar = async p => { // p = null: quitar
+      try {
+        if (p) await Cloud.setFijado(p.id, Date.now());
+        for (const x of [...list, ...seriesL]) if (x.fijado && (!p || x.id !== p.id)) await Cloud.setFijado(x.id, 0); // solo uno a la vez
+        bust(); toast(p ? `«${p.titulo}» quedó fijada en el banner.` : 'Se quitó del banner.'); adminPage();
+      } catch (err) { toast('No se pudo guardar: ' + (err.code || err.message)); }
+    };
+    const bff = document.getElementById('bff');
+    if (bff) {
+      bff.addEventListener('submit', e => {
+        e.preventDefault();
+        const q = norm(bff.elements.q.value).trim(), ex = fijables.filter(p => norm(etiFijo(p)) === q || norm(p.titulo) === q), va = ex.length ? ex : fijables.filter(p => norm(etiFijo(p)).includes(q));
+        if (!q || !va.length) return toast('No encontré ese título entre los publicados.');
+        if (va.length > 1) return toast(`Hay ${va.length} títulos parecidos: elige uno de la lista.`);
+        fijar(va[0]);
+      });
+      const bfq = document.getElementById('bfq'); if (bfq) bfq.onclick = () => fijar(null);
+    }
+
     const f = document.getElementById('pf');
     const NOMBRES = { youtube: 'YouTube', vimeo: 'Vimeo', archive: 'Internet Archive', file: 'archivo de video', hls: 'streaming HLS' };
     const list_ = document.getElementById('srvlist');
@@ -2326,7 +2357,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       const id = editing || 'p' + Date.now().toString(36);
       const finP = g('finaldesde') ? parseT(g('finaldesde')) : 0;
       if (g('finaldesde') && !(finP > 0)) return toast('«Créditos desde» va como horas:minutos:segundos, p. ej. 1:36:20.');
-      const d = { ...(finP > 0 ? { finalDesde: finP } : {}), subtitulos: cur?.subtitulos || [], versiones: cur?.versiones || [], audioNombre: cur?.audioNombre || '', calificacion: cal ? Number(Number(cal).toFixed(1)) : '', titulo: g('titulo'), anio: g('anio'), duracion: g('duracion'), generos: g('generos'), calidad: calidades[0] || '', calidades, servidores: rows, sinopsis: g('sinopsis'), poster: g('poster'), fondo: g('fondo'), trailer: g('trailer'), url: mainUrl, licencia: g('licencia'), creditos: g('creditos'), creado: modo === 'programar' ? when : (cur && (bor || (curPub && !(curPub.publicarEn > Date.now())))) ? (cur.creado || Date.now()) : Date.now(), publicarEn: when, actualizado: Date.now(), por: cur?.por || user.email };
+      const d = { ...(finP > 0 ? { finalDesde: finP } : {}), ...(cur?.fijado && !bor ? { fijado: cur.fijado } : {}), subtitulos: cur?.subtitulos || [], versiones: cur?.versiones || [], audioNombre: cur?.audioNombre || '', calificacion: cal ? Number(Number(cal).toFixed(1)) : '', titulo: g('titulo'), anio: g('anio'), duracion: g('duracion'), generos: g('generos'), calidad: calidades[0] || '', calidades, servidores: rows, sinopsis: g('sinopsis'), poster: g('poster'), fondo: g('fondo'), trailer: g('trailer'), url: mainUrl, licencia: g('licencia'), creditos: g('creditos'), creado: modo === 'programar' ? when : (cur && (bor || (curPub && !(curPub.publicarEn > Date.now())))) ? (cur.creado || Date.now()) : Date.now(), publicarEn: when, actualizado: Date.now(), por: cur?.por || user.email };
       try {
         if (bor) { await Cloud.saveBorrador(id, d); if (curPub) await Cloud.deletePelicula(id); }
         else { await Cloud.savePelicula(id, d); if (curDraft) await Cloud.deleteBorrador(id); }
@@ -2455,7 +2486,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
             if (t) { sf.elements.poster.value = t.poster || ''; sf.elements.fondo.value = t.fondo || ''; toast(`Portada oficial tomada de TMDB: “${t.nombre}”. Si no es la serie correcta, cámbiala editando.`); }
           }
           const id = curSerie ? curSerie.id : 's' + Date.now().toString(36);
-          const d = { tipo: 'serie', titulo: g('titulo'), anio: g('anio'), calificacion: cal ? Number(Number(cal).toFixed(1)) : '', generos: g('generos'), sinopsis: g('sinopsis'), poster: g('poster'), fondo: g('fondo'), trailer: g('trailer'), licencia: g('licencia'), creditos: g('creditos'), ...(intro ? { intro } : {}), ...(finD > 0 ? { finalDesde: finD } : {}), temporadas, calidad: 'HD', calidades: ['HD'], url: conVideo.servidores[0].u, creado: curSerie ? (curSerie.creado || Date.now()) : Date.now(), publicarEn: 0, actualizado: Date.now(), por: curSerie?.por || user.email };
+          const d = { tipo: 'serie', titulo: g('titulo'), anio: g('anio'), calificacion: cal ? Number(Number(cal).toFixed(1)) : '', generos: g('generos'), sinopsis: g('sinopsis'), poster: g('poster'), fondo: g('fondo'), trailer: g('trailer'), licencia: g('licencia'), creditos: g('creditos'), ...(intro ? { intro } : {}), ...(finD > 0 ? { finalDesde: finD } : {}), ...(curSerie?.fijado ? { fijado: curSerie.fijado } : {}), temporadas, calidad: 'HD', calidades: ['HD'], url: conVideo.servidores[0].u, creado: curSerie ? (curSerie.creado || Date.now()) : Date.now(), publicarEn: 0, actualizado: Date.now(), por: curSerie?.por || user.email };
           await Cloud.savePelicula(id, d);
           bust(); editing = null; toast((curSerie ? 'Serie actualizada.' : 'Serie publicada.') + (nTit ? ` Completé el nombre de ${nTit} episodio(s) con TMDB.` : '')); adminPage();
         } catch (err) { toast('No se pudo guardar: ' + (err.code || err.message)); }
@@ -2484,7 +2515,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     }));
 
     // Copia de seguridad (descargar) y restauración (solo administrador)
-    const BK = ['titulo', 'anio', 'duracion', 'calificacion', 'generos', 'calidad', 'calidades', 'servidores', 'sinopsis', 'poster', 'fondo', 'trailer', 'url', 'licencia', 'creditos', 'creado', 'actualizado', 'por', 'subtitulos', 'versiones', 'audioNombre', 'publicarEn', 'tipo', 'temporadas', 'intro', 'finalDesde'];
+    const BK = ['titulo', 'anio', 'duracion', 'calificacion', 'generos', 'calidad', 'calidades', 'servidores', 'sinopsis', 'poster', 'fondo', 'trailer', 'url', 'licencia', 'creditos', 'creado', 'actualizado', 'por', 'subtitulos', 'versiones', 'audioNombre', 'publicarEn', 'tipo', 'temporadas', 'intro', 'finalDesde', 'fijado'];
     const pick = x => { const o = {}; for (const k of BK) if (x[k] !== undefined) o[k] = x[k]; return o; };
     const bkLast = () => { const t = Number(lsGet(LS_BK)); document.getElementById('bklast').textContent = t ? `Última copia: hace ${Math.max(0, Math.floor((Date.now() - t) / 864e5))} día(s).` : 'Aún no has descargado ninguna copia.'; };
     bkLast();

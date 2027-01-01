@@ -369,7 +369,8 @@ if (SITE) {
 
 // index.html: bloque de cabecera + og:image
 let html = rd('index.html');
-const first = [...pub].sort((a, b) => (b.creado || 0) - (a.creado || 0))[0]; // la portada del inicio es lo último publicado (película o serie), igual que el carrusel de app.js
+const fijo = pub.filter(p => p.fijado > 0).sort((a, b) => b.fijado - a.fijado)[0] || null; // título fijado en el banner desde el panel
+const first = fijo || [...pub].sort((a, b) => (b.creado || 0) - (a.creado || 0))[0]; // la portada del inicio: el título fijado o, si no hay, lo último publicado (igual que el carrusel de app.js)
 const hero = first && (https(first.fondo) || https(first.poster));
 const block = [
   SITE ? `<link rel="canonical" href="${SITE}/">\n  <meta property="og:url" content="${SITE}/">` : '',
@@ -393,7 +394,7 @@ if (first) {
   const style = bg ? (isT
     ? `<style>#pre-slider .hero-bg{background-image:url('${w(780)}')}@media(min-width:901px){#pre-slider .hero-bg{background-image:url('${w(1280)}')}}</style>`
     : `<style>#pre-slider .hero-bg{background-image:url('${esc(bg)}')}</style>`) : '';
-  pre = `${style}<section class="hero slider" id="pre-slider" data-pre data-nosnippet aria-label="Películas y series recientes"><article class="slide on">${bg ? `<div class="hero-bg ${https(first.fondo) ? '' : 'blur'}"></div>` : ''}<div class="hero-in"><span class="tag">Lo más nuevo</span><h1>${esc(first.titulo)}</h1><div class="meta-line"><span>${esc(first.anio || '')}</span>${first.duracion ? `<span>${esc(fmtDur(first.duracion))}</span>` : ''}${isSerie(first) ? `<span>${(first.temporadas || []).length} temporada${(first.temporadas || []).length === 1 ? '' : 's'}</span>` : ''}<span class="chip q">HD</span>${g0 ? `<span class="chip">${esc(g0.charAt(0).toUpperCase() + g0.slice(1))}</span>` : ''}</div><p>${esc(first.sinopsis || '')}</p><div class="actions"><a class="btn" href="#/ver/${encodeURIComponent(first.id)}">${PLAY} Ver ${isSerie(first) ? 'serie' : 'película'}</a></div></div></article></section>`;
+  pre = `${style}<section class="hero slider" id="pre-slider" data-pre data-nosnippet aria-label="Películas y series recientes"><article class="slide on">${bg ? `<div class="hero-bg ${https(first.fondo) ? '' : 'blur'}"></div>` : ''}<div class="hero-in"><span class="tag">${fijo ? 'Destacada' : 'Lo más nuevo'}</span><h1>${esc(first.titulo)}</h1><div class="meta-line"><span>${esc(first.anio || '')}</span>${first.duracion ? `<span>${esc(fmtDur(first.duracion))}</span>` : ''}${isSerie(first) ? `<span>${(first.temporadas || []).length} temporada${(first.temporadas || []).length === 1 ? '' : 's'}</span>` : ''}<span class="chip q">HD</span>${g0 ? `<span class="chip">${esc(g0.charAt(0).toUpperCase() + g0.slice(1))}</span>` : ''}</div><p>${esc(first.sinopsis || '')}</p><div class="actions"><a class="btn" href="#/ver/${encodeURIComponent(first.id)}">${PLAY} Ver ${isSerie(first) ? 'serie' : 'película'}</a></div></div></article></section>`;
 }
 if (/<!--build:hero-->/.test(html)) html = html.replace(/<!--build:hero-->[\s\S]*?<!--\/build:hero-->/, `<!--build:hero-->${pre}<!--/build:hero-->`);
 else console.warn('Aviso: index.html no tiene <!--build:hero--> dentro de <main>; no se escribe el banner del inicio.');

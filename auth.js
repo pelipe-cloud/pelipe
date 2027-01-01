@@ -110,6 +110,8 @@ export const Cloud = {
     return s.exists() ? { id: s.id, ...s.data() } : null;
   },
   savePelicula(id, d) { return fb.setDoc(fb.doc(db, 'peliculas', id), d); },
+  // Fija un título en el primer lugar del banner del inicio (campo `fijado` = fecha); t = 0 lo quita
+  setFijado(id, t) { return fb.updateDoc(fb.doc(db, 'peliculas', id), { fijado: t ? t : fb.deleteField() }); },
   deletePelicula(id) { return fb.deleteDoc(fb.doc(db, 'peliculas', id)); },
 
   // Reportes de problemas (video, audio, subtítulos): uno por persona y película
