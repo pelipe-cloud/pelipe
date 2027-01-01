@@ -511,11 +511,11 @@
 })();
 
 
-/* Navidad: luces + nieve sobre el logo (del 20 de noviembre al 2 de enero; ?navidad=1 la fuerza y ?navidad=0 la apaga) */
+/* Navidad: luces + nieve sobre el logo (del 20 de noviembre al 31 de diciembre, desde 2027; ?navidad=1 la fuerza y ?navidad=0 la apaga) */
 (function () {
   const f = location.search + location.hash;
   const d = new Date(), m = d.getMonth() + 1, dia = d.getDate();
-  let on = (m === 11 && dia >= 20) || m === 12 || (m === 1 && dia <= 2);
+  let on = d.getFullYear() > 2026 && ((m === 11 && dia >= 20) || m === 12);
   if (/navidad=1/.test(f)) on = true;
   if (/navidad=0/.test(f)) on = false;
   if (!on) return;
