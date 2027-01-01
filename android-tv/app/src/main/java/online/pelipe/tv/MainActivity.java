@@ -264,7 +264,6 @@ public class MainActivity extends AppCompatActivity {
         if (!built) {
             LinearLayout shell = new LinearLayout(this);
             shell.setOrientation(LinearLayout.VERTICAL);
-            shell.setBackgroundColor(Ui.BG);
             View tb = Ui.topBar(this, "inicio");
             if (tb != null) shell.addView(tb);
             ScrollView sv = new ScrollView(this);
@@ -277,15 +276,19 @@ public class MainActivity extends AppCompatActivity {
             content.setClipChildren(false);
             content.setClipToPadding(false);
             sv.addView(content, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-            shell.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            LinearLayout.LayoutParams svp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+            if (Ui.tv(this)) shell.addView(sv, svp);
+            else {
+                // 3.20 (celular): lo de abajo se desvanece hacia la barra del logo, sin borde recto contra el banner
+                FrameLayout caja = new FrameLayout(this);
+                caja.addView(sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                int tq = Ui.TURQ & 0xFFFFFF;
+                View velo = new View(this);
+                velo.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF000000 | tq, 0xBF000000 | tq, 0x59000000 | tq, 0x1A000000 | tq, tq}));
+                caja.addView(velo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 64), Gravity.TOP));
+                shell.addView(caja, svp);
+            }
             setContentView(Ui.finish(this, "inicio", shell));
-            if (!Ui.tv(this)) shell.setBackground(Ambiente.nuevo(this)); // 3.17: en el celular, los colores del banner
-            else content.getViewTreeObserver().addOnGlobalFocusChangeListener(new android.view.ViewTreeObserver.OnGlobalFocusChangeListener() {
-                @Override
-                public void onGlobalFocusChanged(View v, View n) {
-                    if (enPortada(n)) ambientePortada();
-                }
-            });
             if (Xmas.on() && !Ui.tv(this)) {
                 // 2.67 (celular): la nieve cae desde TODA la barra negra de arriba hacia el banner, y se desvanece al bajar por la lista
                 final Xmas.Flakes sn = Xmas.snowHome(this);
@@ -793,40 +796,24 @@ public class MainActivity extends AppCompatActivity {
         });
         f.setClipToOutline(true);
         f.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, tv ? 320 : 290)));
-        // 3.17: la imagen se desvanece abajo (y a la izquierda en TV) hacia el fondo difuminado, sin que se note el corte
-        final FrameLayout banda = new FrameLayout(this) {
-            @Override
-            protected float getBottomFadingEdgeStrength() {
-                return 1f;
-            }
-
-            @Override
-            protected float getLeftFadingEdgeStrength() {
-                return 1f;
-            }
-        };
-        banda.setWillNotDraw(false);
-        banda.setVerticalFadingEdgeEnabled(true);
-        banda.setHorizontalFadingEdgeEnabled(tv);
-        banda.setFadingEdgeLength(Ui.dp(this, 90));
-        f.addView(banda, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         heroBg = new ImageView(this);
         heroBg.setScaleType(ImageView.ScaleType.CENTER_CROP);
         heroBg.setBackgroundColor(Ui.BG2);
-        banda.addView(heroBg, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        f.addView(heroBg, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         heroTex = new TextureView(this);
         heroTex.setAlpha(0f);
-        banda.addView(heroTex, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        f.addView(heroTex, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        final int t = Ui.TURQ & 0xFFFFFF; // 3.19: el banner se funde con el fondo turquesa
         View left = new View(this);
-        left.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xF20B0B10, 0xB30B0B10, 0x000B0B10}));
-        banda.addView(left, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        left.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xF2000000 | t, 0xB3000000 | t, t}));
+        f.addView(left, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         View bottom = new View(this);
-        bottom.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0x990B0B10, 0x000B0B10}));
+        bottom.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xFF000000 | t, t}));
         FrameLayout.LayoutParams bpp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 100));
         bpp.gravity = Gravity.BOTTOM;
-        banda.addView(bottom, bpp);
+        f.addView(bottom, bpp);
 
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
@@ -918,17 +905,6 @@ public class MainActivity extends AppCompatActivity {
         return f;
     }
 
-    private boolean enPortada(View v) {
-        return v != null && heroPlay != null && v.getParent() == heroPlay.getParent();
-    }
-
-    /** 3.17: el fondo toma los colores del título del banner. */
-    private void ambientePortada() {
-        if (heroItems == null || heroItems.isEmpty() || heroIdx >= heroItems.size()) return;
-        JSONObject o = heroItems.get(heroIdx);
-        Ambiente.poner(this, Repo.fondo(o).isEmpty() ? Repo.poster(o) : Repo.fondo(o));
-    }
-
     private void showHero(boolean fade) {
         if (heroItems == null || heroItems.isEmpty()) return;
         JSONObject o = heroItems.get(heroIdx);
@@ -941,8 +917,6 @@ public class MainActivity extends AppCompatActivity {
         heroTrailer.setVisibility(Nav.hasTrailer(o) ? View.VISIBLE : View.GONE);
         String img = Repo.fondo(o).isEmpty() ? Repo.poster(o) : Repo.fondo(o);
         int w = getResources().getDisplayMetrics().widthPixels;
-        View fh = getCurrentFocus();
-        if (!Ui.tv(this) || fh == null || enPortada(fh)) ambientePortada(); // con el cursor en una tarjeta manda la tarjeta
         if (!img.isEmpty()) {
             heroBg.setAlpha(fade ? 0.3f : 1f);
             Glide.with(this).load(img).timeout(Ui.ESPERA).error(Glide.with(this).load(img).timeout(Ui.ESPERA)).override(Math.max(w, 800), Ui.dp(this, 320)).centerCrop().dontAnimate().into(heroBg);

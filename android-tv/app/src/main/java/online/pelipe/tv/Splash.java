@@ -24,7 +24,7 @@ final class Splash {
         root.setBackground(bg);
 
         final boolean xm = Xmas.on();
-        int alto = Ui.dp(c, 150);
+        int alto = Ui.dp(c, 112);
         final LogoP p = new LogoP(c).xmas().autoWink(1250, 2200);
         root.addView(p, new FrameLayout.LayoutParams(Math.round(alto * 236f / 288f), xm ? Math.round(alto * 304f / 288f) : alto, Gravity.CENTER));
         p.setAlpha(0f);

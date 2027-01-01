@@ -797,7 +797,7 @@ final class Ui {
         LinearLayout bar = new LinearLayout(a);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        if (!(a instanceof MainActivity)) bar.setBackgroundColor(BG); // 3.17: en el inicio se ve el fondo difuminado
+        if (a instanceof DetailActivity) bar.setBackgroundColor(BG); // 3.19: en las demás se ve el fondo turquesa
         bar.setPadding(margin(a), dp(a, 8), margin(a), dp(a, 8));
         bar.addView(logoView(a, dp(a, 34), 29, null));
         View sp = new View(a);
@@ -879,16 +879,29 @@ final class Ui {
      * Arma la pantalla final con el menú: celular = barra inferior; TV = menú lateral (columna de íconos
      * que se abre con los nombres al ponerse encima). shell es la columna con el contenido.
      */
+    /** 3.19: turquesa muy oscuro del fondo. */
+    static final int TURQ = 0xFF0D2628;
+
+    /** 3.19: fondo fijo (inicio, películas, series y buscar): turquesa suave que se difumina hacia abajo. Es el fondo de la ventana: una sola capa, no se redibuja por partes ni depende del cursor. */
+    private static void fondoFijo(Activity a) {
+        // parejo arriba, donde está el banner, para que al desplazarse no se note el borde
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{TURQ, TURQ, TURQ, TURQ, 0xFF0C181B, BG});
+        a.getWindow().setBackgroundDrawable(g);
+    }
+
     static View finish(final Activity a, final String sel, LinearLayout shell) {
         selKey = sel;
+        if (!(a instanceof DetailActivity)) {
+            fondoFijo(a);
+            shell.setBackground(null);
+        }
         if (!tv(a)) {
             shell.addView(bottomBar(a, sel));
             return shell;
         }
         final int wc = dp(a, 78), wx = dp(a, 250);
         final FrameLayout root = new FrameLayout(a);
-        root.setBackground(Ambiente.nuevo(a)); // 3.17: colores difuminados del título donde está el cursor
-        shell.setBackground(null);
+        if (a instanceof DetailActivity) root.setBackgroundColor(BG);
         FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         sp.leftMargin = wc;
         root.addView(shell, sp);
@@ -1203,16 +1216,12 @@ final class Ui {
             final Activity act = a;
             final JSONObject item = o;
             final boolean rem = onRemove != null;
-            String ua = ancha ? (img != null && !img.isEmpty() ? img : Repo.fondo(o)) : Repo.poster(o);
-            if (ua.isEmpty()) ua = ancha ? Repo.poster(o) : Repo.fondo(o);
-            final String amb = liviana(ua, w); // la misma imagen de la tarjeta: ya está descargada
             final boolean clip = rem && ancha; // 2.98: «Continuar viendo»: tras unos segundos suena un fragmento del teaser dentro de la tarjeta
             frame.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                 @Override
                 public void onFocusChange(View x, boolean f) {
                     if (base != null) base.onFocusChange(x, f);
                     Preview.focus(act, x, item, f, rem);
-                    if (f) Ambiente.poner(act, amb);
                     if (clip && x instanceof FrameLayout) CardClip.focus(act, (FrameLayout) x, item, f);
                 }
             });
