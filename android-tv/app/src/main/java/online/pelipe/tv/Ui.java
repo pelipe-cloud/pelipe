@@ -798,7 +798,7 @@ final class Ui {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         if (a instanceof DetailActivity) bar.setBackgroundColor(BG); // 3.19: en las demás se ve el fondo turquesa
-        bar.setPadding(margin(a), dp(a, 8), margin(a), dp(a, 8));
+        bar.setPadding(margin(a), dp(a, 8), margin(a) - dp(a, 8), dp(a, 8)); // los iconos ya no llevan círculo: quedan alineados con el margen
         bar.addView(logoView(a, dp(a, 34), 29, null));
         View sp = new View(a);
         bar.addView(sp, new LinearLayout.LayoutParams(0, 1, 1f));
@@ -806,7 +806,6 @@ final class Ui {
         final AvatarView c = new AvatarView(a, 40, 20).autoPlay(900, 4000);
         c.setEmoji(Sync.linked(a) ? Sync.avatar(a) : "👤");
         c.setTag("cuenta:icon");
-        c.setBackground(shape(0xFF242434, 0, 0, dp(a, 20)));
         c.setContentDescription("Cuenta");
         c.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -817,9 +816,8 @@ final class Ui {
         });
         // 2.59: el trofeo de Logros va fuera de Cuenta, a su lado
         TextView tro = text(a, "", 20, TX, false);
-        tro.setText(soloIcono(a, R.drawable.ic_nav_trophy, 20));
+        tro.setText(soloIcono(a, R.drawable.ic_nav_trophy, 24));
         tro.setGravity(Gravity.CENTER);
-        tro.setBackground(shape(0xFF242434, 0, 0, dp(a, 20)));
         tro.setContentDescription("Logros");
         tro.setClickable(true);
         tro.setOnClickListener(new View.OnClickListener() {
@@ -830,7 +828,7 @@ final class Ui {
         });
         bar.addView(tro, new LinearLayout.LayoutParams(sz, sz));
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(sz, sz);
-        cp.leftMargin = dp(a, 8);
+        cp.leftMargin = dp(a, 4);
         bar.addView(c, cp);
         return bar;
     }
@@ -880,13 +878,16 @@ final class Ui {
      * que se abre con los nombres al ponerse encima). shell es la columna con el contenido.
      */
     /** 3.19: turquesa muy oscuro del fondo. */
-    static final int TURQ = 0xFF0D2628;
+    static final int TURQ = 0xFF0B1D20; // 3.21: más opaco
 
     /** 3.19: fondo fijo (inicio, películas, series y buscar): turquesa suave que se difumina hacia abajo. Es el fondo de la ventana: una sola capa, no se redibuja por partes ni depende del cursor. */
     private static void fondoFijo(Activity a) {
         // parejo arriba, donde está el banner, para que al desplazarse no se note el borde
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{TURQ, TURQ, TURQ, TURQ, 0xFF0C181B, BG});
-        a.getWindow().setBackgroundDrawable(g);
+        a.getWindow().setBackgroundDrawable(fondo());
+    }
+
+    static GradientDrawable fondo() {
+        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{TURQ, TURQ, TURQ, TURQ, 0xFF0B1418, BG});
     }
 
     static View finish(final Activity a, final String sel, LinearLayout shell) {

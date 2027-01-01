@@ -217,7 +217,6 @@ final class Perfiles {
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
-        root.setBackgroundColor(Ui.BG);
         TextView t = Ui.text(a, editar ? "Administrar perfiles" : "¿Quién está viendo?", 30, 0xFFFFFFFF, true);
         t.setGravity(Gravity.CENTER);
         root.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -355,7 +354,7 @@ final class Perfiles {
         }
         android.widget.ScrollView sc = new android.widget.ScrollView(a); // con varios perfiles en un celular acostado no cabe todo
         sc.setFillViewport(true);
-        sc.setBackgroundColor(Ui.BG);
+        sc.setBackground(Ui.fondo()); // 3.21: el mismo fondo turquesa del inicio
         root.setPadding(0, Ui.dp(a, 20), 0, Ui.dp(a, 20));
         sc.addView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         d.setContentView(sc);

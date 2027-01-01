@@ -85,7 +85,7 @@ final class AvatarView extends FrameLayout {
         current = e;
         ready = false;
         stopIdle();
-        if ("👤".equals(e)) tv.setText(Ui.soloIcono(getContext(), R.drawable.ic_nav_person, 20)); // 3.05: sin sesión, icono de línea
+        if ("👤".equals(e)) tv.setText(Ui.soloIcono(getContext(), R.drawable.ic_nav_person, 24)); // 3.05: sin sesión, icono de línea
         else if (Cine.es(e)) tv.setText(Cine.fijo(getContext(), e, fijoDp)); // 3.14: avatar de cine
         else tv.setText(e);
         tv.setVisibility(View.VISIBLE);

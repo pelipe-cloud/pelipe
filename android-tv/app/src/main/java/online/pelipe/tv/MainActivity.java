@@ -43,6 +43,7 @@ public class MainActivity extends AppCompatActivity {
     // Estado del banner a nivel de proceso: se elige una vez por inicio de la app y no se reinicia al volver al inicio
     private static List<JSONObject> heroItems;
     private static int heroIdx = 0;
+    private static String heroFijo = ""; // 3.21: id del título fijado en el primer lugar ("" = ninguno)
     private static List<JSONObject> heroPool = new ArrayList<JSONObject>();
     private static final List<JSONObject> heroBag = new ArrayList<JSONObject>();
     private static java.util.Set<String> teaserIds = new java.util.HashSet<String>();
@@ -285,7 +286,7 @@ public class MainActivity extends AppCompatActivity {
                 int tq = Ui.TURQ & 0xFFFFFF;
                 View velo = new View(this);
                 velo.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF000000 | tq, 0xBF000000 | tq, 0x59000000 | tq, 0x1A000000 | tq, tq}));
-                caja.addView(velo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 64), Gravity.TOP));
+                caja.addView(velo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 30), Gravity.TOP));
                 shell.addView(caja, svp);
             }
             setContentView(Ui.finish(this, "inicio", shell));
@@ -408,16 +409,31 @@ public class MainActivity extends AppCompatActivity {
         }
         // Banner: 5 lugares que van rotando entre TODO el catálogo (películas y series), sin repetir
         // hasta haber pasado por todos. Si ya se sabe qué títulos tienen video corto, se prefieren esos.
+        JSONObject fijo = Repo.fijado(every);
+        String fijoId = fijo == null ? "" : Repo.id(fijo);
         if (heroItems == null) {
             loadTeaserIds();
             heroPool = new ArrayList<JSONObject>();
             for (JSONObject o : every) if (!Repo.fondo(o).isEmpty()) heroPool.add(o);
             if (heroPool.isEmpty()) heroPool.addAll(every);
+            quitarDe(heroPool, fijoId);
             heroItems = new ArrayList<JSONObject>();
-            int n = Math.min(5, heroPool.size());
+            if (fijo != null) heroItems.add(fijo);
+            int n = Math.min(5 - heroItems.size(), heroPool.size());
             for (int i = 0; i < n; i++) heroItems.add(nextHero());
             heroIdx = 0;
+        } else if (!fijoId.equals(heroFijo)) {
+            // se fijó, se cambió o se quitó mientras la app estaba abierta
+            if (heroItems.size() > 1) quitarDe(heroItems, heroFijo);
+            quitarDe(heroItems, fijoId);
+            quitarDe(heroPool, fijoId);
+            quitarDe(heroBag, fijoId);
+            if (fijo != null) heroItems.add(0, fijo);
+            else if (heroItems.size() < 5 && heroPool.size() > heroItems.size()) heroItems.add(nextHero());
+            while (heroItems.size() > 5) heroItems.remove(heroItems.size() - 1);
+            heroIdx = 0;
         }
+        heroFijo = fijoId;
         content.addView(hero());
         if (!Repo.modoNinos) { // 2.90: sin pedidos en el perfil infantil
             LinearLayout pb = Pedir.bar(this);
@@ -807,12 +823,16 @@ public class MainActivity extends AppCompatActivity {
 
         final int t = Ui.TURQ & 0xFFFFFF; // 3.19: el banner se funde con el fondo turquesa
         View left = new View(this);
-        left.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xF2000000 | t, 0xB3000000 | t, t}));
+        left.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, tv ? new int[]{0xF2000000 | t, 0x99000000 | t, 0x26000000 | t, t} : new int[]{0x8C000000 | t, 0x59000000 | t, t}));
         f.addView(left, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         View bottom = new View(this);
         bottom.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xFF000000 | t, t}));
-        FrameLayout.LayoutParams bpp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 100));
+        FrameLayout.LayoutParams bpp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, tv ? 48 : 36));
         bpp.gravity = Gravity.BOTTOM;
+        // 3.21: la imagen se ve más; una sombra suave para leer el texto y solo el borde de abajo se funde con el fondo
+        View sombra = new View(this);
+        sombra.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, tv ? new int[]{0x80000000 | t, 0x33000000 | t, t} : new int[]{0x99000000 | t, 0x66000000 | t, t}));
+        f.addView(sombra, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, tv ? 170 : 220), Gravity.BOTTOM));
         f.addView(bottom, bpp);
 
         LinearLayout info = new LinearLayout(this);
@@ -1035,6 +1055,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** Siguiente título del banner: bolsa mezclada de todo el catálogo; no repite hasta vaciarla. */
+    private static void quitarDe(List<JSONObject> l, String id) {
+        if (!id.isEmpty()) for (int i = l.size() - 1; i >= 0; i--) if (id.equals(Repo.id(l.get(i)))) l.remove(i);
+    }
+
     private JSONObject nextHero() {
         if (heroBag.isEmpty()) {
             List<JSONObject> pref = new ArrayList<JSONObject>();
@@ -1092,7 +1116,8 @@ public class MainActivity extends AppCompatActivity {
             if (heroItems != null && heroItems.size() > 1) {
                 heroIdx = (heroIdx + 1) % heroItems.size();
                 // el lugar que sigue se renueva con un título que aún no se ha mostrado
-                if (heroPool.size() > heroItems.size()) heroItems.set(heroIdx, nextHero());
+                // (el primero no cambia si es el título fijado desde el panel)
+                if (heroPool.size() > heroItems.size() && !(heroIdx == 0 && !heroFijo.isEmpty())) heroItems.set(heroIdx, nextHero());
                 showHero(true);
             }
         }

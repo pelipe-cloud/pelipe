@@ -644,6 +644,13 @@ final class Repo {
         return r;
     }
 
+    /** 3.21: título fijado en el primer lugar del banner desde el panel (campo `fijado`); null si no hay. */
+    static JSONObject fijado(List<JSONObject> l) {
+        JSONObject r = null;
+        for (JSONObject o : l) if (o.optLong("fijado", 0) > (r == null ? 0 : r.optLong("fijado", 0))) r = o;
+        return r;
+    }
+
     static JSONObject byId(String id) {
         for (JSONObject o : all) if (id.equals(id(o))) return o;
         return null;
