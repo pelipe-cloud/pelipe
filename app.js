@@ -229,6 +229,8 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   })();
   FLAGS.ensub = FLAGS.en;
   const flagOf = i => FLAGS[i] || '';
+  // «Escenas eliminadas» (campo `escenas` de la película: un enlace aparte). No es un idioma ni un servidor: se abre en una ventana y no cuenta como avance
+  const TIJERA = `<svg class="flag" viewBox="0 0 24 16" role="img" aria-label="Escenas eliminadas"><rect width="24" height="16" fill="#14141f"/><rect x="1.2" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="1.2" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="4.4" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="4.4" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="7.6" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="7.6" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="10.8" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="10.8" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="14" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="14" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="17.2" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="17.2" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="20.6" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="20.6" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><g fill="none" stroke="#2ec4b6" stroke-width="1.25"><circle cx="5.4" cy="5.7" r="1.55"/><circle cx="5.4" cy="10.3" r="1.55"/></g><path d="M6.7 6.5L17.4 11.2M6.7 9.5L17.4 4.8" stroke="#2ec4b6" stroke-width="1.35" stroke-linecap="round"/><path d="M18.9 8h3.9" stroke="#f4f5f8" stroke-width="1" stroke-dasharray="1.3 1"/></svg>`;
   const qBadges = (p, cls = 'badge q') => qualsOf(p).map(q => `<span class="${cls}">${esc(q)}</span>`).join('');
   let cat = null, catT = 0, catS = '';
   // Modo infantil (2.90): solo en este navegador. Solo deja ver títulos aptos; para salir hace falta el PIN.
@@ -1715,6 +1717,8 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
           <p class="servers-h">Elige servidor</p>
           ${QORD.filter(q => srvs.some(s => s.q === q)).map(q => `<div class="srv-group"><span class="srv-q">${esc(q)}</span><div class="srv-btns">${srvs.map((s, idx) => ({ s, idx })).filter(x => x.s.q === q).map(({ s, idx }, n) => `<button type="button" class="srv ${idx === curSrv ? 'on' : ''}" data-k="${idx}" aria-label="${esc(q + ' ' + (IDIOMAS[s.i] || '') + ' ' + (s.n || 'Servidor ' + (n + 1)))}">${flagOf(s.i)}<span class="srv-t"><b>${esc(IDIOMAS[s.i] || 'Idioma original')}</b><small>${esc(s.n || 'Servidor ' + (n + 1))}</small></span></button>`).join('')}</div></div>`).join('')}
         </div>` : '';
+      const escBtn = !serie && parseSource(p.escenas) ? `<button type="button" class="srv" id="escenas">${TIJERA}<span class="srv-t"><b>Escenas eliminadas</b><small>Video aparte</small></span></button>` : '';
+      const srvConEsc = !escBtn ? srvPanel : srvPanel ? srvPanel.replace(/<\/div><\/div>\s*<\/div>\s*$/, m => escBtn + m) : `<div class="servers"><div class="srv-group"><div class="srv-btns">${escBtn}</div></div></div>`;
       // Series: idiomas como botones pequeños (solo si hay más de una opción; con una sola se muestra como etiqueta)
       const srvPills = serie && srvs.length > 1 ? `<div class="eps-row langbar" id="servers" role="group" aria-label="Idioma"><span class="eps-lb">Idioma</span><div class="seas">${srvs.map((s, k) => `<button type="button" class="sort ${k === curSrv ? 'on' : ''}" data-k="${k}" aria-pressed="${k === curSrv}">${flagOf(s.i)}${esc(IDIOMAS[s.i] || 'Idioma original')}${srvs.filter(x => x.i === s.i).length > 1 ? ' · ' + esc(s.n || 'Servidor ' + (k + 1)) : ''}</button>`).join('')}</div></div>` : '';
       const oneLang = serie && srvs.length === 1 && srvs[0].i ? `<span class="eps-chip">${flagOf(srvs[0].i)}${esc(IDIOMAS[srvs[0].i])}</span>` : '';
@@ -1740,7 +1744,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         ${first ? playerHtml(parseSource(first), coverOf(p)) : ''}
         <div class="resume" id="resume" hidden></div>
         <div class="pbar-w"><div class="pbar" id="pbar" hidden></div>${live && first && !kidsOn() ? '<button class="btn ghost" id="juntos" title="Ver juntos">' + ic('grupo') + ' Ver juntos</button>' : ''}</div>
-        ${serie ? srvPills : srvPanel}
+        ${serie ? srvPills : srvConEsc}
         ${epsPanel}
         ${live ? reactHtml() : ''}
         ${p.sinopsis ? `<section class="syn"><h2 class="syn-h">Sinopsis</h2><p class="overview">${esc(p.sinopsis)}</p></section>` : ''}
@@ -1816,6 +1820,8 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       }
       const tr = document.getElementById('trailer');
       if (tr) tr.onclick = () => openTrailer(p.trailer);
+      const be = document.getElementById('escenas');
+      if (be) be.onclick = () => { const v = app.querySelector('.player video'); if (v) v.pause(); openTrailer(p.escenas); };
       window.scrollTo(0, 0);
     } catch (e) { app.innerHTML = `<div class="notice"><h2>No se pudo cargar la película</h2><p>${esc(e.code || e.message)}</p></div>`; }
   }
@@ -2202,6 +2208,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
           <div id="srvlist">${(cur && serversOf(cur).length ? serversOf(cur) : [{ q: 'HD', i: 'lat', n: '', u: '' }]).map(srvRow).join('')}</div>
           <button type="button" class="btn ghost sm" id="addsrv">＋ Agregar servidor</button>
         </fieldset>
+        <label>Escenas eliminadas <small class="muted">opcional: enlace del video aparte con las escenas eliminadas. Si lo pones, sale el botón junto a los idiomas (web y app)</small><input name="escenas" type="url" value="${v('escenas')}"></label>
         <label>Póster (enlace https a una imagen vertical) <small class="muted">si lo dejas vacío, se busca la portada oficial por título (TMDB)</small><input name="poster" type="url" value="${v('poster')}"></label>
         <label>Imagen de fondo para la portada <small class="muted">opcional, horizontal; vacío = también se busca en TMDB</small><input name="fondo" type="url" value="${v('fondo')}"></label>
         <label>Tráiler <small class="muted">opcional, enlace de YouTube o Vimeo</small><input name="trailer" type="url" value="${v('trailer')}"></label>
@@ -2339,6 +2346,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       const sorted = serversOf({ servidores: rows });
       const mainUrl = sorted[0] ? sorted[0].u : '';
       const calidades = ['HD'];
+      if (g('escenas') && !parseSource(g('escenas'))) return toast('El enlace de las escenas eliminadas no es compatible.');
       if (!bor && !g('licencia')) return toast('Elige la licencia.');
       let when = 0;
       if (modo === 'programar') { when = new Date(g('cuando')).getTime(); if (!(when > Date.now() + 60000)) return toast('Elige una fecha y hora futuras para programar.'); }
@@ -2357,7 +2365,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       const id = editing || 'p' + Date.now().toString(36);
       const finP = g('finaldesde') ? parseT(g('finaldesde')) : 0;
       if (g('finaldesde') && !(finP > 0)) return toast('«Créditos desde» va como horas:minutos:segundos, p. ej. 1:36:20.');
-      const d = { ...(finP > 0 ? { finalDesde: finP } : {}), ...(cur?.fijado && !bor ? { fijado: cur.fijado } : {}), subtitulos: cur?.subtitulos || [], versiones: cur?.versiones || [], audioNombre: cur?.audioNombre || '', calificacion: cal ? Number(Number(cal).toFixed(1)) : '', titulo: g('titulo'), anio: g('anio'), duracion: g('duracion'), generos: g('generos'), calidad: calidades[0] || '', calidades, servidores: rows, sinopsis: g('sinopsis'), poster: g('poster'), fondo: g('fondo'), trailer: g('trailer'), url: mainUrl, licencia: g('licencia'), creditos: g('creditos'), creado: modo === 'programar' ? when : (cur && (bor || (curPub && !(curPub.publicarEn > Date.now())))) ? (cur.creado || Date.now()) : Date.now(), publicarEn: when, actualizado: Date.now(), por: cur?.por || user.email };
+      const d = { ...(finP > 0 ? { finalDesde: finP } : {}), ...(cur?.fijado && !bor ? { fijado: cur.fijado } : {}), ...(g('escenas') ? { escenas: g('escenas') } : {}), subtitulos: cur?.subtitulos || [], versiones: cur?.versiones || [], audioNombre: cur?.audioNombre || '', calificacion: cal ? Number(Number(cal).toFixed(1)) : '', titulo: g('titulo'), anio: g('anio'), duracion: g('duracion'), generos: g('generos'), calidad: calidades[0] || '', calidades, servidores: rows, sinopsis: g('sinopsis'), poster: g('poster'), fondo: g('fondo'), trailer: g('trailer'), url: mainUrl, licencia: g('licencia'), creditos: g('creditos'), creado: modo === 'programar' ? when : (cur && (bor || (curPub && !(curPub.publicarEn > Date.now())))) ? (cur.creado || Date.now()) : Date.now(), publicarEn: when, actualizado: Date.now(), por: cur?.por || user.email };
       try {
         if (bor) { await Cloud.saveBorrador(id, d); if (curPub) await Cloud.deletePelicula(id); }
         else { await Cloud.savePelicula(id, d); if (curDraft) await Cloud.deleteBorrador(id); }
@@ -2515,7 +2523,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     }));
 
     // Copia de seguridad (descargar) y restauración (solo administrador)
-    const BK = ['titulo', 'anio', 'duracion', 'calificacion', 'generos', 'calidad', 'calidades', 'servidores', 'sinopsis', 'poster', 'fondo', 'trailer', 'url', 'licencia', 'creditos', 'creado', 'actualizado', 'por', 'subtitulos', 'versiones', 'audioNombre', 'publicarEn', 'tipo', 'temporadas', 'intro', 'finalDesde', 'fijado'];
+    const BK = ['titulo', 'anio', 'duracion', 'calificacion', 'generos', 'calidad', 'calidades', 'servidores', 'sinopsis', 'poster', 'fondo', 'trailer', 'url', 'licencia', 'creditos', 'creado', 'actualizado', 'por', 'subtitulos', 'versiones', 'audioNombre', 'publicarEn', 'tipo', 'temporadas', 'intro', 'finalDesde', 'fijado', 'escenas'];
     const pick = x => { const o = {}; for (const k of BK) if (x[k] !== undefined) o[k] = x[k]; return o; };
     const bkLast = () => { const t = Number(lsGet(LS_BK)); document.getElementById('bklast').textContent = t ? `Última copia: hace ${Math.max(0, Math.floor((Date.now() - t) / 864e5))} día(s).` : 'Aún no has descargado ninguna copia.'; };
     bkLast();
