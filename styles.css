@@ -513,7 +513,7 @@ footer a{display:inline-block;padding:5px 0}
 .pmark.wink .tri{animation:pguino .75s ease-in-out}
 @keyframes pguino{0%{transform:scaleY(1)}28%{transform:scaleY(.08)}46%{transform:scaleY(.08)}78%{transform:scaleY(1.2)}100%{transform:scaleY(1)}}
 @media(prefers-reduced-motion:reduce){.pmark.wink .tri{animation:none}}
-.logo-p .tri{transform-box:fill-box;transform-origin:center}
+.logo-p .tri{transform-box:fill-box;transform-origin:center;fill:#2e5bff} /* el play del logo: azul de la etiqueta SERIE de la app */
 .logo-p.wink .tri{animation:pguino .75s ease-in-out}
 @media(prefers-reduced-motion:reduce){.logo-p.wink .tri{animation:none}}
 

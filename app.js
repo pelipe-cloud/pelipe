@@ -229,7 +229,10 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   })();
   FLAGS.ensub = FLAGS.en;
   const flagOf = i => FLAGS[i] || '';
-  // «Escenas eliminadas» (campo `escenas` de la película: un enlace aparte). No es un idioma ni un servidor: se abre en una ventana y no cuenta como avance
+  const ESC = '__esc';
+  const escenasDe = p => p && !isSerie(p) && parseSource(p.escenas) ? { ...p, id: p.id + ESC, titulo: p.titulo + ' · Escenas eliminadas', url: p.escenas, servidores: [], subtitulos: [], versiones: [], intro: null, finalDesde: 0, duracion: '' } : null;
+  // «Escenas eliminadas» (campo `escenas` de la película: un enlace aparte). Se reproduce en el mismo reproductor, como otra opción junto a los idiomas,
+  // y se maneja como un título aparte (id de la película + ESC, igual que en la app): guarda su propio avance en «Continuar viendo» sin tocar el de la película
   const TIJERA = `<svg class="flag" viewBox="0 0 24 16" role="img" aria-label="Escenas eliminadas"><rect width="24" height="16" fill="#14141f"/><rect x="1.2" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="1.2" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="4.4" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="4.4" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="7.6" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="7.6" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="10.8" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="10.8" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="14" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="14" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="17.2" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="17.2" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="20.6" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="20.6" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><g fill="none" stroke="#2ec4b6" stroke-width="1.25"><circle cx="5.4" cy="5.7" r="1.55"/><circle cx="5.4" cy="10.3" r="1.55"/></g><path d="M6.7 6.5L17.4 11.2M6.7 9.5L17.4 4.8" stroke="#2ec4b6" stroke-width="1.35" stroke-linecap="round"/><path d="M18.9 8h3.9" stroke="#f4f5f8" stroke-width="1" stroke-dasharray="1.3 1"/></svg>`;
   const qBadges = (p, cls = 'badge q') => qualsOf(p).map(q => `<span class="${cls}">${esc(q)}</span>`).join('');
   let cat = null, catT = 0, catS = '';
@@ -498,6 +501,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     // Al terminar: película → se quita; episodio → "Continuar viendo" pasa al siguiente (si hay)
     const finish = () => {
       if (ep && next) data.progreso = [{ ...mini(p), ...lgDe(p.id), ...salaDe(p.id), t: 0, d: 1, sig: 1, ep: { t: next.t, e: next.e }, ts: Date.now() }, ...data.progreso.filter(x => !same(x.id, p.id))].slice(0, 20);
+      else if (String(p.id).endsWith(ESC)) dropProgress(p.id);
       else { dropProgress(p.id); lsSet('pelipe:terminadas', JSON.stringify([{ id: p.id, ts: Date.now() }, ...terminadas().filter(x => !same(x.id, p.id))].slice(0, 60))); } // para «Porque viste…»
     };
     const mem = () => {
@@ -571,7 +575,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       g.fillStyle = f; g.fillRect(0, 0, 512, 512);
       const k = 300 / 288; g.setTransform(k, 0, 0, k, 256 - 286 * k + 10, 256 - 256 * k);
       g.fillStyle = '#ff5a36'; g.fill(new Path2D('M168 112H292A112 112 0 0 1 292 336H240V400H168ZM240 176V272H292A48 48 0 0 0 292 176Z'), 'evenodd');
-      g.fillStyle = '#ffb347'; g.fill(new Path2D('M258 197V251L302 224Z'));
+      g.fillStyle = '#2e5bff'; g.fill(new Path2D('M258 197V251L302 224Z'));
       logoArte = c.toDataURL('image/png');
     } catch { logoArte = new URL('icon-512.png', location.href).href; }
     return logoArte;
@@ -1167,7 +1171,8 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       if (temporada.length < 3) temporada = []; // con uno o dos títulos no vale la pena la fila
     }
     const cont = data.progreso.filter(m => !m.del).map(m => {
-      const s = m.ep ? serAll.find(y => same(y.id, m.id)) : null, x = s || byId(m.id);
+      const s = m.ep ? serAll.find(y => same(y.id, m.id)) : null, esc0 = String(m.id).endsWith(ESC) ? escenasDe(byId(String(m.id).slice(0, -ESC.length))) : null;
+      const x = s || (esc0 && { ...esc0, href: `#/ver/${encodeURIComponent(String(m.id).slice(0, -ESC.length))}?escenas=1` }) || byId(m.id);
       if (!x || !m.d) return null;
       const sc = enSala(m), en = sc ? { sala: 1, href: '#/sala/' + sc } : {};
       return s ? { ...s, pct: m.sig ? 0 : m.t / m.d * 100, href: `#/ver/${encodeURIComponent(s.id)}?t=${m.ep.t}&e=${m.ep.e}`, tag: `T${m.ep.t} · E${m.ep.e}${m.sig ? ' · siguiente' : ''}`, lbl: m.sig ? `Siguiente · T${m.ep.t} · E${m.ep.e}` : `T${m.ep.t} · E${m.ep.e} · ${fmtT(m.t)}`, ...en } : { ...x, pct: m.t / m.d * 100, lbl: `Minuto ${fmtT(m.t)}`, ...en };
@@ -1708,17 +1713,21 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         if (mia) { p = { ...p, saga: mia }; saga = cat0.filter(x => x.id !== p.id && (de(x) || {}).id === mia.id).map(x => ({ ...x, rank: de(x).o })).sort((a, b) => a.rank - b.rank); }
       } catch { }
       Lg.setGenero(gens[0] || '');
-      const srvs = serversOf(serie ? (ep || {}) : p);
+      const srvs = serversOf(serie ? (ep || {}) : p), escP = serie ? null : escenasDe(p);
       let curSrv = srvs.length > 1 ? srvElegido(p.id, srvs) : 0; // el idioma que eligió en este título (también al pasar de episodio)
+      if (escP && (srvs.length || p.url)) {
+        if (!srvs.length) srvs.push({ q: 'HD', i: '', n: '', u: p.url });
+        srvs.push({ q: 'HD', i: '', n: 'Escenas eliminadas', u: p.escenas, esc: 1 });
+        if (q0.escenas) curSrv = srvs.length - 1; // desde «Continuar viendo»
+      }
+      const enEsc = () => !!(srvs[curSrv] && srvs[curSrv].esc);
       const first = srvs[curSrv] ? srvs[curSrv].u : serie ? '' : p.url;
       const quals = qualsOf(p);
       // Opciones bajo el video: HD, cada servidor con la bandera de su idioma
       const srvPanel = srvs.length > 1 || srvs.some(s => s.i) ? `<div class="servers" id="servers" role="group" aria-label="Servidor">
           <p class="servers-h">Elige servidor</p>
-          ${QORD.filter(q => srvs.some(s => s.q === q)).map(q => `<div class="srv-group"><span class="srv-q">${esc(q)}</span><div class="srv-btns">${srvs.map((s, idx) => ({ s, idx })).filter(x => x.s.q === q).map(({ s, idx }, n) => `<button type="button" class="srv ${idx === curSrv ? 'on' : ''}" data-k="${idx}" aria-label="${esc(q + ' ' + (IDIOMAS[s.i] || '') + ' ' + (s.n || 'Servidor ' + (n + 1)))}">${flagOf(s.i)}<span class="srv-t"><b>${esc(IDIOMAS[s.i] || 'Idioma original')}</b><small>${esc(s.n || 'Servidor ' + (n + 1))}</small></span></button>`).join('')}</div></div>`).join('')}
+          ${QORD.filter(q => srvs.some(s => s.q === q)).map(q => `<div class="srv-group"><span class="srv-q">${esc(q)}</span><div class="srv-btns">${srvs.map((s, idx) => ({ s, idx })).filter(x => x.s.q === q).map(({ s, idx }, n) => `<button type="button" class="srv ${idx === curSrv ? 'on' : ''}" data-k="${idx}" aria-label="${esc(s.esc ? s.n : q + ' ' + (IDIOMAS[s.i] || '') + ' ' + (s.n || 'Servidor ' + (n + 1)))}">${s.esc ? TIJERA : flagOf(s.i)}<span class="srv-t"><b>${esc(s.esc ? s.n : IDIOMAS[s.i] || 'Idioma original')}</b><small>${esc(s.esc ? 'Video aparte' : s.n || 'Servidor ' + (n + 1))}</small></span></button>`).join('')}</div></div>`).join('')}
         </div>` : '';
-      const escBtn = !serie && parseSource(p.escenas) ? `<button type="button" class="srv" id="escenas">${TIJERA}<span class="srv-t"><b>Escenas eliminadas</b><small>Video aparte</small></span></button>` : '';
-      const srvConEsc = !escBtn ? srvPanel : srvPanel ? srvPanel.replace(/<\/div><\/div>\s*<\/div>\s*$/, m => escBtn + m) : `<div class="servers"><div class="srv-group"><div class="srv-btns">${escBtn}</div></div></div>`;
       // Series: idiomas como botones pequeños (solo si hay más de una opción; con una sola se muestra como etiqueta)
       const srvPills = serie && srvs.length > 1 ? `<div class="eps-row langbar" id="servers" role="group" aria-label="Idioma"><span class="eps-lb">Idioma</span><div class="seas">${srvs.map((s, k) => `<button type="button" class="sort ${k === curSrv ? 'on' : ''}" data-k="${k}" aria-pressed="${k === curSrv}">${flagOf(s.i)}${esc(IDIOMAS[s.i] || 'Idioma original')}${srvs.filter(x => x.i === s.i).length > 1 ? ' · ' + esc(s.n || 'Servidor ' + (k + 1)) : ''}</button>`).join('')}</div></div>` : '';
       const oneLang = serie && srvs.length === 1 && srvs[0].i ? `<span class="eps-chip">${flagOf(srvs[0].i)}${esc(IDIOMAS[srvs[0].i])}</span>` : '';
@@ -1744,7 +1753,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         ${first ? playerHtml(parseSource(first), coverOf(p)) : ''}
         <div class="resume" id="resume" hidden></div>
         <div class="pbar-w"><div class="pbar" id="pbar" hidden></div>${live && first && !kidsOn() ? '<button class="btn ghost" id="juntos" title="Ver juntos">' + ic('grupo') + ' Ver juntos</button>' : ''}</div>
-        ${serie ? srvPills : srvConEsc}
+        ${serie ? srvPills : srvPanel}
         ${epsPanel}
         ${live ? reactHtml() : ''}
         ${p.sinopsis ? `<section class="syn"><h2 class="syn-h">Sinopsis</h2><p class="overview">${esc(p.sinopsis)}</p></section>` : ''}
@@ -1767,24 +1776,27 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       </div></div>
         <div class="wrap">${saga.length ? rowLocal(`Saga ${p.saga.n}`, saga.map(x => isSerie(x) ? { ...x, rank: 0 } : x)) : ''}${rowLocal('Más como esta', similar.filter(x => !saga.some(y => y.id === x.id)))}</div>`;
       alSalaYCierre = () => {
-        const v = app.querySelector('.player video');
-        if (!v) return;
+        const v = app.querySelector('.player video'), jn = document.getElementById('juntos');
+        if (jn) jn.hidden = enEsc();
+        if (!v || enEsc()) return; // las escenas eliminadas van solas: sin sala, trivia ni «Porque viste»
         const g = v._gen;
         if (live && !nx) cierre(v, { p: { ...pf, titulo: p.titulo }, recs: recsU, cat: cat0, trivia: !serie && !kidsOn(), serie, desde: mkFin, vivo: () => v._gen === g && v.isConnected, esc, alGanar: () => Lg.trivia(p.id) });
         const pr = progOf(p.id), iba = pr && (!ep || (pr.ep && pr.ep.t === season.n && pr.ep.e === ep.n)) && !pr.sig ? pr.t : 0; // por dónde iba esta persona
         if (live) Sala.montar({ p, iba, ep: serie && ep ? { t: season.n, e: ep.n } : null });
       };
       if (first) reusarVideo(app);
-      if (first) wireVideo(app, { ...p, url: first }, { track: live && (!serie || !!ep), ep: serie && ep ? { t: season.n, e: ep.n } : null, next: serie && at >= 0 ? flat[at + 1] : null, ...nxOpts });
+      if (first && enEsc()) wireVideo(app, escP, { track: live });
+      else if (first) wireVideo(app, { ...p, url: first }, { track: live && (!serie || !!ep), ep: serie && ep ? { t: season.n, e: ep.n } : null, next: serie && at >= 0 ? flat[at + 1] : null, ...nxOpts });
       if (first) alSalaYCierre();
       // Cambiar de calidad/servidor: se sigue desde el mismo minuto
       const playSrv = k => {
         const s = srvs[k];
         if (!s || k === curSrv) return;
-        guardarIdioma(p.id, s);
+        const cambia = !!s.esc !== enEsc(); // entre la película y las escenas eliminadas: cada una sigue donde iba
+        if (!s.esc) guardarIdioma(p.id, s);
         const old = app.querySelector('.player video');
         // Dos idiomas del mismo MP4 (un solo archivo): se cambia audio/subtítulos en el mismo video, sin recargar
-        if (old && typeof old._cambiar === 'function' && old._cambiar(s.u)) {
+        if (!cambia && old && typeof old._cambiar === 'function' && old._cambiar(s.u)) {
           curSrv = k;
           app.querySelectorAll('#servers [data-k]').forEach(b => { const on = Number(b.dataset.k) === k; b.classList.toggle('on', on); if (b.classList.contains('sort')) b.setAttribute('aria-pressed', on); });
           return;
@@ -1799,7 +1811,10 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         app.querySelectorAll('#servers [data-k]').forEach(b => { const on = Number(b.dataset.k) === k; b.classList.toggle('on', on); if (b.classList.contains('sort')) b.setAttribute('aria-pressed', on); });
         const rs = document.getElementById('resume'), pb = document.getElementById('pbar');
         rs.hidden = true; pb.hidden = true; pb.innerHTML = '';
-        wireVideo(app, { ...p, url: s.u }, { track: live && (!serie || !!ep), startAt: t, keepPlaying: was, ep: serie && ep ? { t: season.n, e: ep.n } : null, next: serie && at >= 0 ? flat[at + 1] : null, ...nxOpts });
+        if (cambia) {
+          wireVideo(app, s.esc ? escP : { ...p, url: s.u }, { track: live, ...(s.esc ? {} : nxOpts) });
+          const nv = app.querySelector('.player video'); if (nv) nv.play().catch(() => { });
+        } else wireVideo(app, { ...p, url: s.u }, { track: live && (!serie || !!ep), startAt: t, keepPlaying: was, ep: serie && ep ? { t: season.n, e: ep.n } : null, next: serie && at >= 0 ? flat[at + 1] : null, ...nxOpts });
         alSalaYCierre();
       };
       const seaBox = document.getElementById('seasons');
@@ -1820,8 +1835,6 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       }
       const tr = document.getElementById('trailer');
       if (tr) tr.onclick = () => openTrailer(p.trailer);
-      const be = document.getElementById('escenas');
-      if (be) be.onclick = () => { const v = app.querySelector('.player video'); if (v) v.pause(); openTrailer(p.escenas); };
       window.scrollTo(0, 0);
     } catch (e) { app.innerHTML = `<div class="notice"><h2>No se pudo cargar la película</h2><p>${esc(e.code || e.message)}</p></div>`; }
   }
