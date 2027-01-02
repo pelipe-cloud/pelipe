@@ -1192,19 +1192,28 @@ final class Ui {
         return etiquetaTarjeta(card, txt, false);
     }
 
+    /** 3.28: la misma etiqueta en el azul de «SERIE» («Parte 2» en las sagas). */
+    static View etiquetaAzul(View card, String txt) {
+        return etiquetaTarjeta(card, txt, false, 0xFF2E5BFF, 0xFFFFFFFF);
+    }
+
     /** 3.26: limpia = solo las letras en blanco, sin fondo (los minutos en «Continuar viendo»; desde 3.27, también episodio y fecha en «Series en emisión»). */
     static View etiquetaTarjeta(View card, String txt, boolean limpia) {
+        return etiquetaTarjeta(card, txt, limpia, ACC2, 0xFF06201D);
+    }
+
+    private static View etiquetaTarjeta(View card, String txt, boolean limpia, int fondo, int letra) {
         if (!(card instanceof ViewGroup)) return card;
         View f = ((ViewGroup) card).getChildAt(0);
         if (!(f instanceof FrameLayout)) return card;
         Context c = card.getContext();
-        TextView b = text(c, txt, limpia ? 11 : 10, limpia ? 0xFFFFFFFF : 0xFF06201D, true);
+        TextView b = text(c, txt, limpia ? 11 : 10, limpia ? 0xFFFFFFFF : letra, true);
         if (limpia) {
             b.setPadding(dp(c, 3), dp(c, 2), dp(c, 6), dp(c, 2));
             b.setShadowLayer(dp(c, 4), 0, dp(c, 1), 0xFF000000); // se lee también sobre imágenes claras
         } else {
             b.setPadding(dp(c, 7), dp(c, 2), dp(c, 7), dp(c, 2));
-            b.setBackground(shape(ACC2, 0, 0, dp(c, 8)));
+            b.setBackground(shape(fondo, 0, 0, dp(c, 8)));
         }
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
         lp.setMargins(dp(c, 6), 0, 0, dp(c, 12));

@@ -886,7 +886,7 @@ public class DetailActivity extends AppCompatActivity {
         List<View> cards = new ArrayList<View>();
         for (final JSONObject o : l) {
             if (cards.size() >= 15) break;
-            cards.add(Ui.etiquetaTarjeta(Ui.card(this, o, Ui.cardW(this), -1, new View.OnClickListener() {
+            cards.add(Ui.etiquetaAzul(Ui.card(this, o, Ui.cardW(this), -1, new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     Ui.open(DetailActivity.this, o);
