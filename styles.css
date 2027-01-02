@@ -1276,6 +1276,10 @@ html.pfs-on .player .prow .pfs svg,html.pfs-on .player .prow .ppip svg,html.pfs-
 .psala .sala-r{gap:6px}.psala .sala-r button{min-width:0}
 /* serie al aire: etiqueta turquesa «EN EMISIÓN» en lugar de «SERIE» (en PC no cabe junto al género, que se oculta en esas tarjetas) */
 .card .badge.q.emi{background:var(--sec);color:#06201d}
+/* etiqueta «SERIE»: el mismo azul de la app y del play del logo */
+.card .badge.q.ser{background:#2e5bff;color:#fff}
+/* películas: el género va en azul (en las series ya es azul «SERIE») */
+.card .badge.az{background:#2e5bff;color:#fff;font-weight:600}
 @media (min-width:641px){.card:has(.emi) .poster>.badge{display:none}}
 /* Ver juntos: código para copiar */
 .sala-ok{text-align:center}
