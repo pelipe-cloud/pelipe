@@ -1340,10 +1340,10 @@ public class PlayerActivity extends AppCompatActivity {
         if (tb instanceof androidx.media3.ui.DefaultTimeBar) {
             // 2.56: con las flechas, cada pulsación mueve 10 s (= un cuadro de la miniatura) y al mantenerla avanza cuadro por cuadro, como Netflix
             ((androidx.media3.ui.DefaultTimeBar) tb).setKeyTimeIncrement(10000);
-            // 2.66: colores de la barra (turquesa Pelipe desde 2.88, lo cargado en blanco tenue, scrubber blanco)
+            // 2.66: colores de la barra (turquesa Pelipe desde 2.88, lo cargado en blanco tenue, círculo naranja desde 3.26)
             androidx.media3.ui.DefaultTimeBar dtb = (androidx.media3.ui.DefaultTimeBar) tb;
             dtb.setPlayedColor(Ui.ACC2); // 2.88: turquesa (antes naranja)
-            dtb.setScrubberColor(0xFFFFFFFF);
+            dtb.setScrubberColor(Ui.ACC);
             dtb.setBufferedColor(0x66FFFFFF);
             dtb.setUnplayedColor(0x33FFFFFF);
         }

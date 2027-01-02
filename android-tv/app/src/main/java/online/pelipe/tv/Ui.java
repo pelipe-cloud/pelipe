@@ -1189,13 +1189,23 @@ final class Ui {
 
     /** 2.90: etiqueta turquesa abajo a la izquierda del póster (por ejemplo «Siguiente · T1 · E5»). */
     static View etiquetaTarjeta(View card, String txt) {
+        return etiquetaTarjeta(card, txt, false);
+    }
+
+    /** 3.26: limpia = solo las letras en blanco, sin fondo (los minutos en «Continuar viendo»). */
+    static View etiquetaTarjeta(View card, String txt, boolean limpia) {
         if (!(card instanceof ViewGroup)) return card;
         View f = ((ViewGroup) card).getChildAt(0);
         if (!(f instanceof FrameLayout)) return card;
         Context c = card.getContext();
-        TextView b = text(c, txt, 10, 0xFF06201D, true);
-        b.setPadding(dp(c, 7), dp(c, 2), dp(c, 7), dp(c, 2));
-        b.setBackground(shape(ACC2, 0, 0, dp(c, 8)));
+        TextView b = text(c, txt, limpia ? 11 : 10, limpia ? 0xFFFFFFFF : 0xFF06201D, true);
+        if (limpia) {
+            b.setPadding(dp(c, 3), dp(c, 2), dp(c, 6), dp(c, 2));
+            b.setShadowLayer(dp(c, 4), 0, dp(c, 1), 0xFF000000); // se lee también sobre imágenes claras
+        } else {
+            b.setPadding(dp(c, 7), dp(c, 2), dp(c, 7), dp(c, 2));
+            b.setBackground(shape(ACC2, 0, 0, dp(c, 8)));
+        }
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
         lp.setMargins(dp(c, 6), 0, 0, dp(c, 12));
         ((FrameLayout) f).addView(b, lp);
@@ -1278,9 +1288,8 @@ final class Ui {
         if (Repo.isSerie(o)) {
             View sp = new View(a);
             badges.addView(sp, new LinearLayout.LayoutParams(dp(a, 4), 1));
-            boolean aire = Repo.enEmision(o); // 3.05: serie al aire, etiqueta turquesa
-            TextView bs = badge(a, aire ? "EN EMISIÓN" : "SERIE", aire ? ACC2 : 0xFF2E5BFF);
-            if (aire) bs.setTextColor(0xFF06201D);
+            boolean aire = Repo.enEmision(o); // 3.05: serie al aire; 3.26: en el mismo azul de «SERIE»
+            TextView bs = badge(a, aire ? "EN EMISIÓN" : "SERIE", 0xFF2E5BFF);
             badges.addView(bs);
         }
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);

@@ -520,7 +520,7 @@ public class MainActivity extends AppCompatActivity {
                 }
             }, imgEp, true);
             esta[0] = cardV;
-            if (etiq != null) Ui.etiquetaTarjeta(cardV, etiq);
+            if (etiq != null) Ui.etiquetaTarjeta(cardV, etiq, true);
             cards.add(cardV);
         }
         if (!cards.isEmpty()) content.addView(Ui.row(this, "Continuar viendo 👀", cards));
