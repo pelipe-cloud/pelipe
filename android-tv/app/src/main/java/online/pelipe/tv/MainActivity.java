@@ -285,8 +285,8 @@ public class MainActivity extends AppCompatActivity {
                 caja.addView(sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 int tq = Ui.TURQ & 0xFFFFFF;
                 View velo = new View(this);
-                velo.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF000000 | tq, 0xEB000000 | tq, 0xBD000000 | tq, 0x80000000 | tq, 0x42000000 | tq, 0x14000000 | tq, tq}));
-                caja.addView(velo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 62), Gravity.TOP));
+                velo.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF000000 | tq, 0xBD000000 | tq, 0x59000000 | tq, 0x1A000000 | tq, tq}));
+                caja.addView(velo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 26), Gravity.TOP));
                 shell.addView(caja, svp);
             }
             setContentView(Ui.finish(this, "inicio", shell));
@@ -823,15 +823,15 @@ public class MainActivity extends AppCompatActivity {
 
         final int t = Ui.TURQ & 0xFFFFFF; // 3.19: el banner se funde con el fondo turquesa
         View left = new View(this);
-        left.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, tv ? new int[]{0xF2000000 | t, 0x99000000 | t, 0x26000000 | t, t} : new int[]{0x66000000, 0x33000000, 0} /* 3.22: sombra neutra, sin teñir de turquesa la imagen */));
+        left.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, tv ? new int[]{0xF2000000 | t, 0x99000000 | t, 0x26000000 | t, t} : new int[]{0x4D000000, 0x26000000, 0} /* 3.22: sombra neutra, sin teñir de turquesa la imagen */));
         f.addView(left, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         View bottom = new View(this);
         bottom.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xFF000000 | t, t}));
-        FrameLayout.LayoutParams bpp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, tv ? 48 : 36));
+        FrameLayout.LayoutParams bpp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, tv ? 48 : 28));
         bpp.gravity = Gravity.BOTTOM;
         // 3.21: la imagen se ve más; una sombra suave para leer el texto y solo el borde de abajo se funde con el fondo
         View sombra = new View(this);
-        sombra.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, tv ? new int[]{0x80000000 | t, 0x33000000 | t, t} : new int[]{0x99000000, 0x59000000, 0}));
+        sombra.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, tv ? new int[]{0x80000000 | t, 0x33000000 | t, t} : new int[]{0x80000000, 0x40000000, 0}));
         f.addView(sombra, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, tv ? 170 : 220), Gravity.BOTTOM));
         f.addView(bottom, bpp);
 
@@ -981,6 +981,7 @@ public class MainActivity extends AppCompatActivity {
             }
             heroPlayer = null;
         }
+        Repo.MAIN.removeCallbacks(mirarFranjas);
         if (heroTex != null) {
             heroTex.animate().cancel();
             heroTex.setAlpha(0f);
@@ -997,6 +998,9 @@ public class MainActivity extends AppCompatActivity {
         if (Teaser.malo(this, Repo.id(heroItems.get(heroIdx)))) return; // iba a tirones en este equipo: queda la imagen
         String u = teaserUrl(heroItems.get(heroIdx));
         teaserTimed = false;
+        zoom = 1f;
+        zoomT = 0;
+        franjaAntes = 0;
         ExoPlayer p = Teaser.build(this);
         Teaser.vigilar(this, p, Repo.id(heroItems.get(heroIdx)), Repo.titulo(heroItems.get(heroIdx)), true, new Runnable() {
             @Override
@@ -1016,7 +1020,12 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onRenderedFirstFrame() {
-                if (heroTex != null) heroTex.animate().alpha(1f).setDuration(500).start();
+                if (heroTex != null && Ui.tv(MainActivity.this)) heroTex.animate().alpha(1f).setDuration(500).start();
+                else if (heroTex != null && zoomT == 0) { // celular: primero se mira si trae franjas negras y luego aparece
+                    heroTex.setAlpha(0.02f);
+                    zoomT = 1;
+                    Repo.MAIN.postDelayed(mirarFranjas, 250);
+                }
                 if (heroPlayer != null && !teaserTimed) {
                     teaserTimed = true; // el temporizador se programa una sola vez por video
                     long d = heroPlayer.getDuration();
@@ -1044,14 +1053,65 @@ public class MainActivity extends AppCompatActivity {
 
     /** Recorte tipo "cover" para que el video llene el banner sin deformarse. */
     private void cropTeaser(VideoSize vs) {
+        vsTeaser = vs;
         if (heroTex == null || vs.width <= 0 || vs.height <= 0) return;
         float w = heroTex.getWidth(), h = heroTex.getHeight();
         if (w <= 0 || h <= 0) return;
         float a = (float) vs.width / vs.height, b = w / h;
         float sx = a > b ? a / b : 1f, sy = a > b ? 1f : b / a;
         Matrix m = new Matrix();
-        m.setScale(sx, sy, w / 2f, h / 2f);
+        m.setScale(sx * zoom, sy * zoom, w / 2f, h / 2f);
         heroTex.setTransform(m);
+    }
+
+    // 3.23 (celular): muchos tráileres traen franjas negras arriba y abajo dentro del propio video. En el banner se veía un hueco oscuro bajo el logo
+    // y un corte recto. Se miden en un cuadro muy pequeño del video y se agranda la imagen lo justo para que queden fuera.
+    private VideoSize vsTeaser;
+    private float zoom = 1f;
+    private int zoomT = 0, franjaAntes = 0;
+    private final Runnable mirarFranjas = new Runnable() {
+        @Override
+        public void run() {
+            if (heroPlayer == null || heroTex == null || zoomT <= 0) return;
+            int f = franja(heroTex);
+            // dos medidas seguidas iguales: así una escena oscura no se confunde con una franja
+            if (f > 0 && Math.abs(f - franjaAntes) <= 1) {
+                zoom = 1.02f * ALTO / (ALTO - 2f * Math.max(f, franjaAntes));
+                if (vsTeaser != null) cropTeaser(vsTeaser);
+                zoomT = 9;
+            }
+            franjaAntes = f;
+            zoomT++;
+            if (zoomT == 3 || zoomT >= 10) heroTex.animate().alpha(1f).setDuration(500).start();
+            if (zoomT < 9) Repo.MAIN.postDelayed(this, zoomT < 3 ? 250 : 900);
+        }
+    };
+    private static final int ALTO = 90;
+
+    /** Filas negras (de 90) que hay a la vez arriba y abajo del cuadro actual; 0 = no hay franjas o no se puede saber. */
+    private static int franja(TextureView t) {
+        try {
+            android.graphics.Bitmap b = t.getBitmap(24, ALTO);
+            if (b == null) return 0;
+            int[] px = new int[24 * ALTO];
+            b.getPixels(px, 0, 24, 0, 0, 24, ALTO);
+            b.recycle();
+            int arriba = 0, abajo = 0;
+            while (arriba < ALTO / 2 && negra(px, arriba)) arriba++;
+            while (abajo < ALTO / 2 && negra(px, ALTO - 1 - abajo)) abajo++;
+            // simétricas y de un tamaño normal (de 2:1 a 2.76:1 dentro de 16:9)
+            return Math.abs(arriba - abajo) <= 2 && arriba >= 4 && arriba <= 18 ? Math.min(arriba, abajo) : 0;
+        } catch (Throwable e) {
+            return 0;
+        }
+    }
+
+    private static boolean negra(int[] px, int y) {
+        for (int x = 0; x < 24; x++) {
+            int c = px[y * 24 + x];
+            if (((c >> 16) & 255) > 26 || ((c >> 8) & 255) > 26 || (c & 255) > 26) return false;
+        }
+        return true;
     }
 
     /** Siguiente título del banner: bolsa mezclada de todo el catálogo; no repite hasta vaciarla. */

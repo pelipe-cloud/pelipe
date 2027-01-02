@@ -70,7 +70,7 @@ public class DetailActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        String id = getIntent().getStringExtra("id");
+        String id = Repo.baseId(getIntent().getStringExtra("id")); // las escenas eliminadas abren la ficha de su película
         it = id == null ? null : Repo.byId(id);
         if (it == null) {
             ErrLog.report(this, "finish", "Detalle", "", 0, "se cerró porque no encontró el título id=" + id + " (catálogo con " + Repo.all.size() + " títulos)");
@@ -1033,17 +1033,14 @@ public class DetailActivity extends AppCompatActivity {
     /** 2.95: «Idiomas disponibles»: solo banderas pequenas (informativas, no se eligen aqui); al enfocar o mantener se ve el nombre. Si los servidores de una pelicula no son idiomas distintos, queda el selector de antes. */
     private void buildLang() {
         langBox.removeAllViews();
-        filaIdiomas = null;
+        botonEscenas(); // 3.23: encima de «Idiomas disponibles»
         buildLang0();
-        botonEscenas();
     }
 
-    private LinearLayout filaIdiomas; // la fila de banderas, si la hay
-
-    /** 3.21: «Escenas eliminadas» (campo `escenas` de la película). Al lado de las banderas si cabe; si no, en su propia línea debajo. */
+    /** «Ver Escenas eliminadas» (campo `escenas` de la película): alineado con «Ver ahora», encima de las banderas. */
     private void botonEscenas() {
         if (serie || !Repo.str(it, "escenas").startsWith("http")) return;
-        TextView b = Ui.button(this, "Escenas eliminadas", false);
+        TextView b = Ui.button(this, "Ver Escenas eliminadas", false);
         b.setTextSize(14);
         b.setPadding(d(14), d(8), d(16), d(8));
         android.graphics.drawable.Drawable ic = androidx.appcompat.content.res.AppCompatResources.getDrawable(this, R.drawable.ic_escenas);
@@ -1061,20 +1058,8 @@ public class DetailActivity extends AppCompatActivity {
         LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         langBox.setClipChildren(false);
         langBox.setClipToPadding(false);
-        if (filaIdiomas != null) {
-            int ancho = getResources().getDisplayMetrics().widthPixels;
-            ancho = tv ? (int) ((ancho - d(78)) * 0.48f) - Ui.margin(this) - d(34) : ancho - 2 * Ui.margin(this);
-            filaIdiomas.measure(0, 0);
-            b.measure(0, 0);
-            if (filaIdiomas.getMeasuredWidth() + b.getMeasuredWidth() <= ancho) {
-                filaIdiomas.setGravity(Gravity.CENTER_VERTICAL);
-                filaIdiomas.addView(b, p);
-                return;
-            }
-        }
-        p.leftMargin = tv ? d(4) : d(20);
-        p.topMargin = d(filaIdiomas == null ? 12 : 2);
-        p.bottomMargin = d(12);
+        p.topMargin = d(10);
+        p.bottomMargin = d(4);
         langBox.addView(b, p);
     }
 
@@ -1097,7 +1082,7 @@ public class DetailActivity extends AppCompatActivity {
             // 2.95: solo se ven (no se eligen); si el idioma es original con subtitulos lleva la marca «SUB»
             boolean conSub = Repo.langLabel(l).contains("Sub.");
             String ft = Repo.flag(l).trim().isEmpty() ? l.toUpperCase() : Repo.flag(l).trim();
-            TextView f = Ui.text(this, conSub ? ft + "  SUB" : ("lat".equals(l) ? ft + "  LAT" : ft), 18, Ui.TX, false);
+            TextView f = Ui.text(this, conSub ? ft + "  SUB" : ("lat".equals(l) ? ft + "  LAT" : "es".equals(l) ? ft + "  CAST" : ft), 18, Ui.TX, false);
             f.setGravity(Gravity.CENTER);
             f.setPadding(Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4));
             f.setBackground(Ui.shape(Ui.BG3, Ui.LINE, Ui.dp(this, 1), Ui.dp(this, 14)));
@@ -1117,7 +1102,6 @@ public class DetailActivity extends AppCompatActivity {
             p.rightMargin = Ui.dp(this, 8);
             row.addView(f, p);
         }
-        filaIdiomas = row;
         langBox.addView(row);
     }
 

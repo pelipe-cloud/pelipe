@@ -60,7 +60,7 @@ final class Pedir {
     }
 
     private static final class Res {
-        String id = "", nombre = "", anio = "", tipo = ""; // tipo: movie | tv | libre
+        String id = "", nombre = "", anio = "", tipo = "", poster = ""; // tipo: movie | tv | libre
         JSONObject enCat;
     }
 
@@ -86,10 +86,12 @@ final class Pedir {
         box.addView(q);
 
         final LinearLayout sugs = new LinearLayout(a);
-        sugs.setOrientation(LinearLayout.VERTICAL);
-        ScrollView sv = new ScrollView(a);
+        // 3.23: los resultados llevan su portada: en la TV, una tira de pósteres (izquierda/derecha); en el celular, una lista
+        sugs.setOrientation(tv ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        android.widget.FrameLayout sv = tv ? new android.widget.HorizontalScrollView(a) : new ScrollView(a);
+        sv.setHorizontalScrollBarEnabled(false);
         sv.addView(sugs);
-        LinearLayout.LayoutParams svp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(a, tv ? 170 : 190));
+        LinearLayout.LayoutParams svp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(a, tv ? 190 : 210));
         svp.topMargin = Ui.dp(a, 8);
         box.addView(sv, svp);
 
@@ -144,14 +146,10 @@ final class Pedir {
                     if (t.length() >= 2) sugs.addView(Ui.text(a, "Sin resultados. Prueba con otro título.", 13, Ui.MUTE, false));
                     return;
                 }
+                final List<View> tarjetas = new ArrayList<View>();
                 for (final Res r : ult) {
-                    boolean on = sel[0] != null && sel[0].id.equals(r.id);
-                    String line = r.nombre + (r.anio.isEmpty() ? "" : "  (" + r.anio + ")") + "  ·  " + ("tv".equals(r.tipo) ? "Serie" : "Película");
-                    if (r.enCat != null) line += "   ✔ Ya está en Pelipe · Ver";
-                    TextView c = Ui.chip(a, (on ? "✓  " : "") + line, on);
-                    c.setSingleLine(true);
-                    c.setEllipsize(TextUtils.TruncateAt.END);
-                    c.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                    final View c = tarjeta(a, r, tv);
+                    tarjetas.add(c);
                     c.setOnClickListener(new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
@@ -162,11 +160,15 @@ final class Pedir {
                             }
                             sel[0] = r;
                             send.setAlpha(1f);
-                            pinta[0].run();
+                            // se marca sin volver a dibujar la lista: así el cursor no se pierde
+                            for (View x : tarjetas) marcar(x, x == c);
+                            status.setTextColor(Ui.MUTE);
+                            status.setText("Elegiste «" + r.nombre + "». Ahora toca «Enviar solicitud».");
                         }
                     });
-                    LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    cp.bottomMargin = Ui.dp(a, 6);
+                    LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(tv ? Ui.dp(a, 98) : ViewGroup.LayoutParams.MATCH_PARENT, tv ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT);
+                    if (tv) cp.rightMargin = Ui.dp(a, 6);
+                    else cp.bottomMargin = Ui.dp(a, 4);
                     sugs.addView(c, cp);
                 }
             }
@@ -200,6 +202,7 @@ final class Pedir {
                                 r.nombre = o.optString("title", o.optString("name", ""));
                                 String f = o.optString("release_date", o.optString("first_air_date", ""));
                                 r.anio = f.length() >= 4 ? f.substring(0, 4) : "";
+                                r.poster = o.isNull("poster_path") ? "" : o.optString("poster_path", "");
                                 r.enCat = enCatalogo(o, r);
                                 rs.add(r);
                             }
@@ -352,6 +355,75 @@ final class Pedir {
         }
         d.show();
         q.requestFocus();
+    }
+
+    /** 3.23: un resultado con su portada. El cursor se marca con un borde por dentro del recuadro (antes crecía y se cortaba en los lados). */
+    private static View tarjeta(Activity a, Res r, boolean tv) {
+        LinearLayout c = new LinearLayout(a);
+        c.setOrientation(tv ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        c.setGravity(tv ? Gravity.TOP : Gravity.CENTER_VERTICAL);
+        int pad = Ui.dp(a, tv ? 7 : 6);
+        c.setPadding(pad, pad, pad, pad);
+        c.setFocusable(true);
+        c.setClickable(true);
+        Ui.plain(c);
+
+        int pw = Ui.dp(a, tv ? 84 : 44), ph = Ui.dp(a, tv ? 122 : 66);
+        android.widget.FrameLayout caja = new android.widget.FrameLayout(a);
+        caja.setBackground(Ui.shape(Ui.BG3, 0, 0, Ui.dp(a, 7)));
+        caja.setClipToOutline(true);
+        if (r.poster.startsWith("/")) {
+            android.widget.ImageView iv = new android.widget.ImageView(a);
+            iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            caja.addView(iv, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            try {
+                com.bumptech.glide.Glide.with(a).load("https://image.tmdb.org/t/p/w185" + r.poster).timeout(Ui.ESPERA).override(pw, ph).centerCrop().into(iv);
+            } catch (Throwable ignored) {
+            }
+        } else {
+            TextView sin = Ui.text(a, "Sin imagen", 9, Ui.MUTE, false);
+            sin.setGravity(Gravity.CENTER);
+            caja.addView(sin, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        TextView ok = Ui.text(a, "✓", 14, 0xFF06201D, true);
+        ok.setGravity(Gravity.CENTER);
+        ok.setBackground(Ui.shape(Ui.ACC2, 0, 0, Ui.dp(a, 12)));
+        ok.setTag("ok");
+        ok.setVisibility(View.GONE);
+        android.widget.FrameLayout.LayoutParams op = new android.widget.FrameLayout.LayoutParams(Ui.dp(a, 24), Ui.dp(a, 24), Gravity.TOP | Gravity.END);
+        op.topMargin = op.rightMargin = Ui.dp(a, 4);
+        caja.addView(ok, op);
+        c.addView(caja, new LinearLayout.LayoutParams(pw, ph));
+
+        LinearLayout tx = new LinearLayout(a);
+        tx.setOrientation(LinearLayout.VERTICAL);
+        TextView n = Ui.text(a, r.nombre, tv ? 12 : 15, Ui.TX, true);
+        n.setMaxLines(tv && r.enCat != null ? 1 : 2);
+        n.setEllipsize(TextUtils.TruncateAt.END);
+        tx.addView(n);
+        TextView m = Ui.text(a, (r.anio.isEmpty() ? "" : r.anio + " · ") + ("tv".equals(r.tipo) ? "Serie" : "Película"), tv ? 11 : 13, Ui.MUTE, false);
+        m.setSingleLine(true);
+        tx.addView(m);
+        if (r.enCat != null) {
+            TextView y = Ui.text(a, tv ? "Ya está · Ver" : "Ya está en Pelipe · Ver", tv ? 11 : 13, Ui.ACC2, true);
+            y.setSingleLine(true);
+            tx.addView(y);
+        }
+        LinearLayout.LayoutParams tp = tv ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        if (tv) tp.topMargin = Ui.dp(a, 4);
+        else tp.leftMargin = Ui.dp(a, 12);
+        c.addView(tx, tp);
+        c.setContentDescription(r.nombre + " " + r.anio);
+        marcar(c, false);
+        return c;
+    }
+
+    private static void marcar(View c, boolean on) {
+        android.content.Context x = c.getContext();
+        float rad = Ui.dp(x, 11);
+        c.setBackground(Ui.states(Ui.shape(0xFF2A2A3A, Ui.RING, Ui.dp(x, 3), rad), on ? Ui.shape(0x222EC4B6, 0x992EC4B6, Ui.dp(x, 1), rad) : Ui.shape(0, 0, 0, rad)));
+        View ok = c.findViewWithTag("ok");
+        if (ok != null) ok.setVisibility(on ? View.VISIBLE : View.GONE);
     }
 
     private static EditText field(Activity a, String hint, int type) {

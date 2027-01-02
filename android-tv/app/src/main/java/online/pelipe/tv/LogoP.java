@@ -10,6 +10,7 @@ import android.view.View;
 
 /** La "P" del logo de Pelipe (con su triángulo de play), dibujada en vector. */
 final class LogoP extends View {
+    private static final int AZUL = 0xFF2E5BFF; // 3.23: el play del logo, del mismo azul de la etiqueta «SERIE»
     private final Path p = new Path();
     private final Path tri = new Path();
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -130,11 +131,11 @@ final class LogoP extends View {
         cv.save();
         cv.scale(1f + 0.12f * (eye - 1f), eye, 272f, 224f);
         if (glowK > 0f) {
-            fill.setColor(0xFFFFB347);
+            fill.setColor(AZUL);
             fill.setAlpha((int) (90 * glowK));
             cv.drawCircle(272f, 224f, 52f, fill);
         }
-        fill.setColor(glowK > 0.2f ? 0xFFFFD27A : 0xFFFFB347);
+        fill.setColor(glowK > 0.2f ? 0xFF6F8EFF : AZUL);
         cv.drawPath(tri, fill);
         cv.restore();
         if (cap) {

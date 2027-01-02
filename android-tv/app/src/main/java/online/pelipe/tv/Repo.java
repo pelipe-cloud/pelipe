@@ -653,7 +653,40 @@ final class Repo {
 
     static JSONObject byId(String id) {
         for (JSONObject o : all) if (id.equals(id(o))) return o;
+        if (esEscenas(id)) return escenasDe(byId(baseId(id)));
         return null;
+    }
+
+    /** 3.23: «Escenas eliminadas» se maneja como un título aparte (id de la película + ESC): así guarda su propio avance en «Continuar viendo» sin tocar el de la película. */
+    static final String ESC = "__esc";
+
+    static boolean esEscenas(String id) {
+        return id != null && id.length() > ESC.length() && id.endsWith(ESC);
+    }
+
+    /** El id de la película a la que pertenece. */
+    static String baseId(String id) {
+        return esEscenas(id) ? id.substring(0, id.length() - ESC.length()) : id;
+    }
+
+    static JSONObject escenasDe(JSONObject o) {
+        if (o == null || isSerie(o) || !str(o, "escenas").startsWith("http")) return null;
+        try {
+            JSONObject r = new JSONObject();
+            java.util.Iterator<String> k = o.keys();
+            while (k.hasNext()) {
+                String x = k.next();
+                r.put(x, o.opt(x));
+            }
+            String[] no = {"servidores", "intro", "finalDesde", "saga", "escenas", "duracion", "trailer", "temas", "fijado", "versiones", "subtitulos"};
+            for (String x : no) r.remove(x);
+            r.put("id", id(o) + ESC);
+            r.put("titulo", titulo(o) + " · Escenas eliminadas");
+            r.put("url", str(o, "escenas"));
+            return r;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     static double rating(JSONObject o) {
@@ -873,7 +906,7 @@ final class Repo {
         while (k.hasNext()) {
             String id = k.next();
             JSONObject p = all.optJSONObject(id), o = byId(id);
-            if (p == null || o == null || !visible(o)) continue;
+            if (p == null || o == null || !visible(o) || esEscenas(id)) continue;
             long t = p.optLong("t", 0), d = p.optLong("d", 0);
             boolean vio = t >= 600 || (d > 0 && t > d / 4) || (t == 0 && d == 0 && p.optInt("s", 0) > 0);
             if (vio && p.optLong("ts", 0) > bt) {
