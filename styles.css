@@ -1280,6 +1280,9 @@ html.pfs-on .player .prow .pfs svg,html.pfs-on .player .prow .ppip svg,html.pfs-
 .card .badge.q.emi{background:#2e5bff;color:#fff}
 /* etiqueta «SERIE»: el mismo azul de la app */
 .card .badge.q.ser{background:#2e5bff;color:#fff}
+/* episodio y fecha («T2 · E5 · 8 ene»): solo las letras en blanco, sin fondo, como en la app */
+.card .qs:has(.tx){top:auto;bottom:9px;left:9px;right:auto}
+.card .badge.q.tx{background:none;border:0;box-shadow:none;padding:0;color:#fff;font-weight:700;white-space:nowrap;text-shadow:0 0 2px #000,0 1px 4px #000,0 0 9px #000}
 /* películas: el género va en azul (en las series ya es azul «SERIE») */
 .card .badge.az{background:#2e5bff;color:#fff;font-weight:600}
 @media (min-width:641px){.card:has(.emi) .poster>.badge{display:none}}
