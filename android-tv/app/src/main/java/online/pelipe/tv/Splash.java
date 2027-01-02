@@ -25,18 +25,9 @@ final class Splash {
         root.setBackground(bg);
 
         final boolean xm = Xmas.on();
-        // 3.23: el logo completo; las medidas van en dp (no en sp) para que quepa aunque el teléfono tenga la letra grande
+        // 3.23: el logo completo
         int alto = Ui.dp(c, Ui.tv(c) ? 84 : 70);
-        final LinearLayout p = new LinearLayout(c);
-        p.setOrientation(LinearLayout.HORIZONTAL);
-        p.setGravity(Gravity.CENTER_VERTICAL);
-        p.addView(new LogoP(c).xmas().autoWink(1250, 2200), new LinearLayout.LayoutParams(Math.round(alto * 236f / 288f), xm ? Math.round(alto * 304f / 288f) : alto));
-        TextView el = Ui.text(c, "ELIPE", 29, Ui.ACC, true);
-        el.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, alto * 0.853f);
-        el.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        el.setSingleLine(true);
-        el.setPadding(Ui.dp(c, 2), 0, 0, 0);
-        p.addView(el);
+        final LinearLayout p = Ui.nombre(c, new LogoP(c).xmas().autoWink(1250, 2200), alto, 0.853f, null);
         root.addView(p, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         p.setAlpha(0f);
         p.setScaleX(0.6f);

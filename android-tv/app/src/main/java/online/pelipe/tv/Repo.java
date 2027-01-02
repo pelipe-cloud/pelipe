@@ -653,24 +653,33 @@ final class Repo {
 
     static JSONObject byId(String id) {
         for (JSONObject o : all) if (id.equals(id(o))) return o;
-        if (esEscenas(id)) return escenasDe(byId(baseId(id)));
+        if (esPlus(id)) return plus(byId(baseId(id)), plusDeId(id));
         return null;
     }
 
-    /** 3.23: «Escenas eliminadas» se maneja como un título aparte (id de la película + ESC): así guarda su propio avance en «Continuar viendo» sin tocar el de la película. */
-    static final String ESC = "__esc";
+    /**
+     * Videos plus: «Escenas eliminadas» (campo `escenas`) y, desde la 3.25, «Escenas extras» (campo `extras`). Cada uno se maneja como un título aparte
+     * (id de la película + sufijo): así guarda su propio avance en «Continuar viendo» sin tocar el de la película.
+     */
+    static final String[][] PLUS = {{"escenas", "__esc", "Escenas eliminadas"}, {"extras", "__ext", "Escenas extras"}};
 
-    static boolean esEscenas(String id) {
-        return id != null && id.length() > ESC.length() && id.endsWith(ESC);
+    private static String[] plusDeId(String id) {
+        if (id != null) for (String[] x : PLUS) if (id.length() > x[1].length() && id.endsWith(x[1])) return x;
+        return null;
+    }
+
+    static boolean esPlus(String id) {
+        return plusDeId(id) != null;
     }
 
     /** El id de la película a la que pertenece. */
     static String baseId(String id) {
-        return esEscenas(id) ? id.substring(0, id.length() - ESC.length()) : id;
+        String[] x = plusDeId(id);
+        return x == null ? id : id.substring(0, id.length() - x[1].length());
     }
 
-    static JSONObject escenasDe(JSONObject o) {
-        if (o == null || isSerie(o) || !str(o, "escenas").startsWith("http")) return null;
+    static JSONObject plus(JSONObject o, String[] q) {
+        if (o == null || q == null || isSerie(o) || !str(o, q[0]).startsWith("http")) return null;
         try {
             JSONObject r = new JSONObject();
             java.util.Iterator<String> k = o.keys();
@@ -678,11 +687,11 @@ final class Repo {
                 String x = k.next();
                 r.put(x, o.opt(x));
             }
-            String[] no = {"servidores", "intro", "finalDesde", "saga", "escenas", "duracion", "trailer", "temas", "fijado", "versiones", "subtitulos"};
+            String[] no = {"servidores", "intro", "finalDesde", "saga", "escenas", "extras", "duracion", "trailer", "temas", "fijado", "versiones", "subtitulos"};
             for (String x : no) r.remove(x);
-            r.put("id", id(o) + ESC);
-            r.put("titulo", titulo(o) + " · Escenas eliminadas");
-            r.put("url", str(o, "escenas"));
+            r.put("id", id(o) + q[1]);
+            r.put("titulo", titulo(o) + " · " + q[2]);
+            r.put("url", str(o, q[0]));
             return r;
         } catch (Exception e) {
             return null;
@@ -906,7 +915,7 @@ final class Repo {
         while (k.hasNext()) {
             String id = k.next();
             JSONObject p = all.optJSONObject(id), o = byId(id);
-            if (p == null || o == null || !visible(o) || esEscenas(id)) continue;
+            if (p == null || o == null || !visible(o) || esPlus(id)) continue;
             long t = p.optLong("t", 0), d = p.optLong("d", 0);
             boolean vio = t >= 600 || (d > 0 && t > d / 4) || (t == 0 && d == 0 && p.optInt("s", 0) > 0);
             if (vio && p.optLong("ts", 0) > bt) {

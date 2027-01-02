@@ -1033,17 +1033,19 @@ public class DetailActivity extends AppCompatActivity {
     /** 2.95: «Idiomas disponibles»: solo banderas pequenas (informativas, no se eligen aqui); al enfocar o mantener se ve el nombre. Si los servidores de una pelicula no son idiomas distintos, queda el selector de antes. */
     private void buildLang() {
         langBox.removeAllViews();
-        botonEscenas(); // 3.23: encima de «Idiomas disponibles»
+        // 3.23: encima de «Idiomas disponibles»
+        botonPlus(Repo.PLUS[0], R.drawable.ic_escenas);
+        botonPlus(Repo.PLUS[1], R.drawable.ic_extras);
         buildLang0();
     }
 
-    /** «Ver Escenas eliminadas» (campo `escenas` de la película): alineado con «Ver ahora», encima de las banderas. */
-    private void botonEscenas() {
-        if (serie || !Repo.str(it, "escenas").startsWith("http")) return;
-        TextView b = Ui.button(this, "Ver Escenas eliminadas", false);
+    /** «Ver Escenas eliminadas» y «Ver Escenas extras»: alineados con «Ver ahora», encima de las banderas. Solo salen si la película trae ese enlace. */
+    private void botonPlus(final String[] q, int icono) {
+        if (serie || !Repo.str(it, q[0]).startsWith("http")) return;
+        TextView b = Ui.button(this, "Ver " + q[2], false);
         b.setTextSize(14);
         b.setPadding(d(14), d(8), d(16), d(8));
-        android.graphics.drawable.Drawable ic = androidx.appcompat.content.res.AppCompatResources.getDrawable(this, R.drawable.ic_escenas);
+        android.graphics.drawable.Drawable ic = androidx.appcompat.content.res.AppCompatResources.getDrawable(this, icono);
         if (ic != null) {
             ic.setBounds(0, 0, d(27), d(18));
             b.setCompoundDrawables(ic, null, null, null);
@@ -1052,7 +1054,7 @@ public class DetailActivity extends AppCompatActivity {
         b.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Nav.escenas(DetailActivity.this, it);
+                Nav.plus(DetailActivity.this, it, q);
             }
         });
         LinearLayout.LayoutParams p = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);

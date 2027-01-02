@@ -36,7 +36,7 @@ public class GateActivity extends AppCompatActivity {
         col.setPadding(mg, Ui.dp(this, 24), mg, Ui.dp(this, 24));
         sv.addView(col, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        col.addView(Ui.text(this, "PELIPE", 40, Ui.ACC, true));
+        col.addView(Ui.text(this, "PELIPE", 40, Ui.ACC2, true));
         TextView sub = Ui.text(this, "Acceso a la app", 20, Ui.TX, true);
         sub.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 4));
         col.addView(sub);

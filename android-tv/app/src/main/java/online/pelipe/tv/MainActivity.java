@@ -143,7 +143,7 @@ public class MainActivity extends AppCompatActivity {
         l.setOrientation(LinearLayout.VERTICAL);
         l.setGravity(Gravity.CENTER);
         l.setBackgroundColor(Ui.BG);
-        l.addView(Ui.text(this, "PELIPE", 40, Ui.ACC, true));
+        l.addView(Ui.text(this, "PELIPE", 40, Ui.ACC2, true));
         TextView t = Ui.text(this, msg, 16, Ui.TX, false);
         t.setGravity(Gravity.CENTER);
         t.setPadding(Ui.dp(this, 24), Ui.dp(this, 12), Ui.dp(this, 24), Ui.dp(this, 16));

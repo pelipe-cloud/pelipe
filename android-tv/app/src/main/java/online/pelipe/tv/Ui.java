@@ -715,20 +715,34 @@ final class Ui {
         if (best != null) best.requestFocus();
     }
 
+    /**
+     * 3.25: la P y «ELIPE» apoyadas en la misma línea, con espacio parejo entre todas las letras (antes la P colgaba por debajo). lh = alto de la P en píxeles; prop = tamaño de la letra respecto
+     * a ese alto. La letra va en píxeles, no en sp: así el logo no se desarma si el teléfono tiene la letra grande.
+     */
+    static LinearLayout nombre(Context c, LogoP mark, int lh, float prop, TextView[] textOut) {
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.TOP); // con TOP, LinearLayout alinea por la línea base (la de LogoP es su borde de abajo)
+        box.setBaselineAligned(true);
+        // En Navidad la vista es un poco más alta para que quepa el gorrito de nieve de la P
+        box.addView(mark, new LinearLayout.LayoutParams(Math.round(lh * 236f / 288f), Xmas.on() ? Math.round(lh * 304f / 288f) : lh));
+        TextView t = text(c, "ELIPE", 20, ACC2, true);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, lh * prop);
+        t.setIncludeFontPadding(false);
+        t.setSingleLine(true);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.leftMargin = Math.round(lh * 0.031f); // con el margen propio de la E queda el mismo espacio que entre las demás letras
+        p.bottomMargin = -t.getPaint().getFontMetricsInt().descent; // el espacio vacío bajo la letra no cuenta: el logo queda centrado donde va
+        box.addView(t, p);
+        if (textOut != null) textOut[0] = t;
+        return box;
+    }
+
     /** Logo "P" con su play + "ELIPE" (con luces y nieve en Navidad). Devuelve la vista y el texto "ELIPE" por si se oculta. */
     private static View logoView(Activity a, int lh, float textSp, TextView[] textOut) {
-        LinearLayout logoBox = new LinearLayout(a);
-        logoBox.setOrientation(LinearLayout.HORIZONTAL);
-        logoBox.setGravity(Gravity.CENTER_VERTICAL);
         final boolean xm = Xmas.on();
-        LogoP mark = new LogoP(a).autoWink().xmas();
-        // En Navidad la vista es un poco más alta para que quepa el gorrito de nieve de la P
-        logoBox.addView(mark, new LinearLayout.LayoutParams(Math.round(lh * 236f / 288f), xm ? Math.round(lh * 304f / 288f) : lh));
-        TextView logo = text(a, "ELIPE", textSp, ACC, true);
-        logo.setTypeface(Typeface.DEFAULT_BOLD);
-        logo.setPadding(dp(a, 1), 0, 0, 0);
-        logoBox.addView(logo);
-        if (textOut != null) textOut[0] = logo;
+        LinearLayout logoBox = nombre(a, new LogoP(a).autoWink().xmas(), lh, textSp / 34f, textOut);
         return xm ? Xmas.wrap(a, logoBox) : logoBox;
     }
 

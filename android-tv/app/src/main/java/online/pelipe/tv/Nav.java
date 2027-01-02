@@ -23,9 +23,9 @@ final class Nav {
         a.startActivity(i);
     }
 
-    /** 3.23: escenas eliminadas: guardan su propio avance y salen en «Continuar viendo» como «Título · Escenas eliminadas». */
-    static void escenas(Activity a, JSONObject it) {
-        JSONObject x = Repo.escenasDe(it);
+    /** Escenas eliminadas / extras: guardan su propio avance y salen en «Continuar viendo» como «Título · Escenas eliminadas». */
+    static void plus(Activity a, JSONObject it, String[] q) {
+        JSONObject x = Repo.plus(it, q);
         if (x != null) play(a, x, 0, 0, Repo.pick(Repo.servers(x), ""));
     }
 

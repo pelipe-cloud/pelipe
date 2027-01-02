@@ -924,7 +924,7 @@ public class PlayerActivity extends AppCompatActivity {
             hideNext();
         }
         // 3.05: película o último episodio, en los créditos: «Porque viste…» y trivia
-        if (nextEp == null && it != null && d >= 90 && !Repo.esEscenas(id)) {
+        if (nextEp == null && it != null && d >= 90 && !Repo.esPlus(id)) {
             boolean marca = finD > 30 && finD < d - 3;
             if (!marca && t > d * 0.75) buscarCreditos(d);
             double desde = marca ? finD : autoFin > 0 ? autoFin : Repo.isSerie(it) ? d - 60 /* 3.14: episodio sin créditos claros: solo el último minuto (antes, 3 a 7 minutos en uno de una hora) */ : d > 3600 ? d - Math.max(180, Math.min(420, d * 0.05)) : d * 0.95;
@@ -2149,7 +2149,7 @@ public class PlayerActivity extends AppCompatActivity {
                 }
                 return;
             }
-            if (!Repo.esEscenas(id)) ach(Logros.finished(this, id, false, false, id));
+            if (!Repo.esPlus(id)) ach(Logros.finished(this, id, false, false, id));
             if (Repo.prog(this, id) != null) Repo.dropProg(this, id); // película en créditos: ya la vio
         } else if (t > 5) {
             Repo.putProg(this, id, t, d, season, ep);
@@ -2293,7 +2293,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        if (!Repo.esEscenas(id)) Vistas.enviar(this, it, vistoMs, it != null && Repo.isSerie(it));
+        if (!Repo.esPlus(id)) Vistas.enviar(this, it, vistoMs, it != null && Repo.isSerie(it));
         vistoMs = 0;
         reportStalls();
         h.removeCallbacksAndMessages(null);
