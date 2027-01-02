@@ -556,7 +556,7 @@ public class MainActivity extends AppCompatActivity {
                 if (ce.size() >= 20) break;
                 Repo.Ep x = prox.get(o);
                 String cu = Repo.estrenoCorto(x.estreno);
-                ce.add(Ui.etiquetaTarjeta(card(o, -1), "T" + x.t + " · E" + x.n + (cu.isEmpty() ? "" : " · " + cu)));
+                ce.add(Ui.etiquetaTarjeta(card(o, -1), "T" + x.t + " · E" + x.n + (cu.isEmpty() ? "" : " · " + cu), true));
             }
             content.addView(Ui.row(this, "Series en emisión", ce));
         }
@@ -579,7 +579,7 @@ public class MainActivity extends AppCompatActivity {
                     if (ct.size() >= 40) break; // 3.14: antes 20, y quedaban por fuera
                     JSONObject v = Repo.tema(o, tem[0]);
                     View cv = v.has("e") ? cardEp(o, v.optInt("t", 1), v.optInt("e", 1)) : card(o, -1);
-                    ct.add(v.has("e") ? Ui.etiquetaTarjeta(cv, "T" + v.optInt("t", 1) + " · E" + v.optInt("e", 1)) : cv);
+                    ct.add(v.has("e") ? Ui.etiquetaTarjeta(cv, "T" + v.optInt("t", 1) + " · E" + v.optInt("e", 1), true) : cv);
                 }
                 content.addView(Ui.row(this, tem[1], ct));
             }

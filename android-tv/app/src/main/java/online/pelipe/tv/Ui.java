@@ -1192,7 +1192,7 @@ final class Ui {
         return etiquetaTarjeta(card, txt, false);
     }
 
-    /** 3.26: limpia = solo las letras en blanco, sin fondo (los minutos en «Continuar viendo»). */
+    /** 3.26: limpia = solo las letras en blanco, sin fondo (los minutos en «Continuar viendo»; desde 3.27, también episodio y fecha en «Series en emisión»). */
     static View etiquetaTarjeta(View card, String txt, boolean limpia) {
         if (!(card instanceof ViewGroup)) return card;
         View f = ((ViewGroup) card).getChildAt(0);
