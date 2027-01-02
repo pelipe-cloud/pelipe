@@ -229,11 +229,13 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
   })();
   FLAGS.ensub = FLAGS.en;
   const flagOf = i => FLAGS[i] || '';
-  const ESC = '__esc';
-  const escenasDe = p => p && !isSerie(p) && parseSource(p.escenas) ? { ...p, id: p.id + ESC, titulo: p.titulo + ' · Escenas eliminadas', url: p.escenas, servidores: [], subtitulos: [], versiones: [], intro: null, finalDesde: 0, duracion: '' } : null;
-  // «Escenas eliminadas» (campo `escenas` de la película: un enlace aparte). Se reproduce en el mismo reproductor, como otra opción junto a los idiomas,
-  // y se maneja como un título aparte (id de la película + ESC, igual que en la app): guarda su propio avance en «Continuar viendo» sin tocar el de la película
+  // «Video plus+»: «Escenas eliminadas» (campo `escenas` de la película) y «Escenas extras» (campo `extras`): un enlace aparte. Se reproducen en el mismo reproductor, como otra opción
+  // junto a los idiomas, y cada uno se maneja como un título aparte (id de la película + sufijo, igual que en la app): guarda su propio avance en «Continuar viendo» sin tocar el de la película
   const TIJERA = `<svg class="flag" viewBox="0 0 24 16" role="img" aria-label="Escenas eliminadas"><rect width="24" height="16" fill="#14141f"/><rect x="1.2" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="1.2" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="4.4" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="4.4" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="7.6" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="7.6" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="10.8" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="10.8" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="14" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="14" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="17.2" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="17.2" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="20.6" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="20.6" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><g fill="none" stroke="#2ec4b6" stroke-width="1.25"><circle cx="5.4" cy="5.7" r="1.55"/><circle cx="5.4" cy="10.3" r="1.55"/></g><path d="M6.7 6.5L17.4 11.2M6.7 9.5L17.4 4.8" stroke="#2ec4b6" stroke-width="1.35" stroke-linecap="round"/><path d="M18.9 8h3.9" stroke="#f4f5f8" stroke-width="1" stroke-dasharray="1.3 1"/></svg>`;
+  const EXTRA = `<svg class="flag" viewBox="0 0 24 16" role="img" aria-label="Escenas extras"><rect width="24" height="16" fill="#14141f"/><rect x="1.2" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="1.2" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="4.4" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="4.4" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="7.6" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="7.6" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="10.8" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="10.8" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="14" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="14" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="17.2" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="17.2" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="20.6" y="1.2" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="20.6" y="12.9" width="2" height="1.9" rx=".4" fill="#f4f5f8"/><rect x="1.8" y="4.5" width="11.6" height="7" rx="1" fill="#f4f5f8"/><path d="M6.2 6.200v3.600L9.600 8z" fill="#14141f"/><path d="M18.300 5.100v5.800M15.400 8h5.800" stroke="#2ec4b6" stroke-width="1.9" stroke-linecap="round"/></svg>`;
+  const PLUS = [{ k: 'escenas', suf: '__esc', n: 'Escenas eliminadas', ico: TIJERA }, { k: 'extras', suf: '__ext', n: 'Escenas extras', ico: EXTRA }];
+  const plusDe = (p, x) => p && !isSerie(p) && parseSource(p[x.k]) ? { ...p, id: p.id + x.suf, titulo: p.titulo + ' · ' + x.n, url: p[x.k], servidores: [], subtitulos: [], versiones: [], intro: null, finalDesde: 0, duracion: '' } : null;
+  const plusId = id => PLUS.find(x => String(id).endsWith(x.suf)) || null;
   const qBadges = (p, cls = 'badge q') => qualsOf(p).map(q => `<span class="${cls}">${esc(q)}</span>`).join('');
   let cat = null, catT = 0, catS = '';
   // Modo infantil (2.90): solo en este navegador. Solo deja ver títulos aptos; para salir hace falta el PIN.
@@ -501,7 +503,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     // Al terminar: película → se quita; episodio → "Continuar viendo" pasa al siguiente (si hay)
     const finish = () => {
       if (ep && next) data.progreso = [{ ...mini(p), ...lgDe(p.id), ...salaDe(p.id), t: 0, d: 1, sig: 1, ep: { t: next.t, e: next.e }, ts: Date.now() }, ...data.progreso.filter(x => !same(x.id, p.id))].slice(0, 20);
-      else if (String(p.id).endsWith(ESC)) dropProgress(p.id);
+      else if (plusId(p.id)) dropProgress(p.id);
       else { dropProgress(p.id); lsSet('pelipe:terminadas', JSON.stringify([{ id: p.id, ts: Date.now() }, ...terminadas().filter(x => !same(x.id, p.id))].slice(0, 60))); } // para «Porque viste…»
     };
     const mem = () => {
@@ -571,11 +573,12 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     if (logoArte) return logoArte;
     try {
       const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 512;
-      const f = g.createRadialGradient(256, 236, 20, 256, 256, 360); f.addColorStop(0, '#2a1210'); f.addColorStop(1, '#0b0b10');
-      g.fillStyle = f; g.fillRect(0, 0, 512, 512);
+      g.fillStyle = '#fff1e6'; g.fillRect(0, 0, 512, 512); // igual que el icono
       const k = 300 / 288; g.setTransform(k, 0, 0, k, 256 - 286 * k + 10, 256 - 256 * k);
-      g.fillStyle = '#ff5a36'; g.fill(new Path2D('M168 112H292A112 112 0 0 1 292 336H240V400H168ZM240 176V272H292A48 48 0 0 0 292 176Z'), 'evenodd');
-      g.fillStyle = '#2e5bff'; g.fill(new Path2D('M258 197V251L302 224Z'));
+      g.fillStyle = '#2ec4b6'; g.fill(new Path2D('M168 112H292A112 112 0 0 1 292 336H240V400H168ZM240 176V272H292A48 48 0 0 0 292 176Z'), 'evenodd');
+      g.fillStyle = '#178a81'; g.fill(new Path2D('M404 224A112 112 0 0 1 292 336H240V272H292A48 48 0 0 0 340 224Z'));
+      g.fillStyle = '#86e6dc'; g.fill(new Path2D('M240 112H292A112 112 0 0 1 404 224H340A48 48 0 0 0 292 176H240Z'));
+      g.fillStyle = '#ff5a36'; g.fill(new Path2D('M269 197V251L313 224Z'));
       logoArte = c.toDataURL('image/png');
     } catch { logoArte = new URL('icon-512.png', location.href).href; }
     return logoArte;
@@ -1171,8 +1174,8 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       if (temporada.length < 3) temporada = []; // con uno o dos títulos no vale la pena la fila
     }
     const cont = data.progreso.filter(m => !m.del).map(m => {
-      const s = m.ep ? serAll.find(y => same(y.id, m.id)) : null, esc0 = String(m.id).endsWith(ESC) ? escenasDe(byId(String(m.id).slice(0, -ESC.length))) : null;
-      const x = s || (esc0 && { ...esc0, href: `#/ver/${encodeURIComponent(String(m.id).slice(0, -ESC.length))}?escenas=1` }) || byId(m.id);
+      const s = m.ep ? serAll.find(y => same(y.id, m.id)) : null, px = plusId(m.id), baseId = px ? String(m.id).slice(0, -px.suf.length) : '', esc0 = px ? plusDe(byId(baseId), px) : null;
+      const x = s || (esc0 && { ...esc0, href: `#/ver/${encodeURIComponent(baseId)}?${px.k}=1` }) || byId(m.id);
       if (!x || !m.d) return null;
       const sc = enSala(m), en = sc ? { sala: 1, href: '#/sala/' + sc } : {};
       return s ? { ...s, pct: m.sig ? 0 : m.t / m.d * 100, href: `#/ver/${encodeURIComponent(s.id)}?t=${m.ep.t}&e=${m.ep.e}`, tag: `T${m.ep.t} · E${m.ep.e}${m.sig ? ' · siguiente' : ''}`, lbl: m.sig ? `Siguiente · T${m.ep.t} · E${m.ep.e}` : `T${m.ep.t} · E${m.ep.e} · ${fmtT(m.t)}`, ...en } : { ...x, pct: m.t / m.d * 100, lbl: `Minuto ${fmtT(m.t)}`, ...en };
@@ -1713,20 +1716,22 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         if (mia) { p = { ...p, saga: mia }; saga = cat0.filter(x => x.id !== p.id && (de(x) || {}).id === mia.id).map(x => ({ ...x, rank: de(x).o })).sort((a, b) => a.rank - b.rank); }
       } catch { }
       Lg.setGenero(gens[0] || '');
-      const srvs = serversOf(serie ? (ep || {}) : p), escP = serie ? null : escenasDe(p);
+      const srvs = serversOf(serie ? (ep || {}) : p), plus = serie ? [] : PLUS.map(x => ({ x, p: plusDe(p, x) })).filter(y => y.p);
       let curSrv = srvs.length > 1 ? srvElegido(p.id, srvs) : 0; // el idioma que eligió en este título (también al pasar de episodio)
-      if (escP && (srvs.length || p.url)) {
+      if (plus.length && (srvs.length || p.url)) {
         if (!srvs.length) srvs.push({ q: 'HD', i: '', n: '', u: p.url });
-        srvs.push({ q: 'HD', i: '', n: 'Escenas eliminadas', u: p.escenas, esc: 1 });
-        if (q0.escenas) curSrv = srvs.length - 1; // desde «Continuar viendo»
+        for (const y of plus) {
+          srvs.push({ q: 'HD', i: '', n: y.x.n, u: y.p.url, esc: y });
+          if (q0[y.x.k]) curSrv = srvs.length - 1; // desde «Continuar viendo»
+        }
       }
-      const enEsc = () => !!(srvs[curSrv] && srvs[curSrv].esc);
+      const enEsc = () => (srvs[curSrv] && srvs[curSrv].esc) || null;
       const first = srvs[curSrv] ? srvs[curSrv].u : serie ? '' : p.url;
       const quals = qualsOf(p);
       // Opciones bajo el video: HD, cada servidor con la bandera de su idioma
       const srvPanel = srvs.length > 1 || srvs.some(s => s.i) ? `<div class="servers" id="servers" role="group" aria-label="Servidor">
           <p class="servers-h">Elige servidor</p>
-          ${QORD.filter(q => srvs.some(s => s.q === q)).map(q => `<div class="srv-group"><span class="srv-q">${esc(q)}</span><div class="srv-btns">${srvs.map((s, idx) => ({ s, idx })).filter(x => x.s.q === q).map(({ s, idx }, n) => `<button type="button" class="srv ${idx === curSrv ? 'on' : ''}" data-k="${idx}" aria-label="${esc(s.esc ? s.n : q + ' ' + (IDIOMAS[s.i] || '') + ' ' + (s.n || 'Servidor ' + (n + 1)))}">${s.esc ? TIJERA : flagOf(s.i)}<span class="srv-t"><b>${esc(s.esc ? s.n : IDIOMAS[s.i] || 'Idioma original')}</b><small>${esc(s.esc ? 'Video aparte' : s.n || 'Servidor ' + (n + 1))}</small></span></button>`).join('')}</div></div>`).join('')}
+          ${QORD.filter(q => srvs.some(s => s.q === q)).map(q => `<div class="srv-group"><span class="srv-q">${esc(q)}</span><div class="srv-btns">${srvs.map((s, idx) => ({ s, idx })).filter(x => x.s.q === q).map(({ s, idx }, n) => `<button type="button" class="srv ${idx === curSrv ? 'on' : ''}" data-k="${idx}" aria-label="${esc(s.esc ? s.n : q + ' ' + (IDIOMAS[s.i] || '') + ' ' + (s.n || 'Servidor ' + (n + 1)))}">${s.esc ? s.esc.x.ico : flagOf(s.i)}<span class="srv-t"><b>${esc(s.esc ? s.n : IDIOMAS[s.i] || 'Idioma original')}</b><small>${esc(s.esc ? 'Video plus+' : s.n || 'Servidor ' + (n + 1))}</small></span></button>`).join('')}</div></div>`).join('')}
         </div>` : '';
       // Series: idiomas como botones pequeños (solo si hay más de una opción; con una sola se muestra como etiqueta)
       const srvPills = serie && srvs.length > 1 ? `<div class="eps-row langbar" id="servers" role="group" aria-label="Idioma"><span class="eps-lb">Idioma</span><div class="seas">${srvs.map((s, k) => `<button type="button" class="sort ${k === curSrv ? 'on' : ''}" data-k="${k}" aria-pressed="${k === curSrv}">${flagOf(s.i)}${esc(IDIOMAS[s.i] || 'Idioma original')}${srvs.filter(x => x.i === s.i).length > 1 ? ' · ' + esc(s.n || 'Servidor ' + (k + 1)) : ''}</button>`).join('')}</div></div>` : '';
@@ -1777,7 +1782,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         <div class="wrap">${saga.length ? rowLocal(`Saga ${p.saga.n}`, saga.map(x => isSerie(x) ? { ...x, rank: 0 } : x)) : ''}${rowLocal('Más como esta', similar.filter(x => !saga.some(y => y.id === x.id)))}</div>`;
       alSalaYCierre = () => {
         const v = app.querySelector('.player video'), jn = document.getElementById('juntos');
-        if (jn) jn.hidden = enEsc();
+        if (jn) jn.hidden = !!enEsc();
         if (!v || enEsc()) return; // las escenas eliminadas van solas: sin sala, trivia ni «Porque viste»
         const g = v._gen;
         if (live && !nx) cierre(v, { p: { ...pf, titulo: p.titulo }, recs: recsU, cat: cat0, trivia: !serie && !kidsOn(), serie, desde: mkFin, vivo: () => v._gen === g && v.isConnected, esc, alGanar: () => Lg.trivia(p.id) });
@@ -1785,14 +1790,14 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         if (live) Sala.montar({ p, iba, ep: serie && ep ? { t: season.n, e: ep.n } : null });
       };
       if (first) reusarVideo(app);
-      if (first && enEsc()) wireVideo(app, escP, { track: live });
+      if (first && enEsc()) wireVideo(app, enEsc().p, { track: live });
       else if (first) wireVideo(app, { ...p, url: first }, { track: live && (!serie || !!ep), ep: serie && ep ? { t: season.n, e: ep.n } : null, next: serie && at >= 0 ? flat[at + 1] : null, ...nxOpts });
       if (first) alSalaYCierre();
       // Cambiar de calidad/servidor: se sigue desde el mismo minuto
       const playSrv = k => {
         const s = srvs[k];
         if (!s || k === curSrv) return;
-        const cambia = !!s.esc !== enEsc(); // entre la película y las escenas eliminadas: cada una sigue donde iba
+        const cambia = (s.esc || null) !== enEsc(); // entre la película y los videos plus: cada uno sigue donde iba
         if (!s.esc) guardarIdioma(p.id, s);
         const old = app.querySelector('.player video');
         // Dos idiomas del mismo MP4 (un solo archivo): se cambia audio/subtítulos en el mismo video, sin recargar
@@ -1812,7 +1817,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
         const rs = document.getElementById('resume'), pb = document.getElementById('pbar');
         rs.hidden = true; pb.hidden = true; pb.innerHTML = '';
         if (cambia) {
-          wireVideo(app, s.esc ? escP : { ...p, url: s.u }, { track: live, ...(s.esc ? {} : nxOpts) });
+          wireVideo(app, s.esc ? s.esc.p : { ...p, url: s.u }, { track: live, ...(s.esc ? {} : nxOpts) });
           const nv = app.querySelector('.player video'); if (nv) nv.play().catch(() => { });
         } else wireVideo(app, { ...p, url: s.u }, { track: live && (!serie || !!ep), startAt: t, keepPlaying: was, ep: serie && ep ? { t: season.n, e: ep.n } : null, next: serie && at >= 0 ? flat[at + 1] : null, ...nxOpts });
         alSalaYCierre();
@@ -2222,6 +2227,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
           <button type="button" class="btn ghost sm" id="addsrv">＋ Agregar servidor</button>
         </fieldset>
         <label>Escenas eliminadas <small class="muted">opcional: enlace del video aparte con las escenas eliminadas. Si lo pones, sale el botón junto a los idiomas (web y app)</small><input name="escenas" type="url" value="${v('escenas')}"></label>
+        <label>Escenas extras <small class="muted">opcional: enlace de un video con escenas extras o contenido adicional. Funciona igual que el anterior</small><input name="extras" type="url" value="${v('extras')}"></label>
         <label>Póster (enlace https a una imagen vertical) <small class="muted">si lo dejas vacío, se busca la portada oficial por título (TMDB)</small><input name="poster" type="url" value="${v('poster')}"></label>
         <label>Imagen de fondo para la portada <small class="muted">opcional, horizontal; vacío = también se busca en TMDB</small><input name="fondo" type="url" value="${v('fondo')}"></label>
         <label>Tráiler <small class="muted">opcional, enlace de YouTube o Vimeo</small><input name="trailer" type="url" value="${v('trailer')}"></label>
@@ -2359,7 +2365,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       const sorted = serversOf({ servidores: rows });
       const mainUrl = sorted[0] ? sorted[0].u : '';
       const calidades = ['HD'];
-      if (g('escenas') && !parseSource(g('escenas'))) return toast('El enlace de las escenas eliminadas no es compatible.');
+      for (const x of PLUS) if (g(x.k) && !parseSource(g(x.k))) return toast(`El enlace de «${x.n}» no es compatible.`);
       if (!bor && !g('licencia')) return toast('Elige la licencia.');
       let when = 0;
       if (modo === 'programar') { when = new Date(g('cuando')).getTime(); if (!(when > Date.now() + 60000)) return toast('Elige una fecha y hora futuras para programar.'); }
@@ -2378,7 +2384,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
       const id = editing || 'p' + Date.now().toString(36);
       const finP = g('finaldesde') ? parseT(g('finaldesde')) : 0;
       if (g('finaldesde') && !(finP > 0)) return toast('«Créditos desde» va como horas:minutos:segundos, p. ej. 1:36:20.');
-      const d = { ...(finP > 0 ? { finalDesde: finP } : {}), ...(cur?.fijado && !bor ? { fijado: cur.fijado } : {}), ...(g('escenas') ? { escenas: g('escenas') } : {}), subtitulos: cur?.subtitulos || [], versiones: cur?.versiones || [], audioNombre: cur?.audioNombre || '', calificacion: cal ? Number(Number(cal).toFixed(1)) : '', titulo: g('titulo'), anio: g('anio'), duracion: g('duracion'), generos: g('generos'), calidad: calidades[0] || '', calidades, servidores: rows, sinopsis: g('sinopsis'), poster: g('poster'), fondo: g('fondo'), trailer: g('trailer'), url: mainUrl, licencia: g('licencia'), creditos: g('creditos'), creado: modo === 'programar' ? when : (cur && (bor || (curPub && !(curPub.publicarEn > Date.now())))) ? (cur.creado || Date.now()) : Date.now(), publicarEn: when, actualizado: Date.now(), por: cur?.por || user.email };
+      const d = { ...(finP > 0 ? { finalDesde: finP } : {}), ...(cur?.fijado && !bor ? { fijado: cur.fijado } : {}), ...Object.fromEntries(PLUS.filter(x => g(x.k)).map(x => [x.k, g(x.k)])), subtitulos: cur?.subtitulos || [], versiones: cur?.versiones || [], audioNombre: cur?.audioNombre || '', calificacion: cal ? Number(Number(cal).toFixed(1)) : '', titulo: g('titulo'), anio: g('anio'), duracion: g('duracion'), generos: g('generos'), calidad: calidades[0] || '', calidades, servidores: rows, sinopsis: g('sinopsis'), poster: g('poster'), fondo: g('fondo'), trailer: g('trailer'), url: mainUrl, licencia: g('licencia'), creditos: g('creditos'), creado: modo === 'programar' ? when : (cur && (bor || (curPub && !(curPub.publicarEn > Date.now())))) ? (cur.creado || Date.now()) : Date.now(), publicarEn: when, actualizado: Date.now(), por: cur?.por || user.email };
       try {
         if (bor) { await Cloud.saveBorrador(id, d); if (curPub) await Cloud.deletePelicula(id); }
         else { await Cloud.savePelicula(id, d); if (curDraft) await Cloud.deleteBorrador(id); }
@@ -2536,7 +2542,7 @@ import { respaldoPage, respaldoAviso } from './admin-respaldo.js';
     }));
 
     // Copia de seguridad (descargar) y restauración (solo administrador)
-    const BK = ['titulo', 'anio', 'duracion', 'calificacion', 'generos', 'calidad', 'calidades', 'servidores', 'sinopsis', 'poster', 'fondo', 'trailer', 'url', 'licencia', 'creditos', 'creado', 'actualizado', 'por', 'subtitulos', 'versiones', 'audioNombre', 'publicarEn', 'tipo', 'temporadas', 'intro', 'finalDesde', 'fijado', 'escenas'];
+    const BK = ['titulo', 'anio', 'duracion', 'calificacion', 'generos', 'calidad', 'calidades', 'servidores', 'sinopsis', 'poster', 'fondo', 'trailer', 'url', 'licencia', 'creditos', 'creado', 'actualizado', 'por', 'subtitulos', 'versiones', 'audioNombre', 'publicarEn', 'tipo', 'temporadas', 'intro', 'finalDesde', 'fijado', 'escenas', 'extras'];
     const pick = x => { const o = {}; for (const k of BK) if (x[k] !== undefined) o[k] = x[k]; return o; };
     const bkLast = () => { const t = Number(lsGet(LS_BK)); document.getElementById('bklast').textContent = t ? `Última copia: hace ${Math.max(0, Math.floor((Date.now() - t) / 864e5))} día(s).` : 'Aún no has descargado ninguna copia.'; };
     bkLast();

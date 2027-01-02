@@ -415,7 +415,7 @@
     saltar(v, e.key === 'ArrowLeft' ? -10 : 10);
   }, true);
   // La "P" de marca de agua (con su play, que guiña cada par de minutos)
-  const P_SVG = '<svg viewBox="168 112 236 288" aria-hidden="true"><path fill="#ff5a36" fill-rule="evenodd" d="M168 112H292A112 112 0 0 1 292 336H240V400H168ZM240 176V272H292A48 48 0 0 0 292 176Z"/><path class="tri" fill="#2e5bff" d="M258 197V251L302 224Z"/></svg>';
+  const P_SVG = '<svg viewBox="168 112 236 288" aria-hidden="true"><path fill="#2ec4b6" fill-rule="evenodd" d="M168 112H292A112 112 0 0 1 292 336H240V400H168ZM240 176V272H292A48 48 0 0 0 292 176Z"/><path fill="#178a81" d="M404 224A112 112 0 0 1 292 336H240V272H292A48 48 0 0 0 340 224Z"/><path fill="#86e6dc" d="M240 112H292A112 112 0 0 1 404 224H340A48 48 0 0 0 292 176H240Z"/><path class="tri" fill="#ff5a36" d="M269 197V251L313 224Z"/></svg>';
   function marca(p) {
     if (p.querySelector('.pmark')) return;
     const m = document.createElement('span');
